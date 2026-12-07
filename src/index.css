@@ -731,6 +731,7 @@ input[type='range'] {
   border: 1px solid var(--panel-border);
   border-radius: 12px;
   padding: 0.7rem 0.9rem;
+  backdrop-filter: blur(6px);
   align-self: stretch;
   max-height: 460px;
   display: flex;
