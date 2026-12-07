@@ -96,3 +96,53 @@ test('restarting mid-game starts a clean match', async ({ page }) => {
   await expect(page.locator('.log__list li')).toHaveCount(0)
   await expect(page.locator('.game__status')).toContainText('Round 1')
 })
+
+test('sliders reach 0 and 100, and mute/unmute keeps the old volume', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('[aria-controls="volume-panel"]').click()
+  const music = page.getByRole('slider', { name: 'Music volume' })
+  await music.focus()
+  await page.keyboard.press('Home')
+  await expect(music).toHaveValue('0')
+  await page.keyboard.press('End')
+  await expect(music).toHaveValue('100')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await expect(music).toHaveValue('97')
+  await page.getByRole('button', { name: 'Mute sound' }).click()
+  await page.getByRole('button', { name: 'Unmute sound' }).click()
+  await expect(music).toHaveValue('97')
+  await page.reload()
+  await page.locator('[aria-controls="volume-panel"]').click()
+  await expect(page.getByRole('slider', { name: 'Music volume' })).toHaveValue('97')
+})
+
+test('rapid slider dragging does not stack wind gusts', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('[aria-controls="volume-panel"]').click()
+  const music = page.getByRole('slider', { name: 'Music volume' })
+  await music.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(400)
+  const before = (await audioCounters(page)).starts
+  const t0 = Date.now()
+  for (let i = 0; i < 60; i++) await page.keyboard.press(i % 2 ? 'ArrowLeft' : 'ArrowRight')
+  const gustsAllowed = Math.ceil((Date.now() - t0) / 300) + 1
+  const started = (await audioCounters(page)).starts - before
+  expect(started).toBeLessThanOrEqual(gustsAllowed * 2)
+})
+
+test('rapid clicking keeps one audio context and throws no errors', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto('./')
+  for (let i = 0; i < 15; i++) {
+    await page.getByRole('button', { name: 'How to Play' }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
+  }
+  await startBattle(page)
+  const enemy = page.locator('section[aria-label="Enemy dunes"] button')
+  for (let i = 0; i < 30; i++) await enemy.nth(i).click({ force: true, delay: 0 })
+  expect((await audioCounters(page)).contexts).toBe(1)
+  expect(errors).toEqual([])
+})
