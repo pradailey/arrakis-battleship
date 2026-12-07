@@ -66,6 +66,8 @@ export const volumeToGain = (volume: number): number => {
 }
 
 export const WIND_THROTTLE_MS = 300
+/** Identical sounds closer together than this would stack in phase and clip. */
+export const RETRIGGER_MS = 45
 const RAMP_SECONDS = 0.04
 
 function defaultContext(): AudioContext | null {
@@ -91,6 +93,7 @@ export class AudioManager {
   private windBusyUntil = 0
   private lastWindAt = -Infinity
   private warned = new Set<string>()
+  private lastPlayed = new Map<SoundId, number>()
   private levels: AudioLevels = { musicVolume: 60, sfxVolume: 80, muted: false }
   private targets = new Map<GainNode, number>()
   private readonly opts: Required<AudioManagerOptions>
@@ -161,6 +164,9 @@ export class AudioManager {
     const ctx = this.ctx
     const out = this.channels.sfx
     if (!ctx || !out) return false
+    const now = this.opts.now()
+    if (now - (this.lastPlayed.get(id) ?? -Infinity) < RETRIGGER_MS) return false
+    this.lastPlayed.set(id, now)
     const recipe = RECIPES[id]
     let played = false
     try {

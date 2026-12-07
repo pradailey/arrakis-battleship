@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AudioManager, RECIPES, volumeToGain, WIND_THROTTLE_MS } from './AudioManager'
+import { AudioManager, RECIPES, RETRIGGER_MS, volumeToGain, WIND_THROTTLE_MS } from './AudioManager'
 import { asContext, FakeAudioContext } from './fakeAudioContext'
 
 const allFiles = Object.fromEntries(
@@ -85,6 +85,19 @@ describe('AudioManager', () => {
     }
     expect(manager.gainOf('music')).toBeCloseTo(volumeToGain(20))
     expect(manager.gainOf('master')).toBe(0)
+  })
+
+  it('drops identical sounds re-triggered within a few milliseconds so bursts do not clip', async () => {
+    const { ctx, manager, tick } = setup()
+    manager.unlock()
+    await manager.loading
+    const before = ctx.started.length
+    for (let i = 0; i < 20; i++) manager.play('click')
+    expect(ctx.started.length - before).toBe(1)
+    tick(RETRIGGER_MS)
+    expect(manager.play('click')).toBe(true)
+    expect(manager.play('confirm')).toBe(true)
+    expect(ctx.started.length - before).toBe(3)
   })
 
   it('maps 0 and 100 to silence and full gain', () => {
