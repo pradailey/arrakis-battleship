@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" data-faction="fremen" data-ship="ornithopter">
+  <g stroke="#3b2614" stroke-width="3" stroke-linejoin="round">
+    <g fill="#f3e6c4" fill-opacity=".92">
+      <ellipse cx="72" cy="26" rx="12" ry="24" transform="rotate(-22 72 26)"/>
+      <ellipse cx="72" cy="74" rx="12" ry="24" transform="rotate(22 72 74)"/>
+      <ellipse cx="114" cy="25" rx="14" ry="25" transform="rotate(18 114 25)"/>
+      <ellipse cx="114" cy="75" rx="14" ry="25" transform="rotate(-18 114 75)"/>
+    </g>
+    <path d="M72 12 75 40M72 88 75 60M118 10 112 40M118 90 112 60" fill="none" stroke-width="1.5"/>
+    <rect x="26" y="32" width="34" height="11" rx="5.5" fill="#8a6a3c"/>
+    <rect x="26" y="57" width="34" height="11" rx="5.5" fill="#8a6a3c"/>
+    <path d="M10 50Q14 42 40 42L150 40Q174 40 176 50Q174 60 150 60L40 58Q14 58 10 50Z" fill="#c9a46a"/>
+    <ellipse cx="164" cy="50" rx="24" ry="15" fill="#3f7f8c"/>
+    <ellipse cx="170" cy="45" rx="8" ry="4" fill="#bfe3e6" stroke="none"/>
+    <circle class="emblem-fremen" cx="106" cy="50" r="7" fill="#efd9a8"/>
+    <circle cx="106" cy="50" r="2.5" fill="#3b2614" stroke="none"/>
+  </g>
+</svg>

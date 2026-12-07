@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100" data-faction="harkonnen" data-ship="harvester">
+  <defs>
+    <pattern id="hz" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="12" fill="#d2491c"/>
+    </pattern>
+  </defs>
+  <g stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <rect x="32" y="3" width="222" height="22" fill="#2a2b30"/>
+    <rect x="32" y="75" width="222" height="22" fill="#2a2b30"/>
+    <path d="M40 14H246M40 86H246" fill="none" stroke="#6b6f78" stroke-width="12" stroke-dasharray="10 6"/>
+    <path d="M48 20H236L250 34V66L236 80H48L38 66V34Z" fill="#4a4d55"/>
+    <path d="M250 14 284 22 290 32 284 40 296 50 284 60 290 68 284 78 250 86Z" fill="#6b6f78"/>
+    <path d="M56 32H106L116 50 106 68H56Z" fill="#d2491c"/>
+    <path d="M64 42H100" fill="none" stroke-width="5"/>
+    <rect x="128" y="30" width="100" height="40" fill="url(#hz)"/>
+    <path class="emblem-harkonnen" d="M160 38H188L174 62Z" fill="#2a2b30"/>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" data-faction="harkonnen" data-ship="ornithopter">
+  <g stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <g fill="#6b6f78">
+      <path d="M78 43 48 4H64L94 43Z"/>
+      <path d="M78 57 48 96H64L94 57Z"/>
+      <path d="M118 43 90 2H108L136 43Z"/>
+      <path d="M118 57 90 98H108L136 57Z"/>
+    </g>
+    <path d="M51 8 66 28M51 92 66 72M94 6 110 28M94 94 110 72" fill="none" stroke="#d2491c" stroke-width="3"/>
+    <rect x="20" y="28" width="36" height="12" fill="#2a2b30"/>
+    <rect x="20" y="60" width="36" height="12" fill="#2a2b30"/>
+    <path d="M6 50 30 38H150L196 50 150 62H30Z" fill="#4a4d55"/>
+    <path d="M148 40 180 46 190 50 180 54 148 60Z" fill="#d2491c"/>
+    <path d="M160 46H178" fill="none" stroke="#121317" stroke-width="2"/>
+    <path class="emblem-harkonnen" d="M96 43H116L106 58Z" fill="#d2491c"/>
+  </g>
+</svg>
