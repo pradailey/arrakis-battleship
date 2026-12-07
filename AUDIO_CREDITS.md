@@ -1,0 +1,20 @@
+# Audio credits
+
+All sound files are by **Kenney** (www.kenney.nl) and released under **Creative Commons Zero (CC0 1.0)**: https://creativecommons.org/publicdomain/zero/1.0/. Credit is not required, but it is given gladly. The original OGG files were converted to MP3 (mono, 44.1 kHz, 96 kbps) without other changes.
+
+| File (`src/assets/audio/`)       | Used for                          | Pack                 | Source URL                                | Author | License |
+| -------------------------------- | --------------------------------- | -------------------- | ----------------------------------------- | ------ | ------- |
+| `click_001.mp3`                  | Most buttons (default click)      | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `confirmation_001.mp3`           | Start Match / Start Battle        | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `back_001.mp3`                   | Close / Main menu / Clear         | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `drop_001.mp3`                   | Placing and rotating ships        | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `error_001.mp3`                  | Invalid placement or shot         | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `thrusterFire_000.mp3`           | Firing a shot                     | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+| `lowFrequency_explosion_000.mp3` | Hit ("Spice spilled")             | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+| `lowFrequency_explosion_001.mp3` | Ship sunk ("Lost to the desert.") | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+
+## Synthesized sounds
+
+The desert wind loop, ambient drone, sand hiss (miss), sand pour (sinking), worm warning rumble, worm attack, and victory/defeat jingles are not files. They are generated at runtime with the Web Audio API in `src/audio/synth.ts`. They are original to this project and covered by its license.
+
+Total audio on disk: about 84 KB.
