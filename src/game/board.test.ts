@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   allSunk,
   emptyBoard,
+  findFleetPlacement,
   fire,
+  isMissResult,
   placeShip,
   randomFleet,
   validatePlacement,
@@ -133,5 +135,70 @@ describe('win condition', () => {
 
   it('an empty board is not a loss', () => {
     expect(allSunk(emptyBoard())).toBe(false)
+  })
+})
+
+describe('rocks on the board', () => {
+  const rocks = [
+    { r: 2, c: 3 },
+    { r: 7, c: 7 },
+  ]
+
+  it('rejects a ship placed on a rock, including when rotated onto one', () => {
+    expect(validatePlacement([], ship('a', 3, 2, 1), rocks)).toBe('rock')
+    expect(validatePlacement([], ship('a', 3, 0, 3, 'v'), rocks)).toBe('rock')
+    expect(validatePlacement([], ship('a', 3, 2, 4), rocks)).toBeNull()
+    expect(validatePlacement([ship('a', 3, 1, 3)], ship('a', 3, 1, 3, 'v'), rocks)).toBe('rock')
+    const res = placeShip(emptyBoard(rocks), ship('a', 2, 7, 6))
+    expect(res).toEqual({ ok: false, reason: 'rock' })
+  })
+
+  it('a shot at a rock resolves as "rock", is wasted, and cannot be repeated', () => {
+    const board: Board = { ...emptyBoard(rocks), ships: [ship('o', 2, 4, 4)] }
+    const res = fire(board, { r: 2, c: 3 })
+    if (!res.ok) throw new Error('expected ok')
+    expect(res.result).toBe('rock')
+    expect(res.ship).toBeUndefined()
+    expect(allSunk(res.board)).toBe(false)
+    expect(fire(res.board, { r: 2, c: 3 })).toEqual({ ok: false, reason: 'repeat' })
+    expect(isMissResult('rock')).toBe(true)
+    expect(isMissResult('miss')).toBe(true)
+    expect(isMissResult('hit')).toBe(false)
+  })
+
+  it('viewOf shows rocks to the opponent before and after they are fired on', () => {
+    const board = emptyBoard(rocks)
+    expect(viewOf(board)[2]?.[3]).toBe('rock')
+    const res = fire(board, { r: 7, c: 7 })
+    expect(res.ok && viewOf(res.board)[7]?.[7]).toBe('rock')
+  })
+
+  it('randomFleet never puts a ship on a rock', () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({ r: i, c: (i * 3) % 10 }))
+    for (let seed = 0; seed < 200; seed++) {
+      const fleet = randomFleet(createRng(seed), FLEET, many)
+      expect(fleet.map((s) => s.id)).toEqual(FLEET.map((s) => s.id))
+      fleet.forEach((s, i) => expect(validatePlacement(fleet.slice(0, i), s, many)).toBeNull())
+    }
+  })
+
+  it('findFleetPlacement finds a layout when one exists and reports when none does', () => {
+    const fleet = findFleetPlacement(rocks)
+    expect(fleet).not.toBeNull()
+    fleet!.forEach((s, i) => expect(validatePlacement(fleet!.slice(0, i), s, rocks)).toBeNull())
+    const rowFleet = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, name: 'Row', size: 10 }))
+    expect(findFleetPlacement([], rowFleet)).toHaveLength(10)
+    expect(findFleetPlacement([{ r: 5, c: 5 }], rowFleet)).toBeNull()
+  })
+
+  it('randomFleet falls back to a searched layout when random tries cannot fit the fleet', () => {
+    const nineRows = Array.from({ length: 9 }, (_, i) => ({ id: `r${i}`, name: 'Row', size: 10 }))
+    const blocked = [{ r: 4, c: 0 }]
+    const fleet = randomFleet(createRng(3), nineRows, blocked)
+    expect(fleet).toHaveLength(9)
+    fleet.forEach((s, i) => expect(validatePlacement(fleet.slice(0, i), s, blocked)).toBeNull())
+    expect(() =>
+      randomFleet(createRng(3), [...nineRows, { id: 'r9', name: 'Row', size: 10 }], blocked),
+    ).toThrow()
   })
 })

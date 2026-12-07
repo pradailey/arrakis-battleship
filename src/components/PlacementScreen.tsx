@@ -23,6 +23,7 @@ type Props = {
 const key = ({ r, c }: Coord) => `${r},${c}`
 const ERROR_TEXT = {
   'out-of-bounds': 'That runs off the edge of the dunes.',
+  rock: 'A boulder blocks that spot.',
   overlap: 'That overlaps another ship.',
 } as const
 
