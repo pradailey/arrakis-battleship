@@ -61,6 +61,29 @@ export const windGust: Synth = (ctx, out, when = ctx.currentTime) => {
   src.stop(when + WIND_GUST_SECONDS + 0.05)
 }
 
+/** Launch whoosh: rising then falling filtered noise sweep with a brief rocket ignition tail. */
+export const launchWhoosh: Synth = (ctx, out, when = ctx.currentTime) => {
+  const src = noise(ctx)
+  const bp = filter(ctx, 'bandpass', 400, 1.4)
+  bp.frequency.setValueAtTime(320, when)
+  bp.frequency.exponentialRampToValueAtTime(1500, when + 0.14)
+  bp.frequency.exponentialRampToValueAtTime(480, when + 0.42)
+  const env = envelope(ctx, when, 0.45, 0.03, 0.39)
+  src.connect(bp).connect(env).connect(out)
+  src.start(when, Math.random() * 2.5)
+  src.stop(when + 0.48)
+
+  const tail = ctx.createOscillator()
+  tail.type = 'sawtooth'
+  tail.frequency.setValueAtTime(240, when)
+  tail.frequency.exponentialRampToValueAtTime(95, when + 0.32)
+  const lp = filter(ctx, 'lowpass', 520, 0.8)
+  const tEnv = envelope(ctx, when, 0.14, 0.015, 0.3)
+  tail.connect(lp).connect(tEnv).connect(out)
+  tail.start(when)
+  tail.stop(when + 0.35)
+}
+
 /** Miss: "Shifting sands". A soft hiss with a muffled thud. */
 export const sandHiss: Synth = (ctx, out, when = ctx.currentTime) => {
   const src = noise(ctx)
@@ -78,6 +101,43 @@ export const sandHiss: Synth = (ctx, out, when = ctx.currentTime) => {
   thud.connect(tEnv).connect(out)
   thud.start(when)
   thud.stop(when + 0.3)
+}
+
+/** Rock impact: sharp stone crack followed by brief tumbling rock debris clicks. */
+export const rockCrack: Synth = (ctx, out, when = ctx.currentTime) => {
+  const crack = noise(ctx)
+  const hp = filter(ctx, 'bandpass', 2200, 1.1)
+  hp.frequency.setValueAtTime(3200, when)
+  hp.frequency.exponentialRampToValueAtTime(900, when + 0.14)
+  const crackEnv = envelope(ctx, when, 0.65, 0.004, 0.14)
+  crack.connect(hp).connect(crackEnv).connect(out)
+  crack.start(when, Math.random() * 2.5)
+  crack.stop(when + 0.18)
+
+  const snap = ctx.createOscillator()
+  snap.type = 'triangle'
+  snap.frequency.setValueAtTime(440, when)
+  snap.frequency.exponentialRampToValueAtTime(115, when + 0.08)
+  const snapEnv = envelope(ctx, when, 0.55, 0.003, 0.09)
+  snap.connect(snapEnv).connect(out)
+  snap.start(when)
+  snap.stop(when + 0.12)
+
+  // Scattered debris chips bouncing after the fracture.
+  const chips: readonly [number, number, number][] = [
+    [0.055, 2600, 0.28],
+    [0.115, 1950, 0.22],
+    [0.18, 1500, 0.16],
+  ]
+  for (const [offset, freq, peak] of chips) {
+    const t = when + offset
+    const chip = noise(ctx)
+    const bp = filter(ctx, 'bandpass', freq, 2.2)
+    const cEnv = envelope(ctx, t, peak, 0.003, 0.05)
+    chip.connect(bp).connect(cEnv).connect(out)
+    chip.start(t, Math.random() * 2.5)
+    chip.stop(t + 0.07)
+  }
 }
 
 /** Sand pouring after a ship sinks. Layered with a low explosion file. */

@@ -156,4 +156,24 @@ describe('AudioManager', () => {
     ctx.currentTime = 1
     expect(manager.windPreview('sfx')).toBe(true)
   })
+
+  it('plays launch whoosh and all three impact sounds (hit, miss, rock) plus sink through sfx channel', async () => {
+    const { ctx, manager } = setup()
+    manager.unlock()
+    await manager.loading
+    for (const id of ['launch', 'hit', 'miss', 'rock', 'sink'] as const) {
+      const before = ctx.started.length
+      expect(manager.play(id)).toBe(true)
+      expect(ctx.started.length).toBeGreaterThan(before)
+    }
+  })
+
+  it('rock impact and launch whoosh still synthesize when audio files fail to load', async () => {
+    const { manager } = setup({ fail: true })
+    manager.unlock()
+    await manager.loading
+    expect(manager.play('launch')).toBe(true)
+    expect(manager.play('rock')).toBe(true)
+    expect(manager.play('miss')).toBe(true)
+  })
 })

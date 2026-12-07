@@ -1,6 +1,8 @@
 import type { Synth } from './synth'
 import {
+  launchWhoosh,
   loseJingle,
+  rockCrack,
   sandHiss,
   sandPour,
   startAmbientBed,
@@ -20,6 +22,7 @@ export type SoundId =
   | 'launch'
   | 'hit'
   | 'miss'
+  | 'rock'
   | 'sink'
   | 'wormWarning'
   | 'wormAttack'
@@ -39,9 +42,10 @@ export const RECIPES: Readonly<Record<SoundId, Recipe>> = {
   back: { file: 'back_001' },
   tick: { file: 'drop_001' },
   error: { file: 'error_001' },
-  launch: { file: 'thrusterFire_000', gain: 0.6 },
+  launch: { file: 'thrusterFire_000', synth: launchWhoosh, gain: 0.45 },
   hit: { file: 'lowFrequency_explosion_000' },
   miss: { synth: sandHiss },
+  rock: { synth: rockCrack },
   sink: { file: 'lowFrequency_explosion_001', synth: sandPour, synthDelay: 0.25 },
   wormWarning: { synth: wormWarning },
   wormAttack: { synth: wormAttack },
