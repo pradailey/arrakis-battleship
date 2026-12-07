@@ -13,6 +13,7 @@ import {
 } from '../assets/ships'
 import { FLEET, type Orientation } from '../game'
 import { ShipArt, type ShipArtProps, type ShipArtState } from './ShipArt'
+import { ShipGallery } from './ShipGallery'
 
 const STATES: readonly ShipArtState[] = ['normal', 'damaged', 'sunk']
 const ORIENTATIONS: readonly Orientation[] = ['h', 'v']
@@ -223,5 +224,26 @@ describe('ship SVG assets', () => {
     expect(svg).toContain(`viewBox="0 0 ${DESIGN_LENGTH[type] * 100} 100"`)
     expect(svg).toContain(`class="emblem-${faction}"`)
     expect(svg).not.toMatch(/<script|<text|<image|href="http|@import/i)
+  })
+})
+
+describe('ShipGallery', () => {
+  it('shows all 30 variants in both orientations', () => {
+    const html = renderToStaticMarkup(createElement(ShipGallery))
+    const labels = [...html.matchAll(/role="img" aria-label="([^"]+)"/g)].map((m) => m[1])
+    expect(labels).toHaveLength(60)
+    for (const ship of FLEET)
+      for (const faction of FACTIONS)
+        for (const state of STATES)
+          for (const orientation of ORIENTATIONS) {
+            const expected = render({
+              type: shipTypeOf(ship),
+              length: ship.size,
+              orientation,
+              state,
+              faction,
+            })
+            expect(labels).toContain(attr(expected, 'aria-label'))
+          }
   })
 })
