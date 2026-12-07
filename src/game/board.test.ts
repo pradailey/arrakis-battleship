@@ -148,6 +148,9 @@ describe('rocks on the board', () => {
     expect(validatePlacement([], ship('a', 3, 2, 1), rocks)).toBe('rock')
     expect(validatePlacement([], ship('a', 3, 0, 3, 'v'), rocks)).toBe('rock')
     expect(validatePlacement([], ship('a', 3, 2, 4), rocks)).toBeNull()
+    // Clicking a boulder with a long ship near the edge reports the boulder, not the edge.
+    expect(validatePlacement([], ship('a', 5, 7, 7), rocks)).toBe('rock')
+    expect(validatePlacement([], ship('a', 5, 7, 6), [])).toBe('out-of-bounds')
     expect(validatePlacement([ship('a', 3, 1, 3)], ship('a', 3, 1, 3, 'v'), rocks)).toBe('rock')
     const res = placeShip(emptyBoard(rocks), ship('a', 2, 7, 6))
     expect(res).toEqual({ ok: false, reason: 'rock' })

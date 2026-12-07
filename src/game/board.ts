@@ -54,8 +54,9 @@ export function validatePlacement(
   rocks: readonly Coord[] = [],
 ): PlacementError | null {
   const cells = cellsOf(candidate)
-  if (!cells.every(inBounds)) return 'out-of-bounds'
+  // A boulder under the ship is the more useful message, even if the ship also runs off the edge.
   if (cells.some((cell) => isRock(rocks, cell))) return 'rock'
+  if (!cells.every(inBounds)) return 'out-of-bounds'
   const others = ships.filter((s) => s.id !== candidate.id)
   const taken = new Set(others.flatMap(cellsOf).map(({ r, c }) => r * BOARD_SIZE + c))
   if (cells.some(({ r, c }) => taken.has(r * BOARD_SIZE + c))) return 'overlap'
