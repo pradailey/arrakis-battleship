@@ -43,6 +43,12 @@ src/assets      CC0 sound files
 e2e             Playwright browser tests
 ```
 
+## Credits
+
+- Sound effects by [Kenney](https://www.kenney.nl), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Files come from the [Interface Sounds](https://kenney.nl/assets/interface-sounds) and [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) packs. Credit is optional, and given with thanks.
+- The wind, ambient drone, sand, sandworm and win/lose sounds are synthesized at runtime with the Web Audio API.
+- See [AUDIO_CREDITS.md](AUDIO_CREDITS.md) for the full per-file list.
+
 ## More
 
 - [BUGS.md](BUGS.md): bugs found during testing, how each was fixed, and the test that guards it.
