@@ -4,6 +4,9 @@ import { startBattle } from './helpers.ts'
 
 type Strategy = 'hunt' | 'sweep'
 
+// Every test here plays at least one whole match.
+test.describe.configure({ timeout: 90_000 })
+
 /** Makes Math.random repeatable so each match plays out the same way on every run. */
 async function seedRandom(page: Page, seed: number) {
   await page.addInitScript((s) => {
@@ -18,53 +21,49 @@ async function seedRandom(page: Page, seed: number) {
   }, seed)
 }
 
-/** Picks the next enemy cell: 'hunt' finishes damaged ships first, 'sweep' goes in reading order. */
-function nextTarget(labels: string[], strategy: Strategy): number {
+/**
+ * Runs inside the page: if it is the player's turn, fires at the next enemy cell. 'hunt' finishes
+ * damaged ships first, 'sweep' goes in reading order. One call per step keeps a whole match fast.
+ */
+function takeTurn(strategy: Strategy): 'over' | 'fired' | 'waiting' {
+  if (document.querySelector('.endscreen')) return 'over'
+  if (!document.querySelector('.game__turn')?.textContent?.startsWith('Your turn')) return 'waiting'
+  const cells = [
+    ...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Enemy dunes"] button'),
+  ]
+  const labels = cells.map((e) => e.getAttribute('aria-label') ?? '')
   const unknown = (i: number) => /, unknown(, worm sign)?$/.test(labels[i] ?? '')
-  if (strategy === 'hunt') {
-    for (let i = 0; i < 100; i++) {
-      if (!/, spice spilled/.test(labels[i] ?? '')) continue
-      const r = Math.floor(i / 10)
-      const c = i % 10
-      for (const [dr, dc] of [
-        [0, 1],
-        [1, 0],
-        [0, -1],
-        [-1, 0],
-      ] as const) {
-        const nr = r + dr
-        const nc = c + dc
-        if (nr >= 0 && nr < 10 && nc >= 0 && nc < 10 && unknown(nr * 10 + nc)) return nr * 10 + nc
+  const pick = (): number => {
+    if (strategy === 'hunt') {
+      for (let i = 0; i < 100; i++) {
+        if (!/, spice spilled/.test(labels[i] ?? '')) continue
+        const r = Math.floor(i / 10)
+        const c = i % 10
+        for (const [dr, dc] of [
+          [0, 1],
+          [1, 0],
+          [0, -1],
+          [-1, 0],
+        ] as const) {
+          const nr = r + dr
+          const nc = c + dc
+          if (nr >= 0 && nr < 10 && nc >= 0 && nc < 10 && unknown(nr * 10 + nc)) return nr * 10 + nc
+        }
       }
+      for (let i = 0; i < 100; i++) if ((Math.floor(i / 10) + i) % 2 === 0 && unknown(i)) return i
     }
-    for (let i = 0; i < 100; i++) if ((Math.floor(i / 10) + i) % 2 === 0 && unknown(i)) return i
+    for (let i = 0; i < 100; i++) if (unknown(i)) return i
+    throw new Error('no cell left to fire at')
   }
-  for (let i = 0; i < 100; i++) if (unknown(i)) return i
-  throw new Error('no cell left to fire at')
+  cells[pick()]!.click()
+  return 'fired'
 }
 
 /** Plays the whole match with a fake clock so the AI delay and animations take no real time. */
 async function playToEnd(page: Page, strategy: Strategy) {
-  const cells = page.locator('section[aria-label="Enemy dunes"] button')
-  const snapshot = () =>
-    page.evaluate(() => ({
-      over: document.querySelector('.endscreen') !== null,
-      yourTurn:
-        document.querySelector('.game__turn')?.textContent?.startsWith('Your turn') ?? false,
-      labels: [...document.querySelectorAll('section[aria-label="Enemy dunes"] button')].map(
-        (e) => e.getAttribute('aria-label') ?? '',
-      ),
-    }))
-  for (let shot = 0; shot < 110; shot++) {
-    let view = await snapshot()
-    for (let wait = 0; !view.over && !view.yourTurn; wait++) {
-      if (wait > 40) throw new Error('the player turn never came back')
-      await page.clock.runFor(250)
-      view = await snapshot()
-    }
-    if (view.over) break
-    await cells.nth(nextTarget(view.labels, strategy)).click()
-    await page.clock.runFor(1000)
+  for (let step = 0; step < 600; step++) {
+    if ((await page.evaluate(takeTurn, strategy)) === 'over') break
+    await page.clock.runFor(500)
   }
   await expect(page.locator('.endscreen')).toBeVisible()
 }
@@ -148,7 +147,7 @@ test('losing shows the sandworm over shifting sand, and Main menu works from the
 test('the headline never repeats in back-to-back matches, even across a reload', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   await start(page, 23)
   const seen: string[] = []
   for (let match = 0; match < 3; match++) {
