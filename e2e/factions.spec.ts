@@ -42,6 +42,10 @@ test('faction select supports keyboard, Back navigation, persistence, and corrup
   await page.reload()
   await page.getByRole('button', { name: 'Start Match' }).click()
   await expect(fremen).toBeChecked()
+
+  // Neither faction card clips keyboard focus outlines
+  await expect(harkonnen).toHaveCSS('clip-path', 'none')
+  await expect(fremen).toHaveCSS('clip-path', 'none')
 })
 
 test('themes and labels apply to the right boards for both factions', async ({ page }) => {
@@ -53,6 +57,16 @@ test('themes and labels apply to the right boards for both factions', async ({ p
   await expect(page.locator('.board--enemy')).toHaveAttribute('data-faction', 'harkonnen')
   await expect(page.locator('.board--own h3')).toContainText('Your fleet: Fremen')
   await expect(page.locator('.board--enemy h3')).toContainText('Enemy fleet: House Harkonnen')
+
+  // Board headers keep a backing surface for contrast against the desert dunes
+  const ownBg = await page
+    .locator('.board--own h3')
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
+  const enemyBg = await page
+    .locator('.board--enemy h3')
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(ownBg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(enemyBg).not.toBe('rgba(0, 0, 0, 0)')
 
   await page.getByRole('button', { name: 'Main menu' }).click()
   await startBattle(page, 'House Harkonnen')

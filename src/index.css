@@ -830,14 +830,8 @@ input[type='range'] {
 }
 
 .faction-card--harkonnen {
-  clip-path: polygon(
-    0 12px,
-    12px 0,
-    100% 0,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    0 100%
-  );
+  border-radius: 2px;
+  background-image: linear-gradient(135deg, rgb(224 90 90 / 16%) 0 14px, transparent 14px);
 }
 
 .faction-card__top {
@@ -976,7 +970,14 @@ input[type='range'] {
 }
 
 [data-faction] .board h3,
-.board[data-faction] h3,
+.board[data-faction] h3 {
+  color: var(--theme-accent, var(--amber));
+  background: var(--theme-surface, var(--panel));
+  border: 1px solid var(--theme-border, var(--panel-border));
+  border-radius: var(--theme-panel-radius, 8px);
+  padding: 0.35rem 0.65rem;
+}
+
 [data-faction] .log h3 {
   color: var(--theme-accent, var(--amber));
 }
@@ -1040,7 +1041,10 @@ input[type='range'] {
 
 [data-faction='harkonnen'] .cell--ship:not(.cell--hit):not(.cell--sunk),
 .board[data-faction='harkonnen'] .cell--ship:not(.cell--hit):not(.cell--sunk) {
-  clip-path: polygon(0 4px, 4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--theme-ship-border, rgb(224 90 90 / 60%)),
+    inset 2px 2px 0 rgb(255 255 255 / 12%),
+    inset -2px -2px 0 rgb(0 0 0 / 45%);
 }
 
 [data-faction] .cell--miss,
