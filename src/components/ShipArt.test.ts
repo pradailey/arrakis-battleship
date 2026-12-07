@@ -109,6 +109,27 @@ describe('ShipArt', () => {
     expect(attr(v, 'height')).toBe(String(length * 30))
   })
 
+  it.each([0, -3, 2.6, Number.NaN, Number.POSITIVE_INFINITY])(
+    'falls back to a valid whole-cell frame for length %s',
+    (length) => {
+      const head = root(
+        render({
+          type: 'carryall',
+          length,
+          orientation: 'h',
+          state: 'normal',
+          faction: 'fremen',
+          cellSize: 20,
+        }),
+      )
+      const box = attr(head, 'viewBox') ?? ''
+      expect(box).toMatch(/^0 0 \d+ 100$/)
+      expect(head).not.toMatch(/NaN|Infinity/)
+      const cells = Number(box.split(' ')[2]) / 100
+      expect(cells).toBe(Number.isFinite(length) && length >= 1 ? Math.round(length) : 4)
+    },
+  )
+
   it('spans the gaps between grid cells', () => {
     const base = { type: 'sandcrawler', length: 5, state: 'normal', faction: 'harkonnen' } as const
     const h = root(render({ ...base, orientation: 'h', cellSize: 24, gap: 2 }))

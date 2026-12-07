@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { SHIP_ART, SHIP_TYPE_NAMES, type ShipType } from '../assets/ships'
+import { DESIGN_LENGTH, SHIP_ART, SHIP_TYPE_NAMES, type ShipType } from '../assets/ships'
 import type { Orientation } from '../game'
 
 export type Faction = 'fremen' | 'harkonnen'
@@ -113,7 +113,10 @@ function SandDrift({ length }: { length: number }) {
  */
 export function ShipArt(props: ShipArtProps) {
   const { type, orientation, state, faction, cellSize, gap = 0, decorative, className } = props
-  const length = Math.max(1, Math.round(props.length))
+  const length =
+    Number.isFinite(props.length) && props.length >= 1
+      ? Math.round(props.length)
+      : DESIGN_LENGTH[type]
   const vertical = orientation === 'v'
   const long = length * UNIT
   const [vbW, vbH] = vertical ? [UNIT, long] : [long, UNIT]
