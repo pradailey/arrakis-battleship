@@ -15,6 +15,15 @@
   --panel-border: rgb(240 160 48 / 35%);
   --focus: #ffe2a8;
   --cell: clamp(24px, 3.4vw, 38px);
+  /* Carved-stone lettering shared by the title logo and the end-screen headline. */
+  --carved-font:
+    'Trajan Pro', Cinzel, 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --carved-fill:
+    linear-gradient(180deg, transparent 48%, rgb(80 25 5 / 35%) 50%, transparent 54%),
+    linear-gradient(180deg, #fff1cf 0%, #ffbd62 30%, #f07d24 52%, #b5450f 75%, #6d2408 100%);
+  --carved-stroke: 1px rgb(255 205 140 / 35%);
+  --carved-glow: rgb(255 140 40 / 45%);
+  --carved-glow-peak: rgb(255 150 50 / 75%);
   color-scheme: dark;
   font-family:
     'Segoe UI',
@@ -220,27 +229,28 @@ button {
   width: min(100%, 480px);
 }
 
+.carved {
+  font-family: var(--carved-font);
+  font-weight: 700;
+  animation: glow 4s ease-in-out infinite;
+}
+
+.carved__line {
+  display: block;
+  background: var(--carved-fill);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: var(--carved-stroke);
+}
+
 .logo {
   margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 0.95;
-  font-family: 'Trajan Pro', Cinzel, 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  font-weight: 700;
   text-align: center;
-  animation: glow 4s ease-in-out infinite;
-}
-
-.logo__line {
-  display: block;
-  background:
-    linear-gradient(180deg, transparent 48%, rgb(80 25 5 / 35%) 50%, transparent 54%),
-    linear-gradient(180deg, #fff1cf 0%, #ffbd62 30%, #f07d24 52%, #b5450f 75%, #6d2408 100%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 1px rgb(255 205 140 / 35%);
 }
 
 .logo__line--top {
@@ -258,11 +268,11 @@ button {
   0%,
   100% {
     filter: drop-shadow(0 3px 0 #3b1406) drop-shadow(0 6px 6px rgb(0 0 0 / 50%))
-      drop-shadow(0 0 16px rgb(255 140 40 / 45%));
+      drop-shadow(0 0 16px var(--carved-glow));
   }
   50% {
     filter: drop-shadow(0 3px 0 #3b1406) drop-shadow(0 6px 6px rgb(0 0 0 / 50%))
-      drop-shadow(0 0 30px rgb(255 150 50 / 75%));
+      drop-shadow(0 0 30px var(--carved-glow-peak));
   }
 }
 
