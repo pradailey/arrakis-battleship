@@ -45,46 +45,49 @@ function Sandworm() {
           <stop offset="1" stopColor="#c4521a" />
         </radialGradient>
       </defs>
-      <path
-        d="M40 300 C40 180 120 90 230 70 C300 58 345 80 360 110 L330 128 C315 110 290 102 250 108 C165 122 110 200 110 300 Z"
-        fill="url(#worm-skin)"
-      />
-      {segments.map((i) => {
-        const t = (i + 1) / (segments.length + 1)
-        const x = 75 + t * 175
-        const y = 290 - Math.sin(t * Math.PI * 0.62) * 205
-        return (
-          <path
-            key={i}
-            className="endscene__worm-ring"
-            d={`M${x - 34 + t * 12} ${y + 14 - t * 20} q ${28 + t * 8} ${-10 - t * 6} ${58 - t * 6} ${10 + t * 18}`}
-          />
-        )
-      })}
-      <g className="endscene__maw" transform="translate(348 116) rotate(-28)">
-        <ellipse rx="46" ry="34" fill="#7a4a2c" />
-        <ellipse rx="38" ry="27" fill="url(#worm-throat)" />
-        {Array.from({ length: 14 }, (_, i) => {
-          const a = (i / 14) * Math.PI * 2
-          const x = Math.cos(a) * 36
-          const y = Math.sin(a) * 25
-          const ix = Math.cos(a) * 27
-          const iy = Math.sin(a) * 18
+      {/* Drawn rising to the right, then mirrored so the maw faces away from the panel. */}
+      <g transform="translate(400 0) scale(-1 1)">
+        <path
+          d="M40 300 C40 180 120 90 230 70 C300 58 345 80 360 110 L330 128 C315 110 290 102 250 108 C165 122 110 200 110 300 Z"
+          fill="url(#worm-skin)"
+        />
+        {segments.map((i) => {
+          const t = (i + 1) / (segments.length + 1)
+          const x = 75 + t * 175
+          const y = 290 - Math.sin(t * Math.PI * 0.62) * 205
           return (
             <path
               key={i}
-              d={`M${x.toFixed(1)} ${y.toFixed(1)} L${ix.toFixed(1)} ${iy.toFixed(1)}`}
-              stroke="#f6e7c8"
-              strokeWidth="3"
-              strokeLinecap="round"
+              className="endscene__worm-ring"
+              d={`M${x - 34 + t * 12} ${y + 14 - t * 20} q ${28 + t * 8} ${-10 - t * 6} ${58 - t * 6} ${10 + t * 18}`}
             />
           )
         })}
+        <g className="endscene__maw" transform="translate(348 116) rotate(-28)">
+          <ellipse rx="46" ry="34" fill="#7a4a2c" />
+          <ellipse rx="38" ry="27" fill="url(#worm-throat)" />
+          {Array.from({ length: 14 }, (_, i) => {
+            const a = (i / 14) * Math.PI * 2
+            const x = Math.cos(a) * 36
+            const y = Math.sin(a) * 25
+            const ix = Math.cos(a) * 27
+            const iy = Math.sin(a) * 18
+            return (
+              <path
+                key={i}
+                d={`M${x.toFixed(1)} ${y.toFixed(1)} L${ix.toFixed(1)} ${iy.toFixed(1)}`}
+                stroke="#f6e7c8"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+            )
+          })}
+        </g>
+        <path
+          className="endscene__spray"
+          d="M20 300 C60 262 90 270 120 300 M120 300 C140 280 170 286 180 300"
+        />
       </g>
-      <path
-        className="endscene__spray"
-        d="M20 300 C60 262 90 270 120 300 M120 300 C140 280 170 286 180 300"
-      />
     </svg>
   )
 }
