@@ -63,6 +63,15 @@
 - Test: `e2e/endscreen.spec.ts` (all four tests) on CI.
 - Severity: minor (test only). Status: fixed.
 
+### F8-8 handoff: rocks e2e "the AI never fires at a boulder" is flaky on CI
+
+- Found by: F8, GitHub Actions CI on `feat/endscreen` (run 47948442116). It failed once and passed on retry, so the run was green but marked flaky.
+- Symptom: `locator.click` timed out after 30 s waiting on enemy cell 48 ("I5, spice spilled", `aria-disabled="true"`). The test tried to fire at a cell that had already been hit.
+- Root cause: Not confirmed. The test is owned by F1 (`e2e/rocks.spec.ts`) and this branch does not change it. It looks like the test picks its next target from a board read taken before the previous shot finished on the slow runner, then waits on a disabled cell until the timeout.
+- Fix: none on this branch (out of scope).
+- Test: `e2e/rocks.spec.ts` "the AI never fires at a boulder on your dunes".
+- Severity: minor. Status: open, handoff.
+
 ## Checks that found nothing
 
 - Headline never repeats: three wins in a row, including one after a page reload, gave three different headlines in sequence (`e2e/endscreen.spec.ts`).
