@@ -68,6 +68,25 @@ describe('AudioManager', () => {
     expect(manager.gainOf('sfx')).toBeCloseTo(volumeToGain(90))
   })
 
+  it('ramps volume changes instead of jumping (no zipper noise while dragging)', () => {
+    const { ctx, manager } = setup()
+    manager.unlock()
+    const [master, music, sfx] = ctx.gains
+    for (const g of [master, music, sfx]) g!.gain.events = []
+    manager.setLevels({ musicVolume: 20, sfxVolume: 50, muted: true })
+    for (const [g, target] of [
+      [master, 0],
+      [music, volumeToGain(20)],
+      [sfx, volumeToGain(50)],
+    ] as const) {
+      const events = g!.gain.events
+      expect(events.some((e) => e.type === 'value')).toBe(false)
+      expect(events.at(-1)).toEqual({ type: 'ramp', value: target })
+    }
+    expect(manager.gainOf('music')).toBeCloseTo(volumeToGain(20))
+    expect(manager.gainOf('master')).toBe(0)
+  })
+
   it('maps 0 and 100 to silence and full gain', () => {
     expect(volumeToGain(0)).toBe(0)
     expect(volumeToGain(100)).toBe(1)

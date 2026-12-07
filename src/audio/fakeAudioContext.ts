@@ -1,15 +1,26 @@
 /** Minimal Web Audio stand-in for unit tests. Records created nodes and started sources. */
 export class FakeParam {
-  value: number
+  private current: number
+  /** Automation calls in order, and writes to `.value` (which cancel ramps in real browsers). */
+  events: { type: 'set' | 'setAt' | 'ramp' | 'value'; value: number }[] = []
   constructor(value = 1) {
-    this.value = value
+    this.current = value
+  }
+  get value() {
+    return this.current
+  }
+  set value(v: number) {
+    this.current = v
+    this.events.push({ type: 'value', value: v })
   }
   setValueAtTime(v: number) {
-    this.value = v
+    this.current = v
+    this.events.push({ type: 'setAt', value: v })
     return this
   }
   linearRampToValueAtTime(v: number) {
-    this.value = v
+    this.current = v
+    this.events.push({ type: 'ramp', value: v })
     return this
   }
   exponentialRampToValueAtTime(v: number) {
