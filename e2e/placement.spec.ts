@@ -197,3 +197,27 @@ test('placement screen fits a 375px mobile viewport with no horizontal overflow'
     expect(box!.x + box!.width).toBeLessThanOrEqual(375)
   }
 })
+
+test('touch devices show the touch controls hint and support tap-to-select then tap-to-rotate', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await gotoPlacement(page)
+
+  const hint = page.locator('.controls-hint')
+  await expect(hint).toHaveAttribute('data-input-mode', 'touch')
+  await expect(hint).toContainText('Tap to select, drag to move, and tap again to rotate.')
+  await expect(hint.locator('kbd.keycap')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Randomize' }).tap()
+  const shipCell = page.locator('.placement__grid button.cell--ship').first()
+  await shipCell.tap()
+  await expect(page.locator('.dock__message')).toContainText('selected')
+  await shipCell.tap()
+  await expect(page.locator('.dock__message')).toMatch(/rotated|Can't rotate/)
+  await context.close()
+})

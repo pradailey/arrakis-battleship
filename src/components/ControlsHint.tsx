@@ -20,7 +20,7 @@ export function ControlsHint({ isTouch: touchOverride }: Props) {
   useEffect(() => {
     if (touchOverride !== undefined || typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia('(pointer: coarse)')
-    const sync = () => setDetectedTouch(mq.matches)
+    const sync = () => setDetectedTouch(detectTouchDevice())
     sync()
     mq.addEventListener?.('change', sync)
     return () => mq.removeEventListener?.('change', sync)
