@@ -48,11 +48,11 @@ export type QueueStep = {
 }
 
 /** Flight duration in milliseconds (within the 400–700 ms spec). */
-export const FLIGHT_MS = 480
-export const IMPACT_MS = 280
-export const WORM_WARNING_MS = 450
-export const WORM_STRIKE_MS = 650
-export const GAME_OVER_MS = 320
+export const FLIGHT_MS = 420
+export const IMPACT_MS = 220
+export const WORM_WARNING_MS = 350
+export const WORM_STRIKE_MS = 480
+export const GAME_OVER_MS = 280
 
 /** Reduced-motion durations: short flash instead of full projectile flight. */
 export const REDUCED_FLIGHT_MS = 90

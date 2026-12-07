@@ -11,8 +11,8 @@ import { isInputLocked } from '../game/shotQueue'
 import { useShotQueue } from './useShotQueue'
 
 /** Short pause after the player's shot animation settles before the AI fires back. */
-export const AI_DELAY_MS = 220
-const REDUCED_AI_DELAY_MS = 100
+export const AI_DELAY_MS = 160
+const REDUCED_AI_DELAY_MS = 80
 
 function playQueueSound(sound: QueueSound) {
   const id: SoundId = sound
