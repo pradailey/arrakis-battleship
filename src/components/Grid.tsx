@@ -97,11 +97,11 @@ export const SunkMarker = () => (
   </svg>
 )
 
-/** Boulder glyph: a shape, not a colour, marks the tile. Wasted shots add a chip and dust lines. */
+/** Boulder glyph: a shape, not a colour, marks the tile. A wasted shot adds a miss ring. */
 export const RockMarker = ({ wasted = false }: { wasted?: boolean }) => (
   <svg className="marker marker--rock" viewBox="0 0 20 20" aria-hidden="true">
     <path className="rock__body" d="M3 15.5L4.6 8.4 8.6 4.5l5.2.8 3.4 4.6.4 5.6z" />
     <path className="rock__facet" d="M8.6 4.5L9.8 9.6 4.6 8.4M9.8 9.6l7.4.3M9.8 9.6L12 15.5" />
-    {wasted && <path className="rock__chip" d="M12.6 2.4l1.6 1.8M16.6 3.4l-1 2.2M15 1.4v2" />}
+    {wasted && <circle className="rock__wasted" cx="15.5" cy="4.5" r="3.2" />}
   </svg>
 )
