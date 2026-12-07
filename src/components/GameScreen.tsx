@@ -1,0 +1,204 @@
+import { useMemo, useState } from 'react'
+import type { Difficulty } from '../ai'
+import type { Board, Coord, PlacedShip } from '../game'
+import { cellsOf, coordLabel, describeEvent, isSunk, shipAt, WORM_INTERVAL } from '../game'
+import type { Settings } from '../hooks/settingsStore'
+import { useGame } from '../hooks/useGame'
+import type { CellInfo } from './Grid'
+import { Grid, HitMarker, MissMarker, SunkMarker } from './Grid'
+import { Modal } from './Modal'
+import { SoundButton } from './SoundButton'
+import { MuteButton, VolumeControls } from './VolumeControls'
+
+type Props = {
+  ships: readonly PlacedShip[]
+  difficulty: Difficulty
+  settings: Settings
+  onSettings: (patch: Partial<Settings>) => void
+  onPlayAgain: () => void
+  onMenu: () => void
+}
+
+const keyOf = ({ r, c }: Coord) => `${r},${c}`
+const shipClass = (ship: PlacedShip) => `ship--${ship.id.replace(/-[ab]$/, '')}`
+
+function cellInfo(
+  board: Board,
+  coord: Coord,
+  own: boolean,
+  worm: Set<string>,
+  lastShot: string | null,
+): CellInfo {
+  const struck = board.struck[coord.r]?.[coord.c] === true
+  const ship = shipAt(board, coord)
+  const sunk = ship ? isSunk(board, ship) : false
+  const classes: string[] = []
+  let content = null
+  let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
+  if (struck && ship) {
+    classes.push(sunk ? 'cell--sunk' : 'cell--hit')
+    content = sunk ? <SunkMarker /> : <HitMarker />
+    state = sunk
+      ? `${ship.name}, lost to the desert`
+      : own
+        ? `${ship.name}, spice spilled`
+        : 'spice spilled'
+  } else if (struck) {
+    classes.push('cell--miss')
+    content = <MissMarker />
+    state = 'shifting sands'
+  }
+  if (ship && (own || sunk)) classes.push('cell--ship', shipClass(ship))
+  if (worm.has(keyOf(coord))) {
+    classes.push('cell--worm')
+    state += ', worm sign'
+  }
+  if (lastShot === keyOf(coord)) classes.push('cell--last')
+  if (!own && !struck) classes.push('cell--target')
+  return {
+    className: classes.join(' '),
+    label: `${coordLabel(coord)}, ${state}`,
+    content,
+    disabled: !own && struck,
+  }
+}
+
+export function GameScreen(props: Props) {
+  const { state, fire } = useGame(props.ships, props.difficulty)
+  const [showVolume, setShowVolume] = useState(false)
+  const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
+
+  const lastShotBy = (side: 'player' | 'ai') => {
+    for (let i = state.events.length - 1; i >= 0; i--) {
+      const e = state.events[i]
+      if (e?.type === 'shot' && e.by === side) return keyOf(e.coord)
+    }
+    return null
+  }
+  const lastPlayerShot = lastShotBy('player')
+  const lastAiShot = lastShotBy('ai')
+
+  const log = useMemo(() => [...state.events].reverse().map(describeEvent), [state.events])
+  const latest = state.events.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
+  const strikeRound = Math.ceil(state.round / WORM_INTERVAL) * WORM_INTERVAL
+  const roundsToWorm = strikeRound - state.round
+  const remaining = (board: Board) => board.ships.filter((s) => !isSunk(board, s)).length
+  const playerTurn = state.phase === 'player-turn'
+
+  return (
+    <div className="screen game">
+      <header className="screen__header game__header">
+        <SoundButton sound="back" className="btn btn--small" onClick={props.onMenu}>
+          Main menu
+        </SoundButton>
+        <div className="game__status">
+          <span>Round {state.round}</span>
+          <span className={state.pendingWorm ? 'worm-alert' : ''}>
+            {state.pendingWorm
+              ? 'Worm sign! It rises after this round.'
+              : `Worm in ${roundsToWorm + 1} rounds`}
+          </span>
+        </div>
+        <div className="header-audio">
+          <MuteButton settings={props.settings} onChange={props.onSettings} />
+          <SoundButton
+            className="icon-btn"
+            aria-label="Volume settings"
+            aria-expanded={showVolume}
+            aria-controls="header-volume"
+            onClick={() => setShowVolume((v) => !v)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="16" cy="6" r="2" fill="currentColor" />
+              <circle cx="10" cy="12" r="2" fill="currentColor" />
+              <circle cx="18" cy="18" r="2" fill="currentColor" />
+            </svg>
+          </SoundButton>
+          {showVolume && (
+            <div id="header-volume" className="panel header-audio__panel">
+              <VolumeControls compact settings={props.settings} onChange={props.onSettings} />
+            </div>
+          )}
+        </div>
+      </header>
+
+      <p className="game__turn" role="status" aria-live="polite">
+        <strong>
+          {playerTurn ? 'Your turn.' : state.phase === 'ai-turn' ? 'Enemy is aiming…' : ''}
+        </strong>{' '}
+        {latest}
+      </p>
+
+      <div className="game__boards">
+        <section className="board board--enemy" aria-label="Enemy dunes">
+          <h3>
+            Enemy dunes <small>{remaining(state.ai)} ships left</small>
+          </h3>
+          <Grid
+            label="Enemy dunes. Choose a cell to fire."
+            disabled={!playerTurn}
+            cell={(c) => cellInfo(state.ai, c, false, worm, lastPlayerShot)}
+            onCellClick={fire}
+          />
+        </section>
+        <section className="board board--own" aria-label="Your dunes">
+          <h3>
+            Your dunes <small>{remaining(state.player)} ships left</small>
+          </h3>
+          <Grid
+            label="Your dunes"
+            className="grid-wrap--own"
+            cell={(c) => cellInfo(state.player, c, true, worm, lastAiShot)}
+          />
+        </section>
+        <section className="log" aria-label="Battle log">
+          <h3>Battle log</h3>
+          <ol className="log__list" role="log" aria-live="off">
+            {log.map((line, i) => (
+              <li key={log.length - i}>{line}</li>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      {state.phase === 'over' && (
+        <Modal
+          title={
+            state.winner === 'player' ? 'Victory' : state.winner === 'ai' ? 'Defeat' : 'Swallowed'
+          }
+          className={`result result--${state.winner}`}
+        >
+          <p>{log[0]}</p>
+          <p className="result__stats">
+            Rounds: {state.round}. Enemy ships sunk: {state.ai.ships.length - remaining(state.ai)}{' '}
+            of {state.ai.ships.length}.
+          </p>
+          <div className="result__actions">
+            <SoundButton sound="confirm" className="btn btn--primary" onClick={props.onPlayAgain}>
+              Play again
+            </SoundButton>
+            <SoundButton sound="back" className="btn" onClick={props.onMenu}>
+              Main menu
+            </SoundButton>
+          </div>
+          <details className="result__reveal">
+            <summary>Enemy fleet positions</summary>
+            <ul>
+              {state.ai.ships.map((s) => (
+                <li key={s.id}>
+                  {s.name}: {cellsOf(s).map(coordLabel).join(' ')}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </Modal>
+      )}
+    </div>
+  )
+}
