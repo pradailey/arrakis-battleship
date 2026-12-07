@@ -22,6 +22,8 @@ export type ShipArtProps = {
 }
 
 const UNIT = 100
+/** Light rim so dark hulls stay readable on dark trays and on sand. */
+const HALO = 'drop-shadow(0 0 1.5px rgb(255 236 200 / 85%))'
 
 const FACTION_NAMES: Record<Faction, string> = { fremen: 'Fremen', harkonnen: 'Harkonnen' }
 const STATE_TEXT: Record<ShipArtState, string> = {
@@ -149,7 +151,7 @@ export function ShipArt(props: ShipArtProps) {
           width={long}
           height={UNIT}
           preserveAspectRatio="none"
-          style={state === 'sunk' ? { filter: 'grayscale(0.75) brightness(0.8)' } : undefined}
+          style={{ filter: state === 'sunk' ? `${HALO} grayscale(0.75) brightness(0.8)` : HALO }}
         />
         {state === 'damaged' && <Damage length={length} />}
         {state === 'sunk' && <SandDrift length={length} />}

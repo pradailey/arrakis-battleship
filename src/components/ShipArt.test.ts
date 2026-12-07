@@ -158,6 +158,20 @@ describe('ShipArt', () => {
     }
   })
 
+  it.each(STATES)(
+    'rims the %s hull with a light halo so dark hulls read on dark trays',
+    (state) => {
+      const html = render({
+        type: 'ornithopter',
+        length: 2,
+        orientation: 'h',
+        state,
+        faction: 'harkonnen',
+      })
+      expect(attr(html.slice(html.indexOf('<image')), 'style')).toContain('drop-shadow')
+    },
+  )
+
   it('never captures pointer events, so hit markers and cells stay clickable above it', () => {
     expect(
       attr(
