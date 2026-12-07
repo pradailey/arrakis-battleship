@@ -54,6 +54,15 @@
 - Test: none automated (visual only); checked by screenshot at 375 px.
 - Severity: minor. Status: open.
 
+### F8-7 End-screen e2e tests timed out on GitHub Actions
+
+- Found by: F8, GitHub Actions CI on the first push of `feat/endscreen` (run 47947570876).
+- Symptom: The win and lose e2e tests passed locally but hit Playwright's 30 s timeout on CI, including the retry.
+- Root cause: Each test plays a whole match, and every shot took several Playwright round trips (read the board, an actionability-checked click, advance the clock). On the slower CI runner a full match took over 30 s.
+- Fix: 5e54e15. Each step now picks and fires in one `page.evaluate`, and the spec allows 90 s per test (180 s for the three-match test), since each test still plays complete matches.
+- Test: `e2e/endscreen.spec.ts` (all four tests) on CI.
+- Severity: minor (test only). Status: fixed.
+
 ## Checks that found nothing
 
 - Headline never repeats: three wins in a row, including one after a page reload, gave three different headlines in sequence (`e2e/endscreen.spec.ts`).
