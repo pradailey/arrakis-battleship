@@ -824,6 +824,15 @@ input[type='range'] {
   }
   .game__header {
     gap: 0.5rem;
+    position: relative;
+  }
+  .header-audio {
+    position: static;
+  }
+  .header-audio__panel {
+    left: 0;
+    right: 0;
+    width: auto;
   }
 }
 
