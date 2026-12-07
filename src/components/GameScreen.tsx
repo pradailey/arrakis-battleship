@@ -6,6 +6,7 @@ import type { Board, Coord, PlacedShip } from '../game'
 import { cellsOf, coordLabel, describeEvent, isRock, isSunk, shipAt, WORM_INTERVAL } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
+import { isCoordInFlight } from '../game/shotQueue'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
@@ -13,6 +14,7 @@ import { factionCssVars } from '../theme'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkMarker } from './Grid'
 import { Modal } from './Modal'
+import { ProjectileLayer } from './Projectile'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
 
@@ -37,10 +39,11 @@ function cellInfo(
   own: boolean,
   worm: Set<string>,
   lastShot: string | null,
+  inFlight = false,
 ): CellInfo {
-  const struck = board.struck[coord.r]?.[coord.c] === true
+  const struck = !inFlight && board.struck[coord.r]?.[coord.c] === true
   const ship = shipAt(board, coord)
-  const sunk = ship ? isSunk(board, ship) : false
+  const sunk = ship ? !inFlight && isSunk(board, ship) : false
   const classes: string[] = []
   let content = null
   let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
@@ -67,7 +70,7 @@ function cellInfo(
     classes.push('cell--worm')
     state += ', worm sign'
   }
-  if (lastShot === keyOf(coord)) classes.push('cell--last')
+  if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
   if (!own && !struck) classes.push('cell--target')
   return {
     className: classes.join(' '),
@@ -78,9 +81,17 @@ function cellInfo(
 }
 
 export function GameScreen(props: Props) {
-  const { state, fire } = useGame(props.ships, props.difficulty, props.seed, props.faction)
+  const { state, fire, queue, busy, inputLocked, reducedMotion } = useGame(
+    props.ships,
+    props.difficulty,
+    props.seed,
+    props.faction,
+  )
   const [showVolume, setShowVolume] = useState(false)
   const recordedRef = useRef(false)
+  const boardsRef = useRef<HTMLDivElement | null>(null)
+  const enemyBoardRef = useRef<HTMLElement | null>(null)
+  const ownBoardRef = useRef<HTMLElement | null>(null)
   const factions = matchFactions(props.faction ?? DEFAULT_FACTION)
   const labels = fleetLabels(factions.player)
   const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
@@ -114,7 +125,16 @@ export function GameScreen(props: Props) {
   const strikeRound = Math.ceil(state.round / WORM_INTERVAL) * WORM_INTERVAL
   const roundsToWorm = strikeRound - state.round
   const remaining = (board: Board) => board.ships.filter((s) => !isSunk(board, s)).length
-  const playerTurn = state.phase === 'player-turn'
+  const canFire = !inputLocked
+  const turnLabel = canFire
+    ? 'Your turn.'
+    : state.phase === 'over' && !busy
+      ? ''
+      : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
+        ? queue.active.by === 'player'
+          ? 'Shot in flight…'
+          : 'Incoming fire…'
+        : 'Enemy is aiming…'
 
   return (
     <div
@@ -164,14 +184,12 @@ export function GameScreen(props: Props) {
       </header>
 
       <p className="game__turn" role="status" aria-live="polite">
-        <strong>
-          {playerTurn ? 'Your turn.' : state.phase === 'ai-turn' ? 'Enemy is aiming…' : ''}
-        </strong>{' '}
-        {latest}
+        <strong>{turnLabel}</strong> {latest}
       </p>
 
-      <div className="game__boards">
+      <div className="game__boards" ref={boardsRef}>
         <section
+          ref={enemyBoardRef}
           className="board board--enemy"
           aria-label="Enemy dunes"
           data-faction={factions.ai}
@@ -182,12 +200,15 @@ export function GameScreen(props: Props) {
           </h3>
           <Grid
             label="Enemy dunes. Choose a cell to fire."
-            disabled={!playerTurn}
-            cell={(c) => cellInfo(state.ai, c, false, worm, lastPlayerShot)}
+            disabled={!canFire}
+            cell={(c) =>
+              cellInfo(state.ai, c, false, worm, lastPlayerShot, isCoordInFlight(queue, 'ai', c))
+            }
             onCellClick={fire}
           />
         </section>
         <section
+          ref={ownBoardRef}
           className="board board--own"
           aria-label="Your dunes"
           data-faction={factions.player}
@@ -199,7 +220,9 @@ export function GameScreen(props: Props) {
           <Grid
             label="Your dunes"
             className="grid-wrap--own"
-            cell={(c) => cellInfo(state.player, c, true, worm, lastAiShot)}
+            cell={(c) =>
+              cellInfo(state.player, c, true, worm, lastAiShot, isCoordInFlight(queue, 'player', c))
+            }
           />
         </section>
         <section className="log" aria-label="Battle log">
@@ -210,9 +233,17 @@ export function GameScreen(props: Props) {
             ))}
           </ol>
         </section>
+        <ProjectileLayer
+          active={queue.active}
+          factions={factions}
+          reducedMotion={reducedMotion}
+          containerRef={boardsRef}
+          enemyBoardRef={enemyBoardRef}
+          ownBoardRef={ownBoardRef}
+        />
       </div>
 
-      {state.phase === 'over' && endMessage && (
+      {state.phase === 'over' && !busy && endMessage && (
         <Modal title={endMessage.headline} className={`result result--${state.winner}`}>
           <p className="result__subline">{endMessage.subline}</p>
           <p className="result__factions">

@@ -64,6 +64,8 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 })
 
 test('the AI never fires at a boulder on your dunes', async ({ page }) => {
+  // 12 full rounds include 24 projectile flights + impacts.
+  test.setTimeout(60_000)
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
