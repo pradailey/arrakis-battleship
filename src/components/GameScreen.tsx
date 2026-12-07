@@ -70,7 +70,7 @@ function cellInfo(
     classes.push('cell--worm')
     state += ', worm sign'
   }
-  if (lastShot === keyOf(coord)) classes.push('cell--last')
+  if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
   if (!own && !struck) classes.push('cell--target')
   return {
     className: classes.join(' '),
@@ -130,8 +130,10 @@ export function GameScreen(props: Props) {
     ? 'Your turn.'
     : state.phase === 'over' && !busy
       ? ''
-      : queue.active?.kind === 'shot' && queue.active.by === 'player'
-        ? 'Shot in flight…'
+      : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
+        ? queue.active.by === 'player'
+          ? 'Shot in flight…'
+          : 'Incoming fire…'
         : 'Enemy is aiming…'
 
   return (
