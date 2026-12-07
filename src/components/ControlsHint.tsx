@@ -36,7 +36,9 @@ export function ControlsHint({ isTouch: touchOverride }: Props) {
     >
       <h3 className="controls-hint__title">Controls</h3>
       {isTouch ? (
-        <p className="controls-hint__touch">Tap to select, drag to move, and tap again to rotate.</p>
+        <p className="controls-hint__touch">
+          Tap to select, drag to move, and tap again to rotate.
+        </p>
       ) : (
         <ul className="controls-hint__list">
           <li>Drag a ship onto the grid to place it.</li>

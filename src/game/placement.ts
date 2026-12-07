@@ -106,9 +106,7 @@ export function dragOriginFromCell(
   orientation: Orientation,
 ): Coord {
   const offset = Math.max(0, Math.floor(grabOffset))
-  return orientation === 'h'
-    ? { r: cell.r, c: cell.c - offset }
-    : { r: cell.r - offset, c: cell.c }
+  return orientation === 'h' ? { r: cell.r, c: cell.c - offset } : { r: cell.r - offset, c: cell.c }
 }
 
 export function selectShip(
@@ -215,11 +213,7 @@ export function rotatePlacedShip(state: PlacementState, shipId: string): RotateS
   }
 
   if (error === 'out-of-bounds') {
-    const clampedOrigin = clampOriginForOrientation(
-      existing.origin,
-      existing.size,
-      nextOrientation,
-    )
+    const clampedOrigin = clampOriginForOrientation(existing.origin, existing.size, nextOrientation)
     const clampedShip: PlacedShip = {
       ...existing,
       origin: clampedOrigin,

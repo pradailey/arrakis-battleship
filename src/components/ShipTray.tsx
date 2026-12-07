@@ -16,13 +16,7 @@ type Props = {
 }
 
 const CheckIcon = () => (
-  <svg
-    className="dock__check-icon"
-    viewBox="0 0 16 16"
-    width="14"
-    height="14"
-    aria-hidden="true"
-  >
+  <svg className="dock__check-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
     <path
       d="M3 8.5l3.2 3.2L13 4.5"
       fill="none"

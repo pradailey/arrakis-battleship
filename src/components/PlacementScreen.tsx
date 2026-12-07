@@ -1,24 +1,42 @@
-import type { CSSProperties } from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { shipTypeOf } from '../assets/ships'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
 import {
+  BOARD_SIZE,
   cellsOf,
   coordLabel,
   createRng,
   FLEET,
-  fleetClearOfRocks,
   isRock,
   randomFleet,
   randomSeed,
-  validatePlacement,
 } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels } from '../game/faction'
+import {
+  applyFleet,
+  clearFleet,
+  createPlacementState,
+  dragOriginFromCell,
+  isFleetComplete,
+  PLACEMENT_ERROR_TEXT,
+  placeSelectedShip,
+  previewPlacement,
+  rotatePlacedShip,
+  rotateSelected,
+  selectShip,
+} from '../game/placement'
 import { factionCssVars } from '../theme'
+import { ControlsHint } from './ControlsHint'
 import type { CellInfo } from './Grid'
 import { Grid, RockMarker } from './Grid'
+import { PlacementGuide } from './PlacementGuide'
+import { ShipArt } from './ShipArt'
+import { ShipTray } from './ShipTray'
 import { SoundButton } from './SoundButton'
+import './PlacementScreen.css'
 
 type Props = {
   /** The match's boulders. Ships cannot be placed on them. */
@@ -29,12 +47,58 @@ type Props = {
   onConfirm: (ships: PlacedShip[]) => void
 }
 
+type DragSession = {
+  shipId: string
+  fromGrid: boolean
+  orientation: Orientation
+  grabOffset: number
+  pointerId: number
+  pointerType: string
+  startX: number
+  startY: number
+  active: boolean
+  origin: Coord | null
+}
+
+const DRAG_THRESHOLD_PX = 6
 const key = ({ r, c }: Coord) => `${r},${c}`
-const ERROR_TEXT = {
-  'out-of-bounds': 'That runs off the edge of the dunes.',
-  rock: 'A boulder blocks that spot.',
-  overlap: 'That overlaps another ship.',
-} as const
+
+function coordFromPoint(
+  gridEl: HTMLDivElement | null,
+  clientX: number,
+  clientY: number,
+): Coord | null {
+  if (!gridEl) return null
+  const rect = gridEl.getBoundingClientRect()
+  if (
+    rect.width <= 0 ||
+    rect.height <= 0 ||
+    clientX < rect.left ||
+    clientX >= rect.right ||
+    clientY < rect.top ||
+    clientY >= rect.bottom
+  ) {
+    return null
+  }
+  const c = Math.min(
+    BOARD_SIZE - 1,
+    Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * BOARD_SIZE)),
+  )
+  const r = Math.min(
+    BOARD_SIZE - 1,
+    Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * BOARD_SIZE)),
+  )
+  return { r, c }
+}
+
+function shipGridArea(ship: PlacedShip): CSSProperties {
+  const colSpan = ship.orientation === 'h' ? ship.size : 1
+  const rowSpan = ship.orientation === 'v' ? ship.size : 1
+  return {
+    gridColumn: `${ship.origin.c + 1} / span ${colSpan}`,
+    gridRow: `${ship.origin.r + 1} / span ${rowSpan}`,
+  }
+}
 
 export function PlacementScreen({
   rocks,
@@ -44,73 +108,307 @@ export function PlacementScreen({
   onConfirm,
 }: Props) {
   const labels = fleetLabels(faction)
-  // A remembered fleet can only be kept where the new boulders leave it room.
-  const [kept] = useState(() => initialShips.filter((s) => fleetClearOfRocks([s], rocks)))
-  const [ships, setShips] = useState<PlacedShip[]>(() => [...kept])
-  const firstUnplaced = (list: readonly PlacedShip[]) =>
-    FLEET.find((s) => !list.some((p) => p.id === s.id))?.id ?? null
-  const [selected, setSelected] = useState<string | null>(() => firstUnplaced(kept))
-  const [orientation, setOrientation] = useState<Orientation>('h')
+  const [placement, setPlacement] = useState(() => createPlacementState(rocks, initialShips))
   const [hover, setHover] = useState<Coord | null>(null)
+  const [guideOpen, setGuideOpen] = useState(true)
+  const [dragVisual, setDragVisual] = useState<{
+    shipId: string
+    orientation: Orientation
+    origin: Coord | null
+  } | null>(null)
   const [message, setMessage] = useState(() =>
-    kept.length < initialShips.length
+    placement.ships.length < initialShips.length
       ? 'Boulders now block part of your last fleet. Place the missing ships.'
-      : 'Pick a ship, then click a cell to place it. Boulders block placement.',
+      : 'Select a ship and drag or click a cell to place it.',
   )
 
-  const selectedSpec = FLEET.find((s) => s.id === selected) ?? null
-  const preview: PlacedShip | null =
-    selectedSpec && hover ? { ...selectedSpec, origin: hover, orientation } : null
-  const previewError = preview ? validatePlacement(ships, preview, rocks) : null
-  const previewCells = new Set(preview ? cellsOf(preview).map(key) : [])
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  const placementRef = useRef(placement)
+  useEffect(() => {
+    placementRef.current = placement
+  }, [placement])
+
+  const dragRef = useRef<DragSession | null>(null)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  const lastPointerTypeRef = useRef<string>('mouse')
+  const suppressClickRef = useRef(false)
+  const lastDragErrorKeyRef = useRef<string | null>(null)
+
+  useEffect(() => () => dragCleanupRef.current?.(), [])
+
+  const fail = useCallback((text: string) => {
+    audio.play('error')
+    setMessage(text)
+  }, [])
+
   const occupied = useMemo(() => {
     const map = new Map<string, PlacedShip>()
-    for (const s of ships) for (const c of cellsOf(s)) map.set(key(c), s)
+    for (const s of placement.ships) {
+      for (const c of cellsOf(s)) map.set(key(c), s)
+    }
     return map
-  }, [ships])
+  }, [placement.ships])
 
-  const rotateSelection = useCallback(() => {
-    setOrientation((o) => (o === 'h' ? 'v' : 'h'))
+  const activePreview = useMemo(() => {
+    if (dragVisual) {
+      if (!dragVisual.origin) return null
+      return previewPlacement(placement, dragVisual.origin, {
+        shipId: dragVisual.shipId,
+        orientation: dragVisual.orientation,
+      })
+    }
+    if (!hover || !placement.selectedId) return null
+    return previewPlacement(placement, hover)
+  }, [dragVisual, hover, placement])
+
+  const previewCells = useMemo(
+    () => new Set(activePreview ? activePreview.inBoundsCells.map(key) : []),
+    [activePreview],
+  )
+
+  const handleRotateKey = useCallback(() => {
+    const drag = dragRef.current
+    if (drag && drag.active) {
+      const nextOrientation: Orientation = drag.orientation === 'h' ? 'v' : 'h'
+      drag.orientation = nextOrientation
+      setDragVisual((prev) => (prev ? { ...prev, orientation: nextOrientation } : prev))
+      audio.play('tick')
+      return
+    }
+    const current = placementRef.current
+    const result = rotateSelected(current)
+    if (!result.ok) {
+      if (result.error !== 'not-placed' && result.ship) {
+        fail(`Can't rotate the ${result.ship.name}: ${PLACEMENT_ERROR_TEXT[result.error]}`)
+      }
+      return
+    }
+    setPlacement(result.state)
     audio.play('tick')
-  }, [])
+    if ('ship' in result) {
+      setMessage(`${result.ship.name} rotated.`)
+    }
+  }, [fail])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'r' || e.key === 'R') rotateSelection()
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault()
+        handleRotateKey()
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        lastPointerTypeRef.current = 'keyboard'
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [rotateSelection])
+  }, [handleRotateKey])
 
-  const fail = (text: string) => {
-    audio.play('error')
-    setMessage(text)
-  }
+  const startDrag = useCallback(
+    (session: DragSession) => {
+      dragRef.current = session
+      lastDragErrorKeyRef.current = null
 
-  const onCellClick = (coord: Coord) => {
-    const existing = occupied.get(key(coord))
-    if (existing && (!selectedSpec || existing.id !== selectedSpec.id)) {
-      const rotated: PlacedShip = {
-        ...existing,
-        orientation: existing.orientation === 'h' ? 'v' : 'h',
+      const onMove = (e: PointerEvent) => {
+        const active = dragRef.current
+        if (!active || e.pointerId !== active.pointerId) return
+        const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY)
+        if (!active.active && dist < DRAG_THRESHOLD_PX) return
+
+        if (!active.active) {
+          active.active = true
+          setPlacement((prev) => selectShip(prev, active.shipId))
+        }
+        const cell = coordFromPoint(gridRef.current, e.clientX, e.clientY)
+        const origin = cell ? dragOriginFromCell(cell, active.grabOffset, active.orientation) : null
+        active.origin = origin
+        setDragVisual({
+          shipId: active.shipId,
+          orientation: active.orientation,
+          origin,
+        })
+
+        if (origin) {
+          const preview = previewPlacement(placementRef.current, origin, {
+            shipId: active.shipId,
+            orientation: active.orientation,
+          })
+          if (preview?.error) {
+            const errKey = `${origin.r},${origin.c},${preview.error}`
+            if (lastDragErrorKeyRef.current !== errKey) {
+              lastDragErrorKeyRef.current = errKey
+              audio.play('error')
+            }
+          } else {
+            lastDragErrorKeyRef.current = null
+          }
+        } else {
+          lastDragErrorKeyRef.current = null
+        }
       }
-      const error = validatePlacement(ships, rotated, rocks)
-      if (error) return fail(`Can't rotate the ${existing.name}: ${ERROR_TEXT[error]}`)
-      setShips((list) => list.map((s) => (s.id === existing.id ? rotated : s)))
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onCancel)
+        dragCleanupRef.current = null
+      }
+
+      const finish = (e: PointerEvent, cancelled: boolean) => {
+        const active = dragRef.current
+        if (!active || e.pointerId !== active.pointerId) return
+        cleanup()
+        dragRef.current = null
+        setDragVisual(null)
+        lastDragErrorKeyRef.current = null
+
+        if (!active.active || cancelled) return
+
+        suppressClickRef.current = true
+        window.setTimeout(() => {
+          suppressClickRef.current = false
+        }, 0)
+
+        if (!active.origin) return
+
+        const current = placementRef.current
+        const res = placeSelectedShip(current, active.origin, {
+          shipId: active.shipId,
+          orientation: active.orientation,
+        })
+
+        if (!res.ok) {
+          if (res.error !== 'no-selection') fail(PLACEMENT_ERROR_TEXT[res.error])
+          return
+        }
+        setPlacement(res.state)
+        audio.play('tick')
+        setMessage(
+          res.moved
+            ? `${res.ship.name} moved to ${coordLabel(res.ship.origin)}.`
+            : `${res.ship.name} placed at ${coordLabel(res.ship.origin)}.`,
+        )
+      }
+
+      const onUp = (e: PointerEvent) => finish(e, false)
+      const onCancel = (e: PointerEvent) => finish(e, true)
+
+      dragCleanupRef.current?.()
+      dragCleanupRef.current = cleanup
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onCancel)
+    },
+    [fail],
+  )
+
+  const handleTrayPointerDown = useCallback(
+    (shipId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      lastPointerTypeRef.current = e.pointerType
+      const existing = placementRef.current.ships.find((s) => s.id === shipId)
+      const orientation = existing ? existing.orientation : placementRef.current.orientation
+      startDrag({
+        shipId,
+        fromGrid: Boolean(existing),
+        orientation,
+        grabOffset: 0,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        origin: null,
+      })
+    },
+    [startDrag],
+  )
+
+  const handleGridPointerDown = useCallback(
+    (coord: Coord, e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      lastPointerTypeRef.current = e.pointerType
+      const existing = occupied.get(key(coord))
+      if (!existing) return
+      const grabOffset =
+        existing.orientation === 'h' ? coord.c - existing.origin.c : coord.r - existing.origin.r
+      startDrag({
+        shipId: existing.id,
+        fromGrid: true,
+        orientation: existing.orientation,
+        grabOffset,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        origin: existing.origin,
+      })
+    },
+    [occupied, startDrag],
+  )
+
+  const handleSelectShip = useCallback((shipId: string) => {
+    if (suppressClickRef.current) return
+    const next = selectShip(placementRef.current, shipId)
+    setPlacement(next)
+    const spec = FLEET.find((s) => s.id === shipId)
+    if (!spec) return
+    const placed = next.ships.some((s) => s.id === shipId)
+    setMessage(
+      placed
+        ? `${spec.name} selected. Drag to move, click or press R to rotate.`
+        : `${spec.name} selected. Drag onto the grid or click a cell to place it.`,
+    )
+  }, [])
+
+  const onCellClick = useCallback(
+    (coord: Coord) => {
+      if (suppressClickRef.current) return
+      const current = placementRef.current
+      const existing = occupied.get(key(coord))
+
+      if (existing) {
+        // On touch screens: first tap selects a placed ship, tapping again rotates it.
+        if (lastPointerTypeRef.current === 'touch' && current.selectedId !== existing.id) {
+          setPlacement(selectShip(current, existing.id))
+          audio.play('tick')
+          setMessage(`${existing.name} selected. Drag to move or tap again to rotate.`)
+          return
+        }
+        const rotated = rotatePlacedShip(current, existing.id)
+        if (!rotated.ok) {
+          if (rotated.error !== 'not-placed') {
+            fail(`Can't rotate the ${existing.name}: ${PLACEMENT_ERROR_TEXT[rotated.error]}`)
+          }
+          return
+        }
+        setPlacement(rotated.state)
+        audio.play('tick')
+        setMessage(`${rotated.ship.name} rotated.`)
+        return
+      }
+
+      if (!current.selectedId) {
+        fail('All ships are placed. Click a ship to rotate it or drag to move.')
+        return
+      }
+
+      const res = placeSelectedShip(current, coord)
+      if (!res.ok) {
+        if (res.error !== 'no-selection') fail(PLACEMENT_ERROR_TEXT[res.error])
+        return
+      }
+      setPlacement(res.state)
       audio.play('tick')
-      setMessage(`${existing.name} rotated.`)
-      return
-    }
-    if (!selectedSpec) return fail('All ships are placed. Click a ship to rotate it.')
-    const candidate: PlacedShip = { ...selectedSpec, origin: coord, orientation }
-    const error = validatePlacement(ships, candidate, rocks)
-    if (error) return fail(ERROR_TEXT[error])
-    const next = [...ships.filter((s) => s.id !== candidate.id), candidate]
-    setShips(next)
-    audio.play('tick')
-    setMessage(`${candidate.name} placed at ${coordLabel(coord)}.`)
-    setSelected(firstUnplaced(next))
-  }
+      setMessage(
+        res.moved
+          ? `${res.ship.name} moved to ${coordLabel(res.ship.origin)}.`
+          : `${res.ship.name} placed at ${coordLabel(res.ship.origin)}.`,
+      )
+    },
+    [fail, occupied],
+  )
 
   const cell = (coord: Coord): CellInfo => {
     const ship = occupied.get(key(coord))
@@ -123,16 +421,60 @@ export function PlacementScreen({
       }
     }
     const classes = [
-      ship ? `cell--ship ship--${ship.id.replace(/-[ab]$/, '')}` : '',
-      inPreview ? (previewError ? 'cell--preview-bad' : 'cell--preview') : '',
-    ]
+      ship ? `cell--ship ship--${shipTypeOf(ship)}` : '',
+      ship && placement.selectedId === ship.id ? 'cell--ship-selected' : '',
+      inPreview ? (activePreview?.error ? 'cell--preview-bad' : 'cell--preview') : '',
+    ].filter(Boolean)
     return {
       className: classes.join(' '),
       label: `${coordLabel(coord)}${ship ? `, ${ship.name}. Activate to rotate` : ', empty sand'}`,
     }
   }
 
-  const allPlaced = ships.length === FLEET.length
+  const shipLayer = (
+    <div className="placement__ship-layer" aria-hidden="true">
+      {placement.ships.map((ship) => {
+        const isDragging = dragVisual?.shipId === ship.id
+        const isSelected = placement.selectedId === ship.id
+        return (
+          <div
+            key={ship.id}
+            className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
+            data-ship-id={ship.id}
+            style={shipGridArea(ship)}
+          >
+            <ShipArt
+              type={shipTypeOf(ship)}
+              length={ship.size}
+              orientation={ship.orientation}
+              state="normal"
+              faction={faction}
+              decorative
+              className="placement__ship-art"
+            />
+          </div>
+        )
+      })}
+      {activePreview && !activePreview.error && (
+        <div
+          className="placement__ship placement__ship--ghost"
+          style={shipGridArea(activePreview.candidate)}
+        >
+          <ShipArt
+            type={shipTypeOf(activePreview.candidate)}
+            length={activePreview.candidate.size}
+            orientation={activePreview.candidate.orientation}
+            state="normal"
+            faction={faction}
+            decorative
+            className="placement__ship-art"
+          />
+        </div>
+      )}
+    </div>
+  )
+
+  const allPlaced = isFleetComplete(placement.ships)
 
   return (
     <div
@@ -140,61 +482,54 @@ export function PlacementScreen({
       data-faction={faction}
       style={factionCssVars(faction) as CSSProperties}
     >
-      <header className="screen__header">
+      <header className="screen__header placement__header">
         <SoundButton sound="back" className="btn btn--small" onClick={onBack}>
           Back
         </SoundButton>
         <h2>Deploy your fleet</h2>
         <span className="faction-pill">{labels.player}</span>
+        <SoundButton
+          className="icon-btn placement__help-btn"
+          aria-label="Placement guide"
+          aria-expanded={guideOpen}
+          title="Placement guide"
+          onClick={() => setGuideOpen((o) => !o)}
+        >
+          ?
+        </SoundButton>
       </header>
+
+      <PlacementGuide open={guideOpen} onDismiss={() => setGuideOpen(false)} />
+
       <div className="placement__body">
-        <Grid
-          label="Your dunes. Place your ships."
-          className="placement__grid"
-          cell={cell}
-          onCellClick={onCellClick}
-          onCellHover={setHover}
-        />
+        <div className="placement__board-col">
+          <Grid
+            label="Your dunes. Place your ships."
+            className="placement__grid"
+            gridRef={gridRef}
+            shipLayer={shipLayer}
+            cell={cell}
+            onCellClick={onCellClick}
+            onCellHover={setHover}
+            onCellPointerDown={handleGridPointerDown}
+          />
+        </div>
+
         <aside className="dock" aria-label="Fleet">
-          <ul className="dock__list">
-            {FLEET.map((spec) => {
-              const placed = ships.some((s) => s.id === spec.id)
-              return (
-                <li key={spec.id}>
-                  <SoundButton
-                    className={`dock__ship${selected === spec.id ? ' is-selected' : ''}${placed ? ' is-placed' : ''}`}
-                    aria-pressed={selected === spec.id}
-                    onClick={() => {
-                      setSelected(spec.id)
-                      setMessage(
-                        placed
-                          ? `Click a new cell to move the ${spec.name}.`
-                          : `Click a cell to place the ${spec.name}.`,
-                      )
-                    }}
-                  >
-                    <span className="dock__name">{spec.name}</span>
-                    <span className="dock__pips" aria-label={`${spec.size} cells`}>
-                      {Array.from({ length: spec.size }, (_, i) => (
-                        <i key={i} />
-                      ))}
-                    </span>
-                    {placed && <span className="dock__check">placed</span>}
-                  </SoundButton>
-                </li>
-              )
-            })}
-          </ul>
+          <ShipTray
+            ships={placement.ships}
+            selectedId={placement.selectedId}
+            faction={faction}
+            onSelect={handleSelectShip}
+            onShipPointerDown={handleTrayPointerDown}
+          />
+
           <div className="dock__actions">
-            <SoundButton className="btn btn--small" onClick={rotateSelection}>
-              Turn: {orientation === 'h' ? 'Horizontal' : 'Vertical'}
-            </SoundButton>
             <SoundButton
               className="btn btn--small"
               onClick={() => {
                 const fleet = randomFleet(createRng(randomSeed()), FLEET, rocks)
-                setShips(fleet)
-                setSelected(null)
+                setPlacement((prev) => applyFleet(prev, fleet))
                 setMessage('Fleet scattered across the dunes.')
               }}
             >
@@ -203,28 +538,33 @@ export function PlacementScreen({
             <SoundButton
               className="btn btn--small"
               onClick={() => {
-                setShips([])
-                setSelected(FLEET[0]?.id ?? null)
+                setPlacement((prev) => clearFleet(prev))
                 setMessage('Fleet cleared.')
               }}
             >
               Clear
             </SoundButton>
           </div>
+
           <p className="dock__message" role="status" aria-live="polite">
             {message}
           </p>
-          <SoundButton
-            sound={allPlaced ? 'confirm' : 'error'}
-            className="btn btn--primary"
-            aria-disabled={!allPlaced}
-            onClick={() => {
-              if (allPlaced) onConfirm(ships)
-              else setMessage('Place all five ships first.')
-            }}
-          >
-            Start Battle
-          </SoundButton>
+
+          <div className="dock__start">
+            <SoundButton
+              sound={allPlaced ? 'confirm' : 'error'}
+              className="btn btn--primary"
+              aria-disabled={!allPlaced}
+              onClick={() => {
+                if (allPlaced) onConfirm([...placement.ships])
+                else setMessage('Place all five ships first.')
+              }}
+            >
+              Start Battle
+            </SoundButton>
+          </div>
+
+          <ControlsHint />
         </aside>
       </div>
     </div>
