@@ -92,6 +92,7 @@ export class AudioManager {
   private lastWindAt = -Infinity
   private warned = new Set<string>()
   private levels: AudioLevels = { musicVolume: 60, sfxVolume: 80, muted: false }
+  private targets = new Map<GainNode, number>()
   private readonly opts: Required<AudioManagerOptions>
   loading: Promise<void> = Promise.resolve()
 
@@ -152,7 +153,7 @@ export class AudioManager {
   /** Current target gain of a node, for tests and the UI. */
   gainOf(node: 'master' | Channel): number | null {
     const g = node === 'master' ? this.master : this.channels[node]
-    return g ? g.gain.value : null
+    return g ? (this.targets.get(g) ?? g.gain.value) : null
   }
 
   /** Plays a sound. Returns false (and does nothing) before unlock. */
@@ -220,6 +221,7 @@ export class AudioManager {
     ]
     for (const [node, value] of targets) {
       if (!node) continue
+      this.targets.set(node, value)
       const param = node.gain
       if (immediate) {
         param.value = value
@@ -229,7 +231,6 @@ export class AudioManager {
       param.cancelScheduledValues(ctx.currentTime)
       param.setValueAtTime(param.value, ctx.currentTime)
       param.linearRampToValueAtTime(value, ctx.currentTime + RAMP_SECONDS)
-      param.value = value
     }
   }
 
