@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cellsOf, emptyBoard, isSunk, randomFleet } from './board'
 import type { GameState } from './game'
+import { restoreMatchFactions } from './faction'
 import { FLEET } from './fleet'
 import { aiFire, newGame, playerFire } from './game'
 import { shotTally } from './match'
@@ -251,5 +252,17 @@ describe('rocks in a match', () => {
     expect(replay.match).toEqual(s.match)
     expect(replay.player).toEqual(s.player)
     expect(replay.ai).toEqual(s.ai)
+  })
+})
+
+describe('factions in the match record', () => {
+  it('stores both factions and restores them from the replay', () => {
+    const seed = 99
+    const ships = randomFleet(createRng(1), FLEET, rocksForSeed(seed))
+    const harkonnen = newGame(ships, seed, { playerFaction: 'harkonnen' })
+    expect(harkonnen.match.factions).toEqual({ player: 'harkonnen', ai: 'fremen' })
+    const restored = JSON.parse(JSON.stringify(harkonnen.match)) as typeof harkonnen.match
+    expect(restoreMatchFactions(restored)).toEqual({ player: 'harkonnen', ai: 'fremen' })
+    expect(newGame(ships, seed).match.factions).toEqual({ player: 'fremen', ai: 'harkonnen' })
   })
 })

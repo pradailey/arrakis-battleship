@@ -1,5 +1,7 @@
 import { allSunk, emptyBoard, fire, randomFleet } from './board'
 import { FLEET } from './fleet'
+import { DEFAULT_FACTION, matchFactions } from './faction'
+import type { FactionId } from './faction'
 import type { MatchEvent, MatchRecord } from './match'
 import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
@@ -40,6 +42,8 @@ export type GameState = {
 export type NewGameOptions = {
   /** Overrides the rocks derived from the seed (tests and replays). */
   readonly rocks?: readonly Coord[]
+  /** The player's faction. The bot always gets the other one. */
+  readonly playerFaction?: FactionId
 }
 
 export type StepResult =
@@ -68,6 +72,7 @@ export function newGame(
     match: {
       version: 1,
       seed,
+      factions: matchFactions(options.playerFaction ?? DEFAULT_FACTION),
       rocks,
       fleets: { player: [...playerShips], ai: [...ai.ships] },
       events: [],

@@ -16,6 +16,7 @@ test('placement shows 4-6 boulders that block ships, and Randomize avoids them',
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = placementGrid(page).getByRole('button', { name: ROCK })
   const count = await rocks.count()
   expect(count).toBeGreaterThanOrEqual(4)
@@ -38,6 +39,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const placed = await coordsOf(placementGrid(page).getByRole('button', { name: ROCK }))
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
@@ -64,6 +66,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
@@ -87,6 +90,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
   const rock = enemy(page).getByRole('button', { name: ROCK }).first()

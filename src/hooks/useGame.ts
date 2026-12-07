@@ -1,3 +1,4 @@
+import type { FactionId } from '../game/faction'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
 import { chooseShot } from '../ai'
@@ -37,8 +38,11 @@ export function useGame(
   playerShips: readonly PlacedShip[],
   difficulty: Difficulty,
   matchSeed: number,
+  playerFaction?: FactionId,
 ) {
-  const [state, setStateRaw] = useState<GameState>(() => newGame(playerShips, matchSeed))
+  const [state, setStateRaw] = useState<GameState>(() =>
+    newGame(playerShips, matchSeed, { playerFaction }),
+  )
   // The ref is the source of truth between renders so rapid clicks can't fire twice.
   const stateRef = useRef(state)
   const aiRng = useRef(createRng(randomSeed()))

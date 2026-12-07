@@ -1,4 +1,5 @@
 import { isMissResult } from './board'
+import type { MatchFactions } from './faction'
 import type { Coord, PlacedShip, ShotResult, Side } from './types'
 
 /** One entry in the ordered replay log. `round` is the round the event happened in. */
@@ -19,6 +20,8 @@ export type MatchEvent =
 export type MatchRecord = {
   readonly version: 1
   readonly seed: number
+  /** The player's chosen faction and the bot's opposite one. */
+  readonly factions: MatchFactions
   readonly rocks: readonly Coord[]
   readonly fleets: Readonly<Record<Side, readonly PlacedShip[]>>
   readonly events: readonly MatchEvent[]

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
@@ -12,6 +13,9 @@ import {
   randomSeed,
   validatePlacement,
 } from '../game'
+import type { FactionId } from '../game/faction'
+import { DEFAULT_FACTION, fleetLabels } from '../game/faction'
+import { factionCssVars } from '../theme'
 import type { CellInfo } from './Grid'
 import { Grid, RockMarker } from './Grid'
 import { SoundButton } from './SoundButton'
@@ -19,6 +23,7 @@ import { SoundButton } from './SoundButton'
 type Props = {
   /** The match's boulders. Ships cannot be placed on them. */
   rocks: readonly Coord[]
+  faction?: FactionId
   initialShips?: readonly PlacedShip[]
   onBack: () => void
   onConfirm: (ships: PlacedShip[]) => void
@@ -31,7 +36,14 @@ const ERROR_TEXT = {
   overlap: 'That overlaps another ship.',
 } as const
 
-export function PlacementScreen({ rocks, initialShips = [], onBack, onConfirm }: Props) {
+export function PlacementScreen({
+  rocks,
+  faction = DEFAULT_FACTION,
+  initialShips = [],
+  onBack,
+  onConfirm,
+}: Props) {
+  const labels = fleetLabels(faction)
   // A remembered fleet can only be kept where the new boulders leave it room.
   const [kept] = useState(() => initialShips.filter((s) => fleetClearOfRocks([s], rocks)))
   const [ships, setShips] = useState<PlacedShip[]>(() => [...kept])
@@ -123,12 +135,17 @@ export function PlacementScreen({ rocks, initialShips = [], onBack, onConfirm }:
   const allPlaced = ships.length === FLEET.length
 
   return (
-    <div className="screen placement">
+    <div
+      className="screen placement"
+      data-faction={faction}
+      style={factionCssVars(faction) as CSSProperties}
+    >
       <header className="screen__header">
         <SoundButton sound="back" className="btn btn--small" onClick={onBack}>
           Back
         </SoundButton>
         <h2>Deploy your fleet</h2>
+        <span className="faction-pill">{labels.player}</span>
       </header>
       <div className="placement__body">
         <Grid
