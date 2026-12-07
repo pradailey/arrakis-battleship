@@ -83,20 +83,13 @@ function SandDrift({ length }: { length: number }) {
   return (
     <g className="ship-art__sand">
       <path
-        d={`M0 58${crest(58).join('')}V100H0Z`}
+        d={`M0 70${crest(70).join('')}V100H0Z`}
         fill="#d9a866"
-        fillOpacity={0.88}
+        fillOpacity={0.85}
         stroke="#8a5f2e"
         strokeWidth={3}
       />
-      <path d={`M0 80${crest(80).join('')}`} fill="none" stroke="#8a5f2e" strokeWidth={3} />
-      <path
-        d={`M0 34${crest(34).join('')}`}
-        fill="none"
-        stroke="#ebc68f"
-        strokeWidth={4}
-        strokeDasharray="14 10"
-      />
+      <path d={`M0 88${crest(88).join('')}`} fill="none" stroke="#8a5f2e" strokeWidth={2.5} />
       <rect
         x={3}
         y={3}
@@ -156,7 +149,7 @@ export function ShipArt(props: ShipArtProps) {
           width={long}
           height={UNIT}
           preserveAspectRatio="none"
-          style={state === 'sunk' ? { filter: 'grayscale(0.85) brightness(0.65)' } : undefined}
+          style={state === 'sunk' ? { filter: 'grayscale(0.75) brightness(0.8)' } : undefined}
         />
         {state === 'damaged' && <Damage length={length} />}
         {state === 'sunk' && <SandDrift length={length} />}

@@ -142,6 +142,22 @@ describe('ShipArt', () => {
     expect(sunk).not.toContain('ship-art__crack')
   })
 
+  it('keeps the upper hull of a sunk ship clear of sand so its silhouette stays readable', () => {
+    for (const type of SHIP_TYPES) {
+      const html = render({
+        type,
+        length: DESIGN_LENGTH[type],
+        orientation: 'h',
+        state: 'sunk',
+        faction: 'fremen',
+      })
+      const sand = html.slice(html.indexOf('ship-art__sand'))
+      const starts = [...sand.matchAll(/<path d="M0 (\d+)/g)].map((m) => Number(m[1]))
+      expect(starts.length).toBeGreaterThan(0)
+      for (const y of starts) expect(y).toBeGreaterThanOrEqual(65)
+    }
+  })
+
   it('never captures pointer events, so hit markers and cells stay clickable above it', () => {
     expect(
       attr(
