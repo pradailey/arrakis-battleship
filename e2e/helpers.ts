@@ -34,8 +34,12 @@ export const audioCounters = (page: Page) =>
         .__audio,
   )
 
-export async function startBattle(page: Page) {
+export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
   await page.getByRole('button', { name: 'Start Match' }).click()
+  if (faction) {
+    await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
+  }
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
 }
