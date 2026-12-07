@@ -2,7 +2,9 @@ import type { CSSProperties } from 'react'
 import { DESIGN_LENGTH, SHIP_ART, SHIP_TYPE_NAMES, type ShipType } from '../assets/ships'
 import type { Orientation } from '../game'
 
-export type Faction = 'fremen' | 'harkonnen'
+import type { FactionId } from '../game/faction'
+
+export type Faction = FactionId
 export type ShipArtState = 'normal' | 'damaged' | 'sunk'
 
 export type ShipArtProps = {
