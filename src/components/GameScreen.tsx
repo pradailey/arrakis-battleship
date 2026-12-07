@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
 import type { Difficulty } from '../ai'
 import type { Board, Coord, PlacedShip } from '../game'
-import { cellsOf, coordLabel, describeEvent, isSunk, shipAt, WORM_INTERVAL } from '../game'
+import { cellsOf, coordLabel, describeEvent, isRock, isSunk, shipAt, WORM_INTERVAL } from '../game'
 import type { Settings } from '../hooks/settingsStore'
 import { useGame } from '../hooks/useGame'
 import type { CellInfo } from './Grid'
-import { Grid, HitMarker, MissMarker, SunkMarker } from './Grid'
+import { Grid, HitMarker, MissMarker, RockMarker, SunkMarker } from './Grid'
 import { Modal } from './Modal'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
 
 type Props = {
   ships: readonly PlacedShip[]
+  seed: number
   difficulty: Difficulty
   settings: Settings
   onSettings: (patch: Partial<Settings>) => void
@@ -35,7 +36,12 @@ function cellInfo(
   const classes: string[] = []
   let content = null
   let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
-  if (struck && ship) {
+  if (isRock(board.rocks, coord)) {
+    classes.push('cell--rock')
+    if (struck) classes.push('cell--wasted')
+    content = <RockMarker wasted={struck} />
+    state = struck ? 'boulder, blocked, shot wasted' : 'boulder, blocked'
+  } else if (struck && ship) {
     classes.push(sunk ? 'cell--sunk' : 'cell--hit')
     content = sunk ? <SunkMarker /> : <HitMarker />
     state = sunk
@@ -64,7 +70,7 @@ function cellInfo(
 }
 
 export function GameScreen(props: Props) {
-  const { state, fire } = useGame(props.ships, props.difficulty)
+  const { state, fire } = useGame(props.ships, props.difficulty, props.seed)
   const [showVolume, setShowVolume] = useState(false)
   const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
 
