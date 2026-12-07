@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { PointerEvent, ReactNode, Ref } from 'react'
 import type { Coord } from '../game'
 import { BOARD_SIZE } from '../game'
 import { useGridNavigation } from '../hooks/useGridNavigation'
@@ -15,6 +15,9 @@ type Props = {
   cell: (coord: Coord) => CellInfo
   onCellClick?: (coord: Coord) => void
   onCellHover?: (coord: Coord | null) => void
+  onCellPointerDown?: (coord: Coord, event: PointerEvent<HTMLButtonElement>) => void
+  gridRef?: Ref<HTMLDivElement>
+  shipLayer?: ReactNode
   disabled?: boolean
   className?: string
 }
@@ -22,7 +25,17 @@ type Props = {
 const COLS = Array.from({ length: BOARD_SIZE }, (_, i) => String.fromCharCode(65 + i))
 const ROWS = Array.from({ length: BOARD_SIZE }, (_, i) => i)
 
-export function Grid({ label, cell, onCellClick, onCellHover, disabled, className = '' }: Props) {
+export function Grid({
+  label,
+  cell,
+  onCellClick,
+  onCellHover,
+  onCellPointerDown,
+  gridRef,
+  shipLayer,
+  disabled,
+  className = '',
+}: Props) {
   const nav = useGridNavigation(onCellHover)
   return (
     <div className={`grid-wrap ${className}`}>
@@ -37,12 +50,14 @@ export function Grid({ label, cell, onCellClick, onCellHover, disabled, classNam
         ))}
       </div>
       <div
+        ref={gridRef}
         className={`grid${disabled ? ' grid--disabled' : ''}`}
         role="grid"
         aria-label={label}
         aria-disabled={disabled || undefined}
         onPointerLeave={() => onCellHover?.(null)}
       >
+        {shipLayer}
         {ROWS.map((r) => (
           <div className="grid__row" role="row" key={r}>
             {COLS.map((_, c) => {
@@ -62,6 +77,9 @@ export function Grid({ label, cell, onCellClick, onCellHover, disabled, classNam
                       onCellHover?.(coord)
                     }}
                     onPointerEnter={() => onCellHover?.(coord)}
+                    onPointerDown={(e) => {
+                      if (!disabled) onCellPointerDown?.(coord, e)
+                    }}
                     onKeyDown={(e) => nav.onKeyDown(e, coord)}
                     onClick={() => {
                       if (!disabled) onCellClick?.(coord)
