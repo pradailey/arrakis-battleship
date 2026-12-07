@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" data-faction="fremen" data-ship="carryall">
+  <g stroke="#3b2614" stroke-width="3" stroke-linejoin="round">
+    <g fill="#f3e6c4" fill-opacity=".92">
+      <ellipse cx="130" cy="25" rx="34" ry="23" transform="rotate(-14 130 25)"/>
+      <ellipse cx="130" cy="75" rx="34" ry="23" transform="rotate(14 130 75)"/>
+      <ellipse cx="262" cy="25" rx="40" ry="24" transform="rotate(12 262 25)"/>
+      <ellipse cx="262" cy="75" rx="40" ry="24" transform="rotate(-12 262 75)"/>
+    </g>
+    <path d="M102 20H160M230 18H296M102 80H160M230 82H296" fill="none" stroke-width="1.5"/>
+    <g fill="#8a6a3c">
+      <rect x="48" y="27" width="40" height="12" rx="6"/>
+      <rect x="48" y="61" width="40" height="12" rx="6"/>
+      <rect x="306" y="27" width="40" height="12" rx="6"/>
+      <rect x="306" y="61" width="40" height="12" rx="6"/>
+    </g>
+    <path d="M8 50Q12 38 44 38H356Q384 38 388 50Q384 62 356 62H44Q12 62 8 50Z" fill="#c9a46a"/>
+    <path d="M12 50 2 38M12 50 2 62" fill="none"/>
+    <rect x="164" y="32" width="64" height="36" rx="8" fill="none" stroke="#3f7f8c" stroke-width="4" stroke-dasharray="8 5"/>
+    <ellipse cx="368" cy="50" rx="22" ry="13" fill="#3f7f8c"/>
+    <ellipse cx="374" cy="46" rx="8" ry="4" fill="#bfe3e6" stroke="none"/>
+    <circle class="emblem-fremen" cx="196" cy="50" r="9" fill="#efd9a8"/>
+    <circle cx="196" cy="50" r="3" fill="#3b2614" stroke="none"/>
+  </g>
+</svg>

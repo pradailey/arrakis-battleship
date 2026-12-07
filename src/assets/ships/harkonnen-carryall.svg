@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" data-faction="harkonnen" data-ship="carryall">
+  <g stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <g fill="#6b6f78">
+      <path d="M118 40 92 4H150L164 40Z"/>
+      <path d="M118 60 92 96H150L164 60Z"/>
+      <path d="M244 40 214 2H292L304 40Z"/>
+      <path d="M244 60 214 98H292L304 60Z"/>
+    </g>
+    <path d="M96 8H148M218 6H290M96 92H148M218 94H290" fill="none" stroke="#d2491c" stroke-width="4"/>
+    <g fill="#2a2b30">
+      <rect x="44" y="24" width="44" height="14"/>
+      <rect x="44" y="62" width="44" height="14"/>
+      <rect x="310" y="24" width="44" height="14"/>
+      <rect x="310" y="62" width="44" height="14"/>
+    </g>
+    <path d="M4 50 28 36H360L396 50 360 64H28Z" fill="#4a4d55"/>
+    <path d="M170 30H226V70H170ZM170 50H226M198 30V70" fill="none" stroke="#d2491c" stroke-width="4"/>
+    <path d="M356 38 384 46 392 50 384 54 356 62Z" fill="#d2491c"/>
+    <path class="emblem-harkonnen" d="M114 42H136L125 58Z" fill="#d2491c"/>
+  </g>
+</svg>
