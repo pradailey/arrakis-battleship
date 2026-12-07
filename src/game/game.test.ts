@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, emptyBoard, randomFleet } from './board'
+import { cellsOf, emptyBoard, isSunk, randomFleet } from './board'
 import type { GameState } from './game'
+import { FLEET } from './fleet'
 import { aiFire, newGame, playerFire } from './game'
+import { shotTally } from './match'
+import { describeEvent } from './messages'
+import { rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import type { Coord, PlacedShip } from './types'
 import { applyWorm, pickWormLine, WORM_INTERVAL } from './worm'
@@ -38,13 +42,20 @@ function findEmpty(s: GameState, side: 'player' | 'ai', start: Coord): Coord {
   for (let i = 0; i < 100; i++) {
     const idx = (start.r * 10 + start.c + i) % 100
     const coord = { r: Math.floor(idx / 10), c: idx % 10 }
-    if (!occupied.has(`${coord.r},${coord.c}`) && !board.struck[coord.r]?.[coord.c]) return coord
+    const rock = board.rocks.some((k) => k.r === coord.r && k.c === coord.c)
+    if (!rock && !occupied.has(`${coord.r},${coord.c}`) && !board.struck[coord.r]?.[coord.c]) {
+      return coord
+    }
   }
   throw new Error('no empty cell')
 }
 
+/** A random player fleet that fits around the rocks of the given match seed. */
+const fleetFor = (seed: number, fleetSeed = 1) =>
+  randomFleet(createRng(fleetSeed), FLEET, rocksForSeed(seed))
+
 describe('turn flow', () => {
-  const fleet = randomFleet(createRng(1))
+  const fleet = fleetFor(42)
 
   it('starts on the player turn and alternates', () => {
     let s = newGame(fleet, 42)
@@ -64,7 +75,7 @@ describe('turn flow', () => {
   })
 
   it('declares the player the winner when the AI fleet is gone', () => {
-    let s = newGame(fleet, 7)
+    let s = newGame(fleetFor(7), 7)
     const targets = s.ai.ships.flatMap(cellsOf)
     let aiIdx = 0
     for (const t of targets) {
@@ -131,7 +142,7 @@ describe('sandworm', () => {
   })
 
   it('warns one round ahead and strikes both fleets every 5 rounds', () => {
-    let s = newGame(randomFleet(createRng(3)), 99)
+    let s = newGame(fleetFor(99, 3), 99)
     s = playQuietRounds(s, WORM_INTERVAL - 1)
     expect(s.round).toBe(WORM_INTERVAL)
     expect(s.pendingWorm).toHaveLength(3)
@@ -152,7 +163,7 @@ describe('sandworm', () => {
   })
 
   it('ends the game when the worm sinks the last ship', () => {
-    let s = newGame([ship('o', 2, 0, 0)], 1)
+    let s = newGame([ship('o', 2, 0, 0)], 1, { rocks: [] })
     s = playQuietRounds(s, WORM_INTERVAL - 1)
     const line = [
       { r: 0, c: 0 },
@@ -164,5 +175,81 @@ describe('sandworm', () => {
     expect(s.phase).toBe('over')
     expect(s.winner).toBe('ai')
     expect(s.events.at(-1)).toEqual({ type: 'game-over', winner: 'ai' })
+  })
+})
+
+describe('rocks in a match', () => {
+  const rocks = [
+    { r: 3, c: 4 },
+    { r: 6, c: 6 },
+    { r: 0, c: 9 },
+    { r: 9, c: 0 },
+  ]
+
+  it('a player shot at a rock is wasted, logged as "rock", and cannot be repeated', () => {
+    let s = newGame(randomFleet(createRng(5), FLEET, rocks), 5, { rocks })
+    const res = playerFire(s, { r: 3, c: 4 })
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events[0]).toMatchObject({ type: 'shot', by: 'player', result: 'rock' })
+    expect(describeEvent(res.events[0]!)).toBe(
+      'You fire at E4. Shot struck a boulder: shot wasted.',
+    )
+    s = res.state
+    expect(s.phase).toBe('ai-turn')
+    expect(s.ai.ships.every((ship) => !isSunk(s.ai, ship))).toBe(true)
+    s = must(aiFire(s, findEmpty(s, 'player', { r: 0, c: 0 })))
+    expect(playerFire(s, { r: 3, c: 4 })).toEqual({ ok: false, reason: 'repeat' })
+    expect(shotTally(s.match, 'player')).toEqual({ shots: 1, hits: 0, misses: 1, rocks: 1 })
+  })
+
+  it('the worm passes over rocks: rocks take no damage and ships beyond them still do', () => {
+    const line = [
+      { r: 3, c: 3 },
+      { r: 3, c: 4 },
+      { r: 3, c: 5 },
+    ]
+    const board = { ...emptyBoard(rocks), ships: [ship('a', 2, 3, 5), ship('b', 3, 1, 3, 'v')] }
+    const res = applyWorm(board, line)
+    expect(res.hits.map((h) => h.coord)).toEqual([
+      { r: 3, c: 3 },
+      { r: 3, c: 5 },
+    ])
+    expect(res.board.struck[3]?.[4]).toBe(false)
+    expect(res.board.rocks).toEqual(rocks)
+  })
+
+  it('in a full match the worm strike leaves rock cells untouched on both boards', () => {
+    let s = newGame(randomFleet(createRng(11), FLEET, rocks), 11, { rocks })
+    s = playQuietRounds(s, WORM_INTERVAL - 1)
+    s = { ...s, pendingWorm: [rocks[0]!, { r: 3, c: 5 }, { r: 3, c: 6 }] }
+    s = playQuietRounds(s, 1)
+    const strike = s.match.events.find((e) => e.type === 'worm-strike')
+    expect(strike).toBeDefined()
+    for (const board of [s.player, s.ai]) expect(board.struck[3]?.[4]).toBe(false)
+  })
+
+  it('records replay data: seed, rocks, fleets and every shot/worm event in order', () => {
+    const seed = 2024
+    let s = newGame(fleetFor(seed), seed)
+    expect(s.match).toMatchObject({ version: 1, seed, rocks: rocksForSeed(seed), events: [] })
+    expect(s.match.fleets.ai).toEqual(s.ai.ships)
+    s = playQuietRounds(s, WORM_INTERVAL + 1)
+    const kinds = s.match.events.map((e) => e.type)
+    expect(kinds.filter((k) => k === 'shot')).toHaveLength((WORM_INTERVAL + 1) * 2)
+    expect(kinds.indexOf('worm-warning')).toBeLessThan(kinds.indexOf('worm-strike'))
+    const shots = s.match.events.filter((e) => e.type === 'shot')
+    expect(shots[0]).toMatchObject({ round: 1, by: 'player' })
+    expect(shots[1]).toMatchObject({ round: 1, by: 'ai' })
+    expect(shots.at(-1)).toMatchObject({ round: WORM_INTERVAL + 1, by: 'ai' })
+
+    // Replaying the record from scratch reproduces the same match.
+    let replay = newGame(s.match.fleets.player, s.match.seed, { rocks: s.match.rocks })
+    for (const e of shots) {
+      if (e.type !== 'shot') continue
+      replay = must(e.by === 'player' ? playerFire(replay, e.coord) : aiFire(replay, e.coord))
+    }
+    expect(replay.match).toEqual(s.match)
+    expect(replay.player).toEqual(s.player)
+    expect(replay.ai).toEqual(s.ai)
   })
 })

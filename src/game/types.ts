@@ -13,12 +13,16 @@ export type PlacedShip = ShipSpec & {
 
 export type Board = {
   readonly ships: readonly PlacedShip[]
+  /** Boulder cells. Both boards in a match share the same layout, visible to both sides. */
+  readonly rocks: readonly Coord[]
   /** struck[r][c] is true once the cell has been fired on (or a ship cell was swallowed). */
   readonly struck: readonly (readonly boolean[])[]
 }
 
-export type CellView = 'unknown' | 'miss' | 'hit' | 'sunk'
+/** 'rock' is a boulder, shown whether or not it has been fired on. */
+export type CellView = 'unknown' | 'miss' | 'hit' | 'sunk' | 'rock'
 export type BoardView = readonly (readonly CellView[])[]
 
-export type ShotResult = 'miss' | 'hit' | 'sunk'
+/** 'rock': the shot struck a boulder and was wasted. Counts as a miss in stats. */
+export type ShotResult = 'miss' | 'hit' | 'sunk' | 'rock'
 export type InvalidReason = 'out-of-bounds' | 'repeat' | 'not-your-turn' | 'game-over'

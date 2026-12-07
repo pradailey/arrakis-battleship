@@ -45,7 +45,11 @@ test('keyboard only: arrows move and Enter fires', async ({ page }) => {
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Start Battle' }).focus()
   await page.keyboard.press('Space')
-  await page.getByRole('button', { name: 'A1, unknown' }).focus()
+  // A1 may be a boulder, so match the enemy cell by coordinate only.
+  await page
+    .locator('section[aria-label="Enemy dunes"]')
+    .getByRole('button', { name: /^A1,/ })
+    .focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')

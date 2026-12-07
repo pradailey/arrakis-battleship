@@ -6,15 +6,19 @@ import {
   coordLabel,
   createRng,
   FLEET,
+  fleetClearOfRocks,
+  isRock,
   randomFleet,
   randomSeed,
   validatePlacement,
 } from '../game'
 import type { CellInfo } from './Grid'
-import { Grid } from './Grid'
+import { Grid, RockMarker } from './Grid'
 import { SoundButton } from './SoundButton'
 
 type Props = {
+  /** The match's boulders. Ships cannot be placed on them. */
+  rocks: readonly Coord[]
   initialShips?: readonly PlacedShip[]
   onBack: () => void
   onConfirm: (ships: PlacedShip[]) => void
@@ -23,22 +27,29 @@ type Props = {
 const key = ({ r, c }: Coord) => `${r},${c}`
 const ERROR_TEXT = {
   'out-of-bounds': 'That runs off the edge of the dunes.',
+  rock: 'A boulder blocks that spot.',
   overlap: 'That overlaps another ship.',
 } as const
 
-export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props) {
-  const [ships, setShips] = useState<PlacedShip[]>(() => [...initialShips])
+export function PlacementScreen({ rocks, initialShips = [], onBack, onConfirm }: Props) {
+  // A remembered fleet can only be kept where the new boulders leave it room.
+  const [kept] = useState(() => initialShips.filter((s) => fleetClearOfRocks([s], rocks)))
+  const [ships, setShips] = useState<PlacedShip[]>(() => [...kept])
   const firstUnplaced = (list: readonly PlacedShip[]) =>
     FLEET.find((s) => !list.some((p) => p.id === s.id))?.id ?? null
-  const [selected, setSelected] = useState<string | null>(() => firstUnplaced(initialShips))
+  const [selected, setSelected] = useState<string | null>(() => firstUnplaced(kept))
   const [orientation, setOrientation] = useState<Orientation>('h')
   const [hover, setHover] = useState<Coord | null>(null)
-  const [message, setMessage] = useState('Pick a ship, then click a cell to place it.')
+  const [message, setMessage] = useState(() =>
+    kept.length < initialShips.length
+      ? 'Boulders now block part of your last fleet. Place the missing ships.'
+      : 'Pick a ship, then click a cell to place it. Boulders block placement.',
+  )
 
   const selectedSpec = FLEET.find((s) => s.id === selected) ?? null
   const preview: PlacedShip | null =
     selectedSpec && hover ? { ...selectedSpec, origin: hover, orientation } : null
-  const previewError = preview ? validatePlacement(ships, preview) : null
+  const previewError = preview ? validatePlacement(ships, preview, rocks) : null
   const previewCells = new Set(preview ? cellsOf(preview).map(key) : [])
   const occupied = useMemo(() => {
     const map = new Map<string, PlacedShip>()
@@ -71,7 +82,7 @@ export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props)
         ...existing,
         orientation: existing.orientation === 'h' ? 'v' : 'h',
       }
-      const error = validatePlacement(ships, rotated)
+      const error = validatePlacement(ships, rotated, rocks)
       if (error) return fail(`Can't rotate the ${existing.name}: ${ERROR_TEXT[error]}`)
       setShips((list) => list.map((s) => (s.id === existing.id ? rotated : s)))
       audio.play('tick')
@@ -80,7 +91,7 @@ export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props)
     }
     if (!selectedSpec) return fail('All ships are placed. Click a ship to rotate it.')
     const candidate: PlacedShip = { ...selectedSpec, origin: coord, orientation }
-    const error = validatePlacement(ships, candidate)
+    const error = validatePlacement(ships, candidate, rocks)
     if (error) return fail(ERROR_TEXT[error])
     const next = [...ships.filter((s) => s.id !== candidate.id), candidate]
     setShips(next)
@@ -92,6 +103,13 @@ export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props)
   const cell = (coord: Coord): CellInfo => {
     const ship = occupied.get(key(coord))
     const inPreview = previewCells.has(key(coord))
+    if (isRock(rocks, coord)) {
+      return {
+        className: `cell--rock${inPreview ? ' cell--preview-bad' : ''}`,
+        label: `${coordLabel(coord)}, boulder, blocked`,
+        content: <RockMarker />,
+      }
+    }
     const classes = [
       ship ? `cell--ship ship--${ship.id.replace(/-[ab]$/, '')}` : '',
       inPreview ? (previewError ? 'cell--preview-bad' : 'cell--preview') : '',
@@ -157,7 +175,7 @@ export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props)
             <SoundButton
               className="btn btn--small"
               onClick={() => {
-                const fleet = randomFleet(createRng(randomSeed()))
+                const fleet = randomFleet(createRng(randomSeed()), FLEET, rocks)
                 setShips(fleet)
                 setSelected(null)
                 setMessage('Fleet scattered across the dunes.')

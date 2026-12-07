@@ -1,4 +1,7 @@
 import { allSunk, emptyBoard, fire, randomFleet } from './board'
+import { FLEET } from './fleet'
+import type { MatchEvent, MatchRecord } from './match'
+import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import type { Board, Coord, InvalidReason, PlacedShip, ShotResult, Side } from './types'
 import { applyWorm, pickWormLine, WORM_INTERVAL } from './worm'
@@ -30,15 +33,29 @@ export type GameState = {
   readonly pendingWorm: Coord[] | null
   readonly winner: Winner | null
   readonly events: readonly GameEvent[]
+  /** Replay data: seed, rocks, fleets and the ordered shot/worm log. */
+  readonly match: MatchRecord
+}
+
+export type NewGameOptions = {
+  /** Overrides the rocks derived from the seed (tests and replays). */
+  readonly rocks?: readonly Coord[]
 }
 
 export type StepResult =
   { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: InvalidReason }
 
-export function newGame(playerShips: readonly PlacedShip[], seed: number): GameState {
+/** Starts a match. Rocks come from the seed, and both boards get the same layout. */
+export function newGame(
+  playerShips: readonly PlacedShip[],
+  seed: number,
+  options: NewGameOptions = {},
+): GameState {
+  const rocks = [...(options.rocks ?? rocksForSeed(seed))]
+  if (!fleetClearOfRocks(playerShips, rocks)) throw new Error('A ship is placed on a boulder')
   const rng = createRng(seed)
-  const ai: Board = { ...emptyBoard(), ships: randomFleet(rng) }
-  const player: Board = { ...emptyBoard(), ships: [...playerShips] }
+  const ai: Board = { ...emptyBoard(rocks), ships: randomFleet(rng, FLEET, rocks) }
+  const player: Board = { ...emptyBoard(rocks), ships: [...playerShips] }
   return {
     phase: 'player-turn',
     round: 1,
@@ -48,6 +65,31 @@ export function newGame(playerShips: readonly PlacedShip[], seed: number): GameS
     pendingWorm: null,
     winner: null,
     events: [],
+    match: {
+      version: 1,
+      seed,
+      rocks,
+      fleets: { player: [...playerShips], ai: [...ai.ships] },
+      events: [],
+    },
+  }
+}
+
+function toMatchEvent(event: GameEvent, round: number): MatchEvent | null {
+  switch (event.type) {
+    case 'shot':
+      return { type: 'shot', round, by: event.by, coord: event.coord, result: event.result }
+    case 'worm-warning':
+      return { type: 'worm-warning', round, line: event.line }
+    case 'worm-strike':
+      return {
+        type: 'worm-strike',
+        round,
+        line: event.line,
+        hits: event.hits.map(({ side, coord }) => ({ side, coord })),
+      }
+    case 'game-over':
+      return null
   }
 }
 
@@ -118,7 +160,9 @@ function shoot(state: GameState, by: Side, coord: Coord): StepResult {
       : { ...state, player: outcome.board }
   next = finishIfOver(next, events)
   if (next.phase !== 'over' && by === 'ai') next = endRound(next, events)
-  return { ok: true, state: { ...next, events: [...state.events, ...events] }, events }
+  const logged = events.flatMap((e) => toMatchEvent(e, state.round) ?? [])
+  const match = { ...next.match, events: [...next.match.events, ...logged] }
+  return { ok: true, state: { ...next, events: [...state.events, ...events], match }, events }
 }
 
 export const playerFire = (state: GameState, coord: Coord): StepResult =>

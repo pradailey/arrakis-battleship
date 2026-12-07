@@ -16,7 +16,8 @@ function soundsFor(events: readonly GameEvent[]): [SoundId, number][] {
     if (e.type === 'shot') {
       out.push(['launch', t])
       t += RESULT_DELAY_MS
-      out.push([e.result === 'miss' ? 'miss' : e.result === 'hit' ? 'hit' : 'sink', t])
+      const sound = { miss: 'miss', rock: 'miss', hit: 'hit', sunk: 'sink' } as const
+      out.push([sound[e.result], t])
     } else if (e.type === 'worm-warning') {
       t += 500
       out.push(['wormWarning', t])
@@ -32,8 +33,12 @@ function soundsFor(events: readonly GameEvent[]): [SoundId, number][] {
   return out
 }
 
-export function useGame(playerShips: readonly PlacedShip[], difficulty: Difficulty) {
-  const [state, setStateRaw] = useState<GameState>(() => newGame(playerShips, randomSeed()))
+export function useGame(
+  playerShips: readonly PlacedShip[],
+  difficulty: Difficulty,
+  matchSeed: number,
+) {
+  const [state, setStateRaw] = useState<GameState>(() => newGame(playerShips, matchSeed))
   // The ref is the source of truth between renders so rapid clicks can't fire twice.
   const stateRef = useRef(state)
   const aiRng = useRef(createRng(randomSeed()))
