@@ -1,18 +1,17 @@
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
-import { DRAW_END_MESSAGE, pickEndMessage } from '../content/endMessages'
 import type { Board, Coord, PlacedShip } from '../game'
-import { cellsOf, coordLabel, describeEvent, isRock, isSunk, shipAt, WORM_INTERVAL } from '../game'
+import { coordLabel, describeEvent, isRock, isSunk, shipAt, WORM_INTERVAL } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
 import { factionCssVars } from '../theme'
+import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkMarker } from './Grid'
-import { Modal } from './Modal'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
 
@@ -92,12 +91,6 @@ export function GameScreen(props: Props) {
       onGameOver?.(state.winner)
     }
   }, [state.phase, state.winner, onGameOver])
-
-  const endMessage = useMemo(() => {
-    if (state.phase !== 'over' || !state.winner) return null
-    if (state.winner === 'draw') return DRAW_END_MESSAGE
-    return pickEndMessage(factions.player, state.winner === 'player' ? 'win' : 'lose')
-  }, [state.phase, state.winner, factions.player])
 
   const lastShotBy = (side: 'player' | 'ai') => {
     for (let i = state.events.length - 1; i >= 0; i--) {
@@ -212,36 +205,14 @@ export function GameScreen(props: Props) {
         </section>
       </div>
 
-      {state.phase === 'over' && endMessage && (
-        <Modal title={endMessage.headline} className={`result result--${state.winner}`}>
-          <p className="result__subline">{endMessage.subline}</p>
-          <p className="result__factions">
-            {labels.player} · {labels.ai}
-          </p>
-          <p>{log[0]}</p>
-          <p className="result__stats">
-            Rounds: {state.round}. Enemy ships sunk: {state.ai.ships.length - remaining(state.ai)}{' '}
-            of {state.ai.ships.length}.
-          </p>
-          <div className="result__actions">
-            <SoundButton sound="confirm" className="btn btn--primary" onClick={props.onPlayAgain}>
-              Play again
-            </SoundButton>
-            <SoundButton sound="back" className="btn" onClick={props.onMenu}>
-              Main menu
-            </SoundButton>
-          </div>
-          <details className="result__reveal">
-            <summary>Enemy fleet positions</summary>
-            <ul>
-              {state.ai.ships.map((s) => (
-                <li key={s.id}>
-                  {s.name}: {cellsOf(s).map(coordLabel).join(' ')}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </Modal>
+      {state.phase === 'over' && state.winner && (
+        <EndScreen
+          winner={state.winner}
+          record={state.match}
+          finalLine={log[0]}
+          onPlayAgain={props.onPlayAgain}
+          onMenu={props.onMenu}
+        />
       )}
     </div>
   )
