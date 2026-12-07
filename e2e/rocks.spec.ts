@@ -1,0 +1,98 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+
+const ROCK = /, boulder, blocked/
+
+const labels = (loc: Locator) =>
+  loc.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+const coordsOf = async (loc: Locator) => (await labels(loc)).map((l) => l?.split(',')[0])
+
+const placementGrid = (page: Page) => page.getByRole('grid', { name: /Place your ships/ })
+const enemy = (page: Page) => page.locator('section[aria-label="Enemy dunes"]')
+const own = (page: Page) => page.locator('section[aria-label="Your dunes"]')
+
+test('placement shows 4-6 boulders that block ships, and Randomize avoids them', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  const rocks = placementGrid(page).getByRole('button', { name: ROCK })
+  const count = await rocks.count()
+  expect(count).toBeGreaterThanOrEqual(4)
+  expect(count).toBeLessThanOrEqual(6)
+  const before = await coordsOf(rocks)
+
+  await rocks.first().click()
+  await expect(page.locator('.dock__message')).toHaveText('A boulder blocks that spot.')
+  await expect(page.locator('.dock__check')).toHaveCount(0)
+
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole('button', { name: 'Randomize' }).click()
+    expect(await coordsOf(rocks)).toEqual(before)
+  }
+  await expect(page.locator('.dock__check')).toHaveCount(5)
+})
+
+test('both boards show the placement boulders; a rock shot is wasted and cannot repeat', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  const placed = await coordsOf(placementGrid(page).getByRole('button', { name: ROCK }))
+  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Start Battle' }).click()
+
+  expect(await coordsOf(enemy(page).getByRole('button', { name: ROCK }))).toEqual(placed)
+  expect(await coordsOf(own(page).getByRole('button', { name: ROCK }))).toEqual(placed)
+
+  const target = enemy(page).getByRole('button', { name: `${placed[0]}, boulder, blocked` })
+  await target.click()
+  await expect(page.locator('.log__list li').last()).toHaveText(
+    `You fire at ${placed[0]}. Shot struck a boulder: shot wasted.`,
+  )
+  await expect(page.locator('.game__turn')).toContainText('Your turn')
+  const wasted = enemy(page).getByRole('button', {
+    name: `${placed[0]}, boulder, blocked, shot wasted`,
+  })
+  await expect(wasted).toHaveAttribute('aria-disabled', 'true')
+  await wasted.click({ force: true })
+  await page.waitForTimeout(300)
+  const logs = await page.locator('.log__list li').allInnerTexts()
+  expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
+})
+
+test('the AI never fires at a boulder on your dunes', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
+  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Start Battle' }).click()
+  const cells = enemy(page).locator('button')
+  for (let i = 0; i < 12; i++) {
+    await expect(page.locator('.game__turn')).toContainText('Your turn')
+    await cells.nth(i * 8).click()
+  }
+  await expect(page.locator('.game__turn')).toContainText('Your turn')
+  const aiShots = (await page.locator('.log__list li').allInnerTexts())
+    .filter((l) => l.startsWith('Enemy fires at '))
+    .map((l) => l.slice('Enemy fires at '.length).split(/[:.]/)[0])
+  expect(aiShots.length).toBeGreaterThanOrEqual(12)
+  expect(aiShots.filter((c) => rocks.has(c))).toEqual([])
+  expect(await labels(own(page).getByRole('button', { name: ROCK }))).not.toContainEqual(
+    expect.stringContaining('wasted'),
+  )
+})
+
+test('boulders are visible tiles and tappable on a 375px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Start Battle' }).click()
+  const rock = enemy(page).getByRole('button', { name: ROCK }).first()
+  await expect(rock.locator('svg.marker--rock')).toBeVisible()
+  const box = await rock.boundingBox()
+  expect(box && box.width).toBeGreaterThanOrEqual(24)
+  await rock.click()
+  await expect(page.locator('.log__list li').last()).toContainText('Shot struck a boulder')
+})
