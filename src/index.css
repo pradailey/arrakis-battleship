@@ -781,7 +781,314 @@ input[type='range'] {
   font-size: 0.9rem;
 }
 
+/* ---------- Faction Select ---------- */
+.faction-select__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.faction-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+
+.faction-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 1.25rem;
+  background: var(--theme-surface, var(--panel));
+  border: 2px solid var(--theme-border, var(--panel-border));
+  border-radius: var(--theme-panel-radius, 12px);
+  color: var(--ink);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    transform 0.1s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+
+.faction-card:hover {
+  border-color: var(--theme-accent, var(--amber));
+  box-shadow: 0 0 22px var(--theme-accent-glow, rgb(240 160 48 / 30%));
+  transform: translateY(-2px);
+}
+
+.faction-card.is-selected {
+  border-color: var(--theme-accent, var(--amber));
+  box-shadow:
+    0 0 0 2px var(--theme-accent, var(--amber)),
+    0 0 28px var(--theme-accent-glow, rgb(240 160 48 / 40%));
+}
+
+.faction-card--harkonnen {
+  clip-path: polygon(
+    0 12px,
+    12px 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%
+  );
+}
+
+.faction-card__top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.faction-card__crest {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.faction-card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.faction-card__name {
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(1.15rem, 2.8vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--theme-heading, var(--gold));
+}
+
+.faction-card__badge {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--theme-cell-radius, 6px);
+  background: var(--theme-accent-strong, var(--ember));
+  color: #fff6e8;
+  border: 1px solid var(--theme-accent, var(--amber));
+}
+
+.faction-card__desc {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.faction-card__ships {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.faction-card__ships strong {
+  color: var(--theme-accent, var(--gold));
+}
+
+.faction-card__record {
+  margin: auto 0 0;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--theme-border, var(--panel-border));
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.faction-select__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.faction-select__matchup {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.faction-select__vs {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--theme-accent, var(--amber));
+  font-weight: 700;
+}
+
+.faction-pill {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.86rem;
+  border-radius: var(--theme-cell-radius, 6px);
+  background: var(--theme-surface, var(--panel));
+  border: 1px solid var(--theme-border, var(--panel-border));
+  color: var(--theme-accent, var(--gold));
+}
+
+/* ---------- Faction Theming (CSS Variables) ---------- */
+[data-faction] .panel,
+[data-faction] .game__turn,
+[data-faction] .log,
+[data-faction] .dock__ship {
+  background: var(--theme-surface, var(--panel));
+  border-color: var(--theme-border, var(--panel-border));
+  border-radius: var(--theme-panel-radius, 12px);
+}
+
+[data-faction] .screen__header h2,
+[data-faction] .game__turn strong,
+[data-faction] .log__list li:first-child {
+  color: var(--theme-heading, var(--gold));
+}
+
+[data-faction] .btn--primary {
+  background: var(--theme-btn-primary-bg, linear-gradient(180deg, #e2792c, #a43d14));
+  border-color: var(--theme-btn-primary-border, #ffb45c);
+  border-radius: var(--theme-panel-radius, 10px);
+}
+
+[data-faction] .btn:hover {
+  border-color: var(--theme-accent, var(--amber));
+  box-shadow: 0 0 18px var(--theme-accent-glow, rgb(240 160 48 / 30%));
+}
+
+[data-faction] .dock__ship.is-selected {
+  border-color: var(--theme-accent, var(--amber));
+  box-shadow: 0 0 0 2px var(--theme-accent-glow, rgb(240 160 48 / 45%));
+}
+
+[data-faction] .dock__pips i {
+  background: var(--theme-accent, var(--sand));
+  border-radius: var(--theme-cell-radius, 2px);
+}
+
+[data-faction] .board h3,
+.board[data-faction] h3,
+[data-faction] .log h3 {
+  color: var(--theme-accent, var(--amber));
+}
+
+[data-faction] .grid-wrap,
+.board[data-faction] .grid-wrap {
+  background: var(--theme-board-bg, rgb(40 18 20 / 70%));
+  border-color: var(--theme-border, var(--panel-border));
+  border-radius: var(--theme-panel-radius, 12px);
+}
+
+[data-faction] .cell,
+.board[data-faction] .cell {
+  border-radius: var(--theme-cell-radius, 3px);
+  background:
+    radial-gradient(ellipse at 30% 25%, rgb(255 240 210 / 28%), transparent 60%),
+    linear-gradient(
+      160deg,
+      var(--theme-cell-light, var(--sand-light)),
+      var(--theme-cell-mid, var(--sand)) 55%,
+      var(--theme-cell-dark, var(--sand-dark))
+    );
+}
+
+[data-faction] .grid:not(.grid--disabled) .cell--target:hover,
+.board[data-faction] .grid:not(.grid--disabled) .cell--target:hover {
+  background: linear-gradient(
+    160deg,
+    var(--theme-cell-hover-light, #f6d9a8),
+    var(--theme-cell-hover-dark, #e9b46a)
+  );
+  box-shadow: inset 0 0 0 2px var(--theme-accent, var(--ember));
+}
+
+[data-faction] .cell--ship,
+.board[data-faction] .cell--ship {
+  background: var(--theme-ship-bg, linear-gradient(160deg, #7c5a45, #4f3628));
+  box-shadow: inset 0 0 0 1px var(--theme-ship-border, rgb(255 210 150 / 25%));
+  border-radius: var(--theme-ship-radius, 3px);
+}
+
+[data-faction] .cell--ship.ship--ornithopter,
+.board[data-faction] .cell--ship.ship--ornithopter {
+  background: var(--theme-ship-ornithopter, linear-gradient(160deg, #6f7f86, #3e4b52));
+}
+
+[data-faction] .cell--ship.ship--harvester,
+.board[data-faction] .cell--ship.ship--harvester {
+  background: var(--theme-ship-harvester, linear-gradient(160deg, #8a6a3c, #5a4022));
+}
+
+[data-faction] .cell--ship.ship--carryall,
+.board[data-faction] .cell--ship.ship--carryall {
+  background: var(--theme-ship-carryall, linear-gradient(160deg, #6c5a7a, #3f3149));
+}
+
+[data-faction] .cell--ship.ship--sandcrawler,
+.board[data-faction] .cell--ship.ship--sandcrawler {
+  background: var(--theme-ship-sandcrawler, linear-gradient(160deg, #7a4a34, #4a2a1c));
+}
+
+[data-faction='harkonnen'] .cell--ship:not(.cell--hit):not(.cell--sunk),
+.board[data-faction='harkonnen'] .cell--ship:not(.cell--hit):not(.cell--sunk) {
+  clip-path: polygon(0 4px, 4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+}
+
+[data-faction] .cell--miss,
+.board[data-faction] .cell--miss {
+  background: var(--theme-miss-bg, linear-gradient(160deg, #c99a5c, #a77a42));
+}
+
+[data-faction] .cell--hit,
+.board[data-faction] .cell--hit {
+  background: var(--theme-hit-bg, radial-gradient(circle, #ffb35c 0%, #c4521a 60%, #7b2a0c 100%));
+}
+
+[data-faction] .cell--sunk,
+.board[data-faction] .cell--sunk {
+  background: var(
+    --theme-sunk-bg,
+    repeating-linear-gradient(45deg, #3b1d14 0 4px, #2a130d 4px 8px)
+  );
+}
+
+[data-faction] .cell--worm::after,
+.board[data-faction] .cell--worm::after {
+  border-color: var(--theme-worm-ring, #ff5a2a);
+}
+
+.result__subline {
+  margin: 0 0 0.6rem;
+  font-size: 1.02rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.result__factions {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--theme-accent, var(--amber));
+}
+
 /* ---------- Responsive ---------- */
+@media (max-width: 680px) {
+  .faction-grid {
+    grid-template-columns: 1fr;
+  }
+  .faction-select__continue {
+    width: 100%;
+  }
+}
+
 @media (max-width: 1100px) {
   .game__boards {
     grid-template-columns: auto auto;

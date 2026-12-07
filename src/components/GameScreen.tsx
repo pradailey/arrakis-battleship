@@ -1,9 +1,15 @@
-import { useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
+import { DRAW_END_MESSAGE, pickEndMessage } from '../content/endMessages'
 import type { Board, Coord, PlacedShip } from '../game'
 import { cellsOf, coordLabel, describeEvent, isSunk, shipAt, WORM_INTERVAL } from '../game'
+import type { FactionId } from '../game/faction'
+import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
 import type { Settings } from '../hooks/settingsStore'
+import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
+import { factionCssVars } from '../theme'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, SunkMarker } from './Grid'
 import { Modal } from './Modal'
@@ -12,9 +18,11 @@ import { MuteButton, VolumeControls } from './VolumeControls'
 
 type Props = {
   ships: readonly PlacedShip[]
+  faction?: FactionId
   difficulty: Difficulty
   settings: Settings
   onSettings: (patch: Partial<Settings>) => void
+  onGameOver?: (winner: MatchWinner) => void
   onPlayAgain: () => void
   onMenu: () => void
 }
@@ -66,7 +74,24 @@ function cellInfo(
 export function GameScreen(props: Props) {
   const { state, fire } = useGame(props.ships, props.difficulty)
   const [showVolume, setShowVolume] = useState(false)
+  const recordedRef = useRef(false)
+  const factions = matchFactions(props.faction ?? DEFAULT_FACTION)
+  const labels = fleetLabels(factions.player)
   const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
+
+  const { onGameOver } = props
+  useEffect(() => {
+    if (state.phase === 'over' && state.winner && !recordedRef.current) {
+      recordedRef.current = true
+      onGameOver?.(state.winner)
+    }
+  }, [state.phase, state.winner, onGameOver])
+
+  const endMessage = useMemo(() => {
+    if (state.phase !== 'over' || !state.winner) return null
+    if (state.winner === 'draw') return DRAW_END_MESSAGE
+    return pickEndMessage(factions.player, state.winner === 'player' ? 'win' : 'lose')
+  }, [state.phase, state.winner, factions.player])
 
   const lastShotBy = (side: 'player' | 'ai') => {
     for (let i = state.events.length - 1; i >= 0; i--) {
@@ -86,7 +111,11 @@ export function GameScreen(props: Props) {
   const playerTurn = state.phase === 'player-turn'
 
   return (
-    <div className="screen game">
+    <div
+      className="screen game"
+      data-faction={factions.player}
+      style={factionCssVars(factions.player) as CSSProperties}
+    >
       <header className="screen__header game__header">
         <SoundButton sound="back" className="btn btn--small" onClick={props.onMenu}>
           Main menu
@@ -136,9 +165,14 @@ export function GameScreen(props: Props) {
       </p>
 
       <div className="game__boards">
-        <section className="board board--enemy" aria-label="Enemy dunes">
+        <section
+          className="board board--enemy"
+          aria-label="Enemy dunes"
+          data-faction={factions.ai}
+          style={factionCssVars(factions.ai) as CSSProperties}
+        >
           <h3>
-            Enemy dunes <small>{remaining(state.ai)} ships left</small>
+            <span>{labels.ai}</span> <small>{remaining(state.ai)} ships left</small>
           </h3>
           <Grid
             label="Enemy dunes. Choose a cell to fire."
@@ -147,9 +181,14 @@ export function GameScreen(props: Props) {
             onCellClick={fire}
           />
         </section>
-        <section className="board board--own" aria-label="Your dunes">
+        <section
+          className="board board--own"
+          aria-label="Your dunes"
+          data-faction={factions.player}
+          style={factionCssVars(factions.player) as CSSProperties}
+        >
           <h3>
-            Your dunes <small>{remaining(state.player)} ships left</small>
+            <span>{labels.player}</span> <small>{remaining(state.player)} ships left</small>
           </h3>
           <Grid
             label="Your dunes"
@@ -167,13 +206,12 @@ export function GameScreen(props: Props) {
         </section>
       </div>
 
-      {state.phase === 'over' && (
-        <Modal
-          title={
-            state.winner === 'player' ? 'Victory' : state.winner === 'ai' ? 'Defeat' : 'Swallowed'
-          }
-          className={`result result--${state.winner}`}
-        >
+      {state.phase === 'over' && endMessage && (
+        <Modal title={endMessage.headline} className={`result result--${state.winner}`}>
+          <p className="result__subline">{endMessage.subline}</p>
+          <p className="result__factions">
+            {labels.player} · {labels.ai}
+          </p>
           <p>{log[0]}</p>
           <p className="result__stats">
             Rounds: {state.round}. Enemy ships sunk: {state.ai.ships.length - remaining(state.ai)}{' '}

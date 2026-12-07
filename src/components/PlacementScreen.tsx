@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
@@ -10,11 +11,15 @@ import {
   randomSeed,
   validatePlacement,
 } from '../game'
+import type { FactionId } from '../game/faction'
+import { DEFAULT_FACTION, fleetLabels } from '../game/faction'
+import { factionCssVars } from '../theme'
 import type { CellInfo } from './Grid'
 import { Grid } from './Grid'
 import { SoundButton } from './SoundButton'
 
 type Props = {
+  faction?: FactionId
   initialShips?: readonly PlacedShip[]
   onBack: () => void
   onConfirm: (ships: PlacedShip[]) => void
@@ -26,7 +31,13 @@ const ERROR_TEXT = {
   overlap: 'That overlaps another ship.',
 } as const
 
-export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props) {
+export function PlacementScreen({
+  faction = DEFAULT_FACTION,
+  initialShips = [],
+  onBack,
+  onConfirm,
+}: Props) {
+  const labels = fleetLabels(faction)
   const [ships, setShips] = useState<PlacedShip[]>(() => [...initialShips])
   const firstUnplaced = (list: readonly PlacedShip[]) =>
     FLEET.find((s) => !list.some((p) => p.id === s.id))?.id ?? null
@@ -105,12 +116,17 @@ export function PlacementScreen({ initialShips = [], onBack, onConfirm }: Props)
   const allPlaced = ships.length === FLEET.length
 
   return (
-    <div className="screen placement">
+    <div
+      className="screen placement"
+      data-faction={faction}
+      style={factionCssVars(faction) as CSSProperties}
+    >
       <header className="screen__header">
         <SoundButton sound="back" className="btn btn--small" onClick={onBack}>
           Back
         </SoundButton>
         <h2>Deploy your fleet</h2>
+        <span className="faction-pill">{labels.player}</span>
       </header>
       <div className="placement__body">
         <Grid
