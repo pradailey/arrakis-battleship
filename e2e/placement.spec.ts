@@ -218,6 +218,6 @@ test('touch devices show the touch controls hint and support tap-to-select then 
   await shipCell.tap()
   await expect(page.locator('.dock__message')).toContainText('selected')
   await shipCell.tap()
-  await expect(page.locator('.dock__message')).toMatch(/rotated|Can't rotate/)
+  await expect(page.locator('.dock__message')).toHaveText(/rotated|Can't rotate/)
   await context.close()
 })
