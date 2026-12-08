@@ -26,3 +26,14 @@ export function createRng(seed: number): Rng {
 export function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 32) >>> 0
 }
+
+/**
+ * Reads a fixed match seed from a URL query (`?seed=42`) so a match can be replayed, or `null`
+ * when none is given. Only whole numbers from 0 to 2^32 - 1 are accepted.
+ */
+export function seedFromQuery(search: string): number | null {
+  const raw = new URLSearchParams(search).get('seed')
+  if (raw === null || !/^\d{1,10}$/.test(raw)) return null
+  const seed = Number(raw)
+  return seed <= 0xffffffff ? seed : null
+}

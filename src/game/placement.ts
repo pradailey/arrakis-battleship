@@ -48,6 +48,7 @@ export type RotateShipResult =
 
 export type RotateSelectedResult =
   | RotateShipResult
+  | { readonly ok: false; readonly error: 'no-selection' }
   | {
       readonly ok: true
       readonly state: PlacementState
@@ -244,6 +245,7 @@ export function rotateSelected(state: PlacementState): RotateSelectedResult {
   if (state.selectedId && state.ships.some((s) => s.id === state.selectedId)) {
     return rotatePlacedShip(state, state.selectedId)
   }
+  if (state.selectedId === null) return { ok: false, error: 'no-selection' }
   const nextOrientation: Orientation = state.orientation === 'h' ? 'v' : 'h'
   return {
     ok: true,

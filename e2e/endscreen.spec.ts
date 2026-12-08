@@ -133,6 +133,16 @@ test('losing shows the sandworm over shifting sand, and Main menu works from the
   await expect(page.locator('.endscreen [role="status"]')).toContainText(`Defeat. ${text}.`)
   await expect(page.locator('.endscene--worm .endscene__worm')).toBeVisible()
   await expect(page.locator('.endscene__sand')).toBeVisible()
+  const sand = await page.locator('.endscene__sand').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    return { left: r.left, right: r.right, size: cs.backgroundSize, anim: cs.animationName }
+  })
+  const width = await page.evaluate(() => window.innerWidth)
+  expect(sand.left, 'sand ripples overhang the left edge').toBeLessThan(0)
+  expect(sand.right, 'sand ripples overhang the right edge').toBeGreaterThan(width)
+  expect(sand.size, 'no fixed tile size that would cut the stripes').toMatch(/^auto/)
+  expect(sand.anim).toBe('sand-shift')
   await expect(page.locator('.endscene__sun')).toHaveCount(0)
   await expect(
     page.locator('.endscreen__stat', { hasText: 'Ships lost' }).locator('dd'),
@@ -203,4 +213,22 @@ test.describe('on a phone', () => {
     await menu.tap()
     await expect(page.getByRole('button', { name: 'Start Match' })).toBeVisible()
   })
+
+  for (const { result, seed, strategy, difficulty, scene } of [
+    { result: 'lose', seed: 5, strategy: 'sweep', difficulty: 'Hard', scene: '.endscene__worm' },
+    { result: 'win', seed: 11, strategy: 'hunt', difficulty: 'Easy', scene: '.endscene__sun' },
+  ] as const) {
+    test(`the ${result} scene stays in view above the panel on a phone`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await start(page, seed, difficulty)
+      await playToEnd(page, strategy)
+      await expect(page.getByRole('dialog')).toHaveAttribute('data-result', result)
+      const panel = await page.locator('.endscreen__panel').boundingBox()
+      const art = await page.locator(scene).boundingBox()
+      expect(panel).not.toBeNull()
+      expect(art).not.toBeNull()
+      const shown = panel!.y - Math.max(0, art!.y)
+      expect(shown, `${scene} visible above the panel`).toBeGreaterThanOrEqual(60)
+    })
+  }
 })

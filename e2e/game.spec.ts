@@ -155,3 +155,17 @@ test('rapid clicking keeps one audio context and throws no errors', async ({ pag
   expect((await audioCounters(page)).contexts).toBe(1)
   expect(errors).toEqual([])
 })
+
+test('your ships afloat show their ShipArt on your battle board, not colour alone', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await startBattle(page)
+  const art = page.locator('.board--own .afloat-ship svg.ship-art')
+  await expect(art).toHaveCount(5)
+  const ids = await page
+    .locator('.board--own .afloat-ship')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-ship-id')).sort())
+  expect(ids).toEqual(['carryall', 'harvester-a', 'harvester-b', 'ornithopter', 'sandcrawler'])
+  await expect(page.locator('.board--enemy .afloat-ship')).toHaveCount(0)
+})

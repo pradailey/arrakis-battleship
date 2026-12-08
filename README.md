@@ -16,12 +16,31 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 - On a touch screen: Tap to select, drag to move, and tap again to rotate.
 - Short on time? Press **Shuffle** to scatter the whole fleet clear of the boulders.
 - Press **Start Battle** when all ships are placed.
+- Keyboard only: the arrow keys move between cells, Enter or Space places the selected ship, and `R` rotates it.
+- **Start Battle** stays locked until every ship is on the grid. The match never starts on its own; it begins only when you press the button.
 
 ### Boulders
 
 - Every match scatters 4 to 6 boulders, in the same cells on both boards.
 - Ships cannot sit on a boulder.
 - A shot that lands on a boulder is wasted, and your turn passes.
+
+## Factions
+
+- Pick **Fremen** or **House Harkonnen** after Start Match. The AI always commands the other side.
+- Each faction has its own ship art, board colours, fleet name and set of end messages. Your choice is saved for the next match.
+
+## Battle
+
+- Every shot flies as a projectile from your board to the target, then lands with its own effect and sound: a burst for a hit, a sand puff for a miss, and a stone crack for a wasted boulder shot. The AI's shots fly back the same way.
+- When a ship sinks, its hit markers give way to greyed-out ship art settled into the sand, on both boards. Your own ships afloat show their art on your board too.
+- Reduced motion (from your system setting) swaps the flights for short flashes.
+
+## End screens
+
+- Winning shows a sunrise over the dunes; losing (or a draw, when the worm takes both last ships) shows a sandworm rising.
+- The headline comes from a pool for your faction and result, never the same one twice in a row, carved in the title font.
+- Match stats (shots, accuracy, ships lost, turns) sit under the headline, with Play again and Main menu buttons.
 
 ## Run it locally
 

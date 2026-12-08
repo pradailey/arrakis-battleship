@@ -31,6 +31,24 @@ export const HINT_POINTER = [
 
 export const HINT_TOUCH = 'Tap to select, drag to move, and tap again to rotate.'
 
+/** Dock messages that depend on the input: touch screens have no R key and rotate with a tap. */
+export const selectedPlacedMessage = (name: string, touch: boolean) =>
+  touch
+    ? `${name} selected. Drag to move or tap again to rotate.`
+    : `${name} selected. Drag to move, click or press R to rotate.`
+
+export const selectedUnplacedMessage = (name: string, touch: boolean) =>
+  touch
+    ? `${name} selected. Drag onto the grid or tap a cell to place it.`
+    : `${name} selected. Drag onto the grid or click a cell to place it.`
+
+export const allPlacedMessage = (touch: boolean) =>
+  touch
+    ? 'All ships are placed. Tap a ship to select it, then tap again to rotate or drag to move.'
+    : 'All ships are placed. Click a ship to rotate it or drag to move.'
+
+export const NO_SELECTION_ROTATE = 'Select a ship first, then press R to rotate it.'
+
 export const HELP_PLACEMENT = [
   'Select a ship, then drag it onto the grid or click a cell to place it.',
   'Click a placed ship, or press R, to rotate it.',

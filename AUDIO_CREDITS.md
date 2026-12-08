@@ -15,6 +15,19 @@ All sound files are by **Kenney** (www.kenney.nl) and released under **Creative 
 
 ## Synthesized sounds
 
-The desert wind loop, ambient drone, missile launch whoosh (`launchWhoosh`), sand hiss and thud (miss), stone crack and debris (rock impact, `rockCrack`), sand pour (sinking), worm warning rumble, worm attack, and victory/defeat jingles are not files. They are generated at runtime with the Web Audio API in `src/audio/synth.ts`. They are original to this project and covered by its license.
+These are not files. They are generated at runtime with the Web Audio API in `src/audio/synth.ts`, are original to this project, and are covered by its license.
 
-Total audio on disk: about 84 KB.
+| Function          | Used for                                                 |
+| ----------------- | -------------------------------------------------------- |
+| `startAmbientBed` | Looping desert wind and low drone (music channel)        |
+| `windGust`        | Wind gust previewing the volume sliders                  |
+| `launchWhoosh`    | Projectile launch, layered over `thrusterFire_000.mp3`   |
+| `sandHiss`        | Shot into open sand (miss)                               |
+| `rockCrack`       | Shot into a boulder (wasted)                             |
+| `sandPour`        | Sinking ship, layered after `lowFrequency_explosion_001` |
+| `wormWarning`     | Worm sign warning rumble                                 |
+| `wormAttack`      | Sandworm strike                                          |
+| `winJingle`       | Victory end screen                                       |
+| `loseJingle`      | Defeat end screen                                        |
+
+Total audio on disk: about 62 KB.

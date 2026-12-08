@@ -2,8 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { audioCounters, instrumentAudio } from './helpers.ts'
 
-async function gotoPlacement(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
-  await page.goto('./')
+async function gotoPlacement(page: Page, faction?: 'Fremen' | 'House Harkonnen', url = './') {
+  await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
   if (faction) {
     await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
@@ -131,17 +131,17 @@ test('ship tray shows faction ShipArt, selection state, drag to place, and movin
   await expect(cellAt(page, row2, targetCol)).toHaveAttribute('aria-label', /Ornithopter/)
 })
 
-test('live preview, invalid placement rejected with error sound, and rotation near edges', async ({
-  page,
-}) => {
-  await gotoPlacement(page)
+async function expectEdgeRulesHold(page: Page, url: string) {
+  await gotoPlacement(page, undefined, url)
 
-  // Hovering near right edge with 5-cell Sandcrawler shows invalid preview
-  await cellAt(page, 0, 8).hover()
+  // Hovering near right edge with 5-cell Sandcrawler shows invalid preview. Boulders are checked
+  // before the edge, so use a row whose last two cells are open sand.
+  const edgeRow = await findClearRow(page, 2, 8)
+  await cellAt(page, edgeRow, 8).hover()
   await expect(grid(page).locator('.cell--preview-bad').first()).toBeVisible()
 
   const beforeStarts = (await audioCounters(page)).starts
-  await cellAt(page, 0, 8).click()
+  await cellAt(page, edgeRow, 8).click()
   await expect(page.locator('.dock__message')).toContainText('edge of the dunes')
   expect((await audioCounters(page)).starts).toBeGreaterThan(beforeStarts)
   await expect(page.locator('.dock__check')).toHaveCount(0)
@@ -149,19 +149,32 @@ test('live preview, invalid placement rejected with error sound, and rotation ne
   // Press R to orient vertically, then place Ornithopter vertically on the right edge (col 9)
   await page.locator('.dock__ship[data-ship-id="ornithopter"]').click()
   await page.keyboard.press('r')
-  const edgeRow = await findClearCol(page, 2, 9)
-  await cellAt(page, edgeRow, 9).hover()
+  const colRow = await findClearCol(page, 2, 9)
+  await cellAt(page, colRow, 9).hover()
   await expect(grid(page).locator('.cell--preview')).toHaveCount(2)
-  await cellAt(page, edgeRow, 9).click()
+  await cellAt(page, colRow, 9).click()
   await expect(page.locator('.dock__ship[data-ship-id="ornithopter"] .dock__check')).toBeVisible()
 
-  // Check if col 8 on edgeRow is clear so clamping rotation near right edge succeeds
-  const leftLabel = await cellAt(page, edgeRow, 8).getAttribute('aria-label')
+  // Check if col 8 on colRow is clear so clamping rotation near right edge succeeds
+  const leftLabel = await cellAt(page, colRow, 8).getAttribute('aria-label')
   if (leftLabel?.includes('empty sand')) {
-    await cellAt(page, edgeRow, 9).click()
-    await expect(cellAt(page, edgeRow, 8)).toHaveAttribute('aria-label', /Ornithopter/)
-    await expect(cellAt(page, edgeRow, 9)).toHaveAttribute('aria-label', /Ornithopter/)
+    await cellAt(page, colRow, 9).click()
+    await expect(cellAt(page, colRow, 8)).toHaveAttribute('aria-label', /Ornithopter/)
+    await expect(cellAt(page, colRow, 9)).toHaveAttribute('aria-label', /Ornithopter/)
   }
+}
+
+test('live preview, invalid placement rejected with error sound, and rotation near edges', async ({
+  page,
+}) => {
+  await expectEdgeRulesHold(page, './')
+})
+
+// Seed 10 puts a boulder on J1, inside the Sandcrawler's spot at I1.
+test('the edge check still runs off the edge when a boulder sits in the top-right corner', async ({
+  page,
+}) => {
+  await expectEdgeRulesHold(page, './?seed=10')
 })
 
 test('keyboard arrows move selected ship preview and Enter places it', async ({ page }) => {
@@ -219,5 +232,41 @@ test('touch devices show the touch controls hint and support tap-to-select then 
   await expect(page.locator('.dock__message')).toContainText('selected')
   await shipCell.tap()
   await expect(page.locator('.dock__message')).toHaveText(/rotated|Can't rotate/)
+  await context.close()
+})
+
+test('after Shuffle, pressing R with no ship selected says to select one first', async ({
+  page,
+}) => {
+  await gotoPlacement(page)
+  await page.getByRole('button', { name: 'Shuffle' }).click()
+  const before = await grid(page)
+    .locator('button.cell--ship')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  await page.keyboard.press('r')
+  await expect(page.locator('.dock__message')).toHaveText(/Select a ship first/)
+  const after = await grid(page)
+    .locator('button.cell--ship')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  expect(after).toEqual(before)
+})
+
+test('dock messages use tap wording on a touch screen', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await gotoPlacement(page)
+  await page.getByRole('button', { name: 'Shuffle' }).tap()
+  const message = page.locator('.dock__message')
+
+  await page.locator('.dock__ship[data-ship-id="carryall"]').tap()
+  await expect(message).toContainText('Carryall selected')
+  await expect(message).not.toHaveText(/click|press R/i)
+
+  await page.locator('.dock__ship[data-ship-id="carryall"]').tap()
+  await grid(page).locator('button.cell:not(.cell--ship)').first().tap()
+  await expect(message).not.toHaveText(/click|press R/i)
   await context.close()
 })

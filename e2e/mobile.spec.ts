@@ -9,6 +9,7 @@ const VIEWPORTS = [
 
 async function expectInsideViewport(page: import('@playwright/test').Page, selector: string) {
   const width = await page.evaluate(() => document.documentElement.clientWidth)
+  expect(await page.locator(selector).count(), `${selector} matches nothing`).toBeGreaterThan(0)
   for (const box of await page.locator(selector).evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect()
@@ -56,3 +57,8 @@ for (const width of [320, 375, 600, 1280]) {
     await expect(page.getByRole('slider', { name: 'Music volume' })).toBeInViewport({ ratio: 1 })
   })
 }
+
+test('the viewport check fails when its selector matches nothing', async ({ page }) => {
+  await page.goto('./')
+  await expect(expectInsideViewport(page, '.no-such-element')).rejects.toThrow()
+})

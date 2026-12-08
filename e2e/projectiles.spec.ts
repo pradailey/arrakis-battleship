@@ -159,3 +159,38 @@ test('projectiles and impacts stay within viewport on a 375px phone with no hori
   expect(anims.some((a) => a.testId === 'projectile-impact' && a.shooter === 'player')).toBe(true)
   expect(anims.every((a) => a.overflow <= 0)).toBe(true)
 })
+
+test('the last-shot outline waits for the impact, the banner tracks the flight, and debris is light', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await startBattle(page, 'House Harkonnen')
+  await observeAnimations(page)
+  const target = page.locator('section[aria-label="Enemy dunes"] button').nth(0)
+  await target.click()
+  await expect(page.locator('.game__turn')).toContainText('Shot in flight')
+  await expect(target).not.toHaveClass(/cell--last/)
+  await expect(page.locator('.game__turn')).toContainText('Your turn')
+  await expect(target).toHaveClass(/cell--last/)
+
+  const fillPromise = page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const obs = new MutationObserver(() => {
+          const shard = document.querySelector('.impact--rock .impact__shard')
+          if (!shard) return
+          obs.disconnect()
+          resolve(getComputedStyle(shard).fill)
+        })
+        obs.observe(document.body, { childList: true, subtree: true })
+      }),
+  )
+  await page
+    .locator('section[aria-label="Enemy dunes"] button[aria-label$="boulder, blocked"]')
+    .first()
+    .click()
+  const fill = await fillPromise
+  const [r, g, b] = (fill.match(/\d+/g) ?? []).map(Number)
+  const lum = (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255
+  expect(lum, `debris fill ${fill} is light enough for dark tiles`).toBeGreaterThan(0.6)
+})

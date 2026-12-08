@@ -63,20 +63,20 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
 })
 
-test('the AI never fires at a boulder on your dunes', async ({ page }) => {
-  // 12 full rounds include 24 projectile flights + impacts.
-  test.setTimeout(60_000)
-  await page.goto('./')
+async function expectAiAvoidsBoulders(page: Page, url: string) {
+  await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
   await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
   await waitForBattle(page)
-  const cells = enemy(page).locator('button')
+  // Sandworms also strike enemy ships, so pick each target from the live board: a cell fixed in
+  // advance may already be swallowed (disabled) by the time the test reaches it.
+  const untouched = enemy(page).getByRole('button', { name: /, unknown$/ })
   for (let i = 0; i < 12; i++) {
     await expect(page.locator('.game__turn')).toContainText('Your turn')
-    await cells.nth(i * 8).click()
+    await untouched.nth((i * 7) % (await untouched.count())).click()
   }
   await expect(page.locator('.game__turn')).toContainText('Your turn')
   const aiShots = (await page.locator('.log__list li').allInnerTexts())
@@ -87,6 +87,20 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   expect(await labels(own(page).getByRole('button', { name: ROCK }))).not.toContainEqual(
     expect.stringContaining('wasted'),
   )
+}
+
+test('the AI never fires at a boulder on your dunes', async ({ page }) => {
+  // 12 full rounds include 24 projectile flights + impacts.
+  test.setTimeout(60_000)
+  await expectAiAvoidsBoulders(page, './')
+})
+
+// Seed 42: the round-5 sandworm swallows the enemy ship cell I5 before round 7 fires there.
+test('the boulder check keeps firing when a sandworm has already struck a cell', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await expectAiAvoidsBoulders(page, './?seed=42')
 })
 
 test('boulders are visible tiles and tappable on a 375px phone', async ({ page }) => {
@@ -103,4 +117,28 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   expect(box && box.width).toBeGreaterThanOrEqual(24)
   await rock.click()
   await expect(page.locator('.log__list li').last()).toContainText('Shot struck a boulder')
+})
+
+test('boulder tiles show the red blocked preview and the aim outline', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
+  await page.locator('.dock__ship[data-ship-id="sandcrawler"]').click()
+  const rock = placementGrid(page).getByRole('button', { name: ROCK }).first()
+  const plain = await rock.evaluate((el) => getComputedStyle(el).boxShadow)
+  await rock.hover()
+  await expect(rock).toHaveClass(/cell--preview-bad/)
+  const bad = await rock.evaluate((el) => getComputedStyle(el).boxShadow)
+  expect(bad).not.toBe(plain)
+  expect(bad).toMatch(/0px 0px 0px 3px inset/)
+
+  await page.getByRole('button', { name: 'Shuffle' }).click()
+  await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
+  const target = enemy(page).getByRole('button', { name: ROCK }).first()
+  const idle = await target.evaluate((el) => getComputedStyle(el).boxShadow)
+  await target.hover()
+  const aimed = await target.evaluate((el) => getComputedStyle(el).boxShadow)
+  expect(aimed).not.toBe(idle)
+  expect(aimed).toMatch(/0px 0px 0px 2px inset/)
 })
