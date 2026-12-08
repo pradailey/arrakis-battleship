@@ -1,7 +1,11 @@
-import type { PointerEvent, ReactNode, Ref } from 'react'
-import type { Coord } from '../game'
+import type { CSSProperties, PointerEvent, ReactNode, Ref } from 'react'
+import { shipTypeOf } from '../assets/ships'
+import type { Coord, PlacedShip } from '../game'
 import { BOARD_SIZE } from '../game'
 import { useGridNavigation } from '../hooks/useGridNavigation'
+import type { Faction } from './ShipArt'
+import { ShipArt } from './ShipArt'
+import './SunkReveal.css'
 
 export type CellInfo = {
   className?: string
@@ -109,11 +113,48 @@ export const MissMarker = () => (
   </svg>
 )
 
-export const SunkMarker = () => (
-  <svg className="marker marker--sunk" viewBox="0 0 20 20" aria-hidden="true">
-    <path d="M4 4l12 12M16 4L4 16" />
-  </svg>
-)
+/** Places a ship on the 10×10 layer that sits under the grid's cell buttons. */
+function shipGridArea({ origin, orientation, size }: PlacedShip): CSSProperties {
+  return orientation === 'h'
+    ? { gridRow: origin.r + 1, gridColumn: `${origin.c + 1} / span ${size}` }
+    : { gridRow: `${origin.r + 1} / span ${size}`, gridColumn: origin.c + 1 }
+}
+
+/**
+ * Greyed-out art for sunk ships, drawn under the cell buttons so focus rings, worm rings and the
+ * last-shot outline stay on top. Each ship settles into the sand once, when it first mounts.
+ */
+export function SunkShipLayer({
+  ships,
+  faction,
+}: {
+  ships: readonly PlacedShip[]
+  faction: Faction
+}) {
+  return (
+    <div className="sunk-layer" aria-hidden="true">
+      {ships.map((ship) => (
+        <div
+          key={ship.id}
+          className={`sunk-ship sunk-ship--${ship.orientation}`}
+          data-ship-id={ship.id}
+          data-faction={faction}
+          style={shipGridArea(ship)}
+        >
+          <ShipArt
+            type={shipTypeOf(ship)}
+            length={ship.size}
+            orientation={ship.orientation}
+            state="sunk"
+            faction={faction}
+            decorative
+            className="sunk-ship__art"
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 /** Boulder glyph: a shape, not a colour, marks the tile. A wasted shot adds a miss ring. */
 export const RockMarker = ({ wasted = false }: { wasted?: boolean }) => (
