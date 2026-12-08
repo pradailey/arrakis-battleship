@@ -1,0 +1,142 @@
+/* Battle screen layout: HUD, boards and battle log. */
+.game__header {
+  justify-content: space-between;
+}
+
+.game__status {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.worm-alert {
+  color: #ff8a5a;
+  font-weight: 600;
+  animation: worm-pulse 1.2s ease-in-out infinite;
+}
+
+.header-audio {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.header-audio__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  width: min(300px, 90vw);
+  z-index: 5;
+}
+
+.game__turn {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  min-height: 2.8em;
+}
+
+.game__turn strong {
+  color: var(--gold);
+}
+
+.game__boards {
+  display: grid;
+  grid-template-columns: auto auto minmax(220px, 1fr);
+  gap: 1rem;
+  align-items: start;
+  justify-content: center;
+}
+
+.board h3,
+.log h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  color: var(--amber);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.board h3 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.log {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 0.7rem 0.9rem;
+  backdrop-filter: blur(6px);
+  align-self: stretch;
+  max-height: 460px;
+  display: flex;
+  flex-direction: column;
+}
+
+.log__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.log__list li:first-child {
+  color: var(--gold);
+}
+
+@media (max-width: 1100px) {
+  .game__boards {
+    grid-template-columns: auto auto;
+  }
+  .log {
+    grid-column: 1 / -1;
+    max-height: 220px;
+  }
+}
+
+@media (max-width: 760px) {
+  .game__boards {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .board--own {
+    --cell: min(6vw, 26px);
+  }
+  .board,
+  .log {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .board h3 {
+    width: 100%;
+    max-width: 420px;
+  }
+  .log {
+    align-items: stretch;
+  }
+  .game__header {
+    gap: 0.5rem;
+    position: relative;
+  }
+  .header-audio {
+    position: static;
+  }
+  .header-audio__panel {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}
