@@ -2,32 +2,38 @@
 
 All sound files are by **Kenney** (www.kenney.nl) and released under **Creative Commons Zero (CC0 1.0)**: https://creativecommons.org/publicdomain/zero/1.0/. Credit is not required, but it is given gladly. The original OGG files were converted to MP3 (mono, 44.1 kHz, 96 kbps) without other changes.
 
-| File (`src/assets/audio/`)       | Used for                          | Pack                 | Source URL                                | Author | License |
-| -------------------------------- | --------------------------------- | -------------------- | ----------------------------------------- | ------ | ------- |
-| `click_001.mp3`                  | Most buttons (default click)      | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
-| `confirmation_001.mp3`           | Start Match / Start Battle        | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
-| `back_001.mp3`                   | Close / Main menu / Clear         | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
-| `drop_001.mp3`                   | Placing and rotating ships        | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
-| `error_001.mp3`                  | Invalid placement or shot         | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
-| `thrusterFire_000.mp3`           | Firing a shot                     | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
-| `lowFrequency_explosion_000.mp3` | Hit ("Spice spilled")             | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
-| `lowFrequency_explosion_001.mp3` | Ship sunk ("Lost to the desert.") | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+| File (`src/assets/audio/`)       | Used for                            | Pack                 | Source URL                                | Author | License |
+| -------------------------------- | ----------------------------------- | -------------------- | ----------------------------------------- | ------ | ------- |
+| `click_001.mp3`                  | Most buttons (default click)        | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `confirmation_001.mp3`           | Start Match / Start Battle          | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `back_001.mp3`                   | Close / Main menu / Clear           | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `drop_001.mp3`                   | Placing and rotating ships          | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `error_001.mp3`                  | Invalid placement or shot           | Interface Sounds 1.0 | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| `thrusterFire_000.mp3`           | Firing a shot                       | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+| `lowFrequency_explosion_000.mp3` | Hit and sinking hit: explosion body | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+| `lowFrequency_explosion_001.mp3` | Hit and sinking hit: initial blast  | Sci-Fi Sounds 1.0    | https://kenney.nl/assets/sci-fi-sounds    | Kenney | CC0 1.0 |
+
+## Hit and sink layering
+
+The hit plays both explosion files together, at reduced gain and faded out by 0.88 s, under `heavyExplosion`. A hit that sinks a ship plays that explosion first and `sandSink` when it ends.
 
 ## Synthesized sounds
 
 These are not files. They are generated at runtime with the Web Audio API in `src/audio/synth.ts`, are original to this project, and are covered by its license.
 
-| Function          | Used for                                                 |
-| ----------------- | -------------------------------------------------------- |
-| `startAmbientBed` | Looping desert wind and low drone (music channel)        |
-| `windGust`        | Wind gust previewing the volume sliders                  |
-| `launchWhoosh`    | Projectile launch, layered over `thrusterFire_000.mp3`   |
-| `sandHiss`        | Shot into open sand (miss)                               |
-| `rockCrack`       | Shot into a boulder (wasted)                             |
-| `sandPour`        | Sinking ship, layered after `lowFrequency_explosion_001` |
-| `wormWarning`     | Worm sign warning rumble                                 |
-| `wormAttack`      | Sandworm strike                                          |
-| `winJingle`       | Victory end screen                                       |
-| `loseJingle`      | Defeat end screen                                        |
+| Function          | Used for                                                         |
+| ----------------- | ---------------------------------------------------------------- |
+| `startAmbientBed` | Looping desert wind and low drone (music channel)                |
+| `windGust`        | Wind gust previewing the volume sliders                          |
+| `launchWhoosh`    | Projectile launch, layered over `thrusterFire_000.mp3`           |
+| `sandHiss`        | Shot into open sand (miss)                                       |
+| `rockCrack`       | Shot into a boulder (wasted)                                     |
+| `heavyExplosion`  | Hit: thump, low crunch and debris tail over both explosion files |
+| `sandSink`        | Ship sunk: low rumble and sub-bass, played after the explosion   |
+| `sandPour`        | Pouring sand inside `sandSink`                                   |
+| `wormWarning`     | Worm sign warning rumble                                         |
+| `wormAttack`      | Sandworm strike                                                  |
+| `winJingle`       | Victory end screen                                               |
+| `loseJingle`      | Defeat end screen                                                |
 
 Total audio on disk: about 62 KB.

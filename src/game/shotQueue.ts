@@ -4,7 +4,11 @@ import type { Coord, ShotResult, Side } from './types'
 /** Visual impact category for a landed projectile. */
 export type ImpactKind = 'ship' | 'sand' | 'rock'
 
-export type ShotAnimPhase = 'flight' | 'impact'
+/**
+ * A shot flies, then lands. A shot that sinks a ship has a third phase: once the explosion has
+ * finished, the wreck settles into the sand while the sinking sound plays.
+ */
+export type ShotAnimPhase = 'flight' | 'impact' | 'sinking'
 
 export type QueueSound =
   'launch' | 'hit' | 'miss' | 'rock' | 'sink' | 'wormWarning' | 'wormAttack' | 'win' | 'lose'
@@ -53,19 +57,31 @@ export const IMPACT_MS = 220
 export const WORM_WARNING_MS = 350
 export const WORM_STRIKE_MS = 480
 export const GAME_OVER_MS = 280
+/**
+ * How long a sinking shot's impact lasts: the length of the hit explosion
+ * (`HEAVY_EXPLOSION_SECONDS` in src/audio/synth.ts). The sinking sound starts when it ends, so the
+ * two never overlap. Reduced motion keeps this gap, because it times sound, not motion.
+ */
+export const SINK_DELAY_MS = 900
+/** The sinking phase covers the wreck's 600 ms settle-into-sand transition (SunkReveal.css). */
+export const SINKING_MS = 650
 
 /** Reduced-motion durations: short flash instead of full projectile flight. */
 export const REDUCED_FLIGHT_MS = 90
 export const REDUCED_IMPACT_MS = 140
 export const REDUCED_WORM_MS = 220
 export const REDUCED_GAME_OVER_MS = 140
+export const REDUCED_SINKING_MS = 250
 
 export const SHOT_RESULT_SOUND: Readonly<Record<ShotResult, QueueSound>> = {
   miss: 'miss',
   rock: 'rock',
   hit: 'hit',
-  sunk: 'sink',
+  sunk: 'hit',
 }
+
+/** Played when a sinking shot's explosion ends, together with the sunk reveal. */
+export const SINKING_SOUND: QueueSound = 'sink'
 
 export const SHOT_RESULT_IMPACT: Readonly<Record<ShotResult, ImpactKind>> = {
   miss: 'sand',
@@ -74,7 +90,7 @@ export const SHOT_RESULT_IMPACT: Readonly<Record<ShotResult, ImpactKind>> = {
   sunk: 'ship',
 }
 
-/** Maps a resolved shot outcome to the impact sound played on landing. */
+/** Maps a resolved shot outcome to the impact sound played on landing. A sinking shot explodes. */
 export function shotSoundFor(result: ShotResult): QueueSound {
   return SHOT_RESULT_SOUND[result]
 }
@@ -122,6 +138,8 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
   switch (item.kind) {
     case 'shot':
       if (item.phase === 'flight') return reducedMotion ? REDUCED_FLIGHT_MS : FLIGHT_MS
+      if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
+      if (item.result === 'sunk') return SINK_DELAY_MS
       return reducedMotion ? REDUCED_IMPACT_MS : IMPACT_MS
     case 'worm-warning':
       return reducedMotion ? REDUCED_WORM_MS : WORM_WARNING_MS
@@ -195,8 +213,9 @@ export function enqueueEvents(queue: ShotQueueState, events: readonly GameEvent[
 
 /**
  * Advances the active item when its current phase finishes.
- * A shot in `'flight'` transitions to `'impact'` and emits its landing sound;
- * any other active item completes and promotes the next pending item.
+ * A shot in `'flight'` transitions to `'impact'` and emits its landing sound. A sinking shot then
+ * moves from `'impact'` to `'sinking'` and emits the sinking sound. Any other active item completes
+ * and promotes the next pending item.
  */
 export function advanceQueue(queue: ShotQueueState): QueueStep {
   const { active, pending, nextId } = queue
@@ -206,6 +225,12 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
     return {
       state: { active: landed, pending, nextId },
       sound: shotSoundFor(active.result),
+    }
+  }
+  if (active.kind === 'shot' && active.phase === 'impact' && active.result === 'sunk') {
+    return {
+      state: { active: { ...active, phase: 'sinking' }, pending, nextId },
+      sound: SINKING_SOUND,
     }
   }
   const [next, ...rest] = pending

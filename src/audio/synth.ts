@@ -140,7 +140,7 @@ export const rockCrack: Synth = (ctx, out, when = ctx.currentTime) => {
   }
 }
 
-/** Sand pouring after a ship sinks. Layered with a low explosion file. */
+/** Sand pouring into the hole a sunk ship leaves. Part of `sandSink`. */
 export const sandPour: Synth = (ctx, out, when = ctx.currentTime) => {
   const src = noise(ctx)
   const bp = filter(ctx, 'bandpass', 1800, 0.5)
@@ -150,6 +150,84 @@ export const sandPour: Synth = (ctx, out, when = ctx.currentTime) => {
   src.connect(bp).connect(env).connect(out)
   src.start(when, Math.random() * 2)
   src.stop(when + 1.8)
+}
+
+/** Every layer of `heavyExplosion` has stopped by this time. */
+export const HEAVY_EXPLOSION_SECONDS = 0.9
+
+/**
+ * Ship hit: the synthesized part of the explosion, layered over two low explosion files. A deep
+ * pitch-dropping thump, a low crunch, and a tail of debris and grit falling back onto the hull.
+ */
+export const heavyExplosion: Synth = (ctx, out, when = ctx.currentTime) => {
+  const thump = ctx.createOscillator()
+  thump.type = 'sine'
+  thump.frequency.setValueAtTime(95, when)
+  thump.frequency.exponentialRampToValueAtTime(32, when + 0.45)
+  const thumpEnv = envelope(ctx, when, 0.55, 0.004, 0.5)
+  thump.connect(thumpEnv).connect(out)
+  thump.start(when)
+  thump.stop(when + 0.55)
+
+  const crunch = noise(ctx)
+  const lp = filter(ctx, 'lowpass', 900, 0.7)
+  lp.frequency.setValueAtTime(900, when)
+  lp.frequency.exponentialRampToValueAtTime(140, when + 0.5)
+  const crunchEnv = envelope(ctx, when, 0.35, 0.005, 0.55)
+  crunch.connect(lp).connect(crunchEnv).connect(out)
+  crunch.start(when, Math.random() * 3)
+  crunch.stop(when + 0.6)
+
+  // Debris: a short low crumble with chunks landing at falling pitch.
+  const crumble = noise(ctx)
+  const crumbleLp = filter(ctx, 'lowpass', 600, 0.5)
+  const crumbleEnv = envelope(ctx, when + 0.25, 0.08, 0.08, 0.55)
+  crumble.connect(crumbleLp).connect(crumbleEnv).connect(out)
+  crumble.start(when + 0.25, Math.random() * 3)
+  crumble.stop(when + HEAVY_EXPLOSION_SECONDS)
+
+  const chunks: readonly [number, number, number][] = [
+    [0.22, 1400, 0.12],
+    [0.33, 1100, 0.1],
+    [0.45, 900, 0.08],
+    [0.58, 750, 0.06],
+    [0.7, 600, 0.05],
+  ]
+  for (const [offset, freq, peak] of chunks) {
+    const t = when + offset
+    const chunk = noise(ctx)
+    const bp = filter(ctx, 'bandpass', freq, 1.8)
+    const env = envelope(ctx, t, peak, 0.004, 0.08)
+    chunk.connect(bp).connect(env).connect(out)
+    chunk.start(t, Math.random() * 3)
+    chunk.stop(t + 0.1)
+  }
+}
+
+/** Every layer of `sandSink` has stopped by this time. */
+export const SAND_SINK_SECONDS = 2.1
+
+/** Ship sunk: the wreck settles into the dunes. A low rumble and sub-bass under pouring sand. */
+export const sandSink: Synth = (ctx, out, when = ctx.currentTime) => {
+  const rumble = noise(ctx)
+  const lp = filter(ctx, 'lowpass', 160, 0.7)
+  lp.frequency.setValueAtTime(180, when)
+  lp.frequency.exponentialRampToValueAtTime(70, when + 1.9)
+  const rumbleEnv = envelope(ctx, when, 0.6, 0.25, 1.75)
+  rumble.connect(lp).connect(rumbleEnv).connect(out)
+  rumble.start(when, Math.random() * 1.5)
+  rumble.stop(when + SAND_SINK_SECONDS)
+
+  const sub = ctx.createOscillator()
+  sub.type = 'sine'
+  sub.frequency.setValueAtTime(46, when)
+  sub.frequency.exponentialRampToValueAtTime(30, when + 1.8)
+  const subEnv = envelope(ctx, when, 0.35, 0.2, 1.6)
+  sub.connect(subEnv).connect(out)
+  sub.start(when)
+  sub.stop(when + 1.85)
+
+  sandPour(ctx, out, when + 0.15)
 }
 
 /** Worm warning: a low pulsing sub-bass. */

@@ -10,9 +10,15 @@ import {
   isCoordInFlight,
   isInputLocked,
   isQueueBusy,
+  IMPACT_MS,
   REDUCED_FLIGHT_MS,
+  REDUCED_SINKING_MS,
+  SINK_DELAY_MS,
+  SINKING_MS,
+  SINKING_SOUND,
   shotSoundFor,
 } from './shotQueue'
+import type { QueueSound, QueueStep, ShotQueueState } from './shotQueue'
 
 const shot = (
   by: 'player' | 'ai',
@@ -33,7 +39,9 @@ describe('shotQueue', () => {
     expect(shotSoundFor('hit')).toBe('hit')
     expect(shotSoundFor('miss')).toBe('miss')
     expect(shotSoundFor('rock')).toBe('rock')
-    expect(shotSoundFor('sunk')).toBe('sink')
+    // A sinking shot explodes first; the sinking sound follows in its own phase.
+    expect(shotSoundFor('sunk')).toBe('hit')
+    expect(SINKING_SOUND).toBe('sink')
   })
 
   it('processes a shot as flight (launch sound) -> impact (result sound) -> idle', () => {
@@ -131,8 +139,14 @@ describe('shotQueue', () => {
       step = advanceQueue(step.state)
     }
 
-    expect(phases).toEqual(['shot:flight:ship', 'shot:impact:ship', 'worm-strike', 'game-over'])
-    expect(sounds).toEqual(['launch', 'sink', 'wormAttack', 'lose'])
+    expect(phases).toEqual([
+      'shot:flight:ship',
+      'shot:impact:ship',
+      'shot:sinking:ship',
+      'worm-strike',
+      'game-over',
+    ])
+    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormAttack', 'lose'])
   })
 
   it('locks input during flight, impact, worm events, and AI turn, then unlocks on idle player turn', () => {
@@ -166,5 +180,94 @@ describe('shotQueue', () => {
     const active = enqueueEvents(createShotQueue(), [shot('player', 0, 0, 'hit')]).state.active!
     expect(durationForItem(active, false)).toBe(FLIGHT_MS)
     expect(durationForItem(active, true)).toBe(REDUCED_FLIGHT_MS)
+  })
+})
+
+/** Plays the queue to idle on a fake clock, the way useShotQueue does, and logs every sound. */
+function playOut(events: readonly GameEvent[], reducedMotion = false) {
+  const log: { at: number; sound: QueueSound }[] = []
+  let clock = 0
+  const record = (step: QueueStep): ShotQueueState => {
+    if (step.sound) log.push({ at: clock, sound: step.sound })
+    return step.state
+  }
+  let q = record(enqueueEvents(createShotQueue(), events))
+  while (q.active) {
+    clock += durationForItem(q.active, reducedMotion)
+    q = record(advanceQueue(q))
+  }
+  return { log, endedAt: clock }
+}
+
+describe('hit and sink sound sequence', () => {
+  it('a hit plays the launch, then one explosion when the shot lands', () => {
+    const { log, endedAt } = playOut([shot('player', 0, 0, 'hit')])
+    expect(log).toEqual([
+      { at: 0, sound: 'launch' },
+      { at: FLIGHT_MS, sound: 'hit' },
+    ])
+    expect(endedAt).toBe(FLIGHT_MS + IMPACT_MS)
+  })
+
+  it('a sinking hit plays the explosion first, then the sinking sound once the explosion ends', () => {
+    const { log, endedAt } = playOut([shot('player', 0, 0, 'sunk')])
+    expect(log).toEqual([
+      { at: 0, sound: 'launch' },
+      { at: FLIGHT_MS, sound: 'hit' },
+      { at: FLIGHT_MS + SINK_DELAY_MS, sound: 'sink' },
+    ])
+    expect(endedAt).toBe(FLIGHT_MS + SINK_DELAY_MS + SINKING_MS)
+  })
+
+  it('keeps the explosion-to-sinking gap under reduced motion, and shortens only the visuals', () => {
+    const { log, endedAt } = playOut([shot('ai', 4, 4, 'sunk')], true)
+    expect(log.map((e) => e.sound)).toEqual(['launch', 'hit', 'sink'])
+    expect(log[2]!.at - log[1]!.at).toBe(SINK_DELAY_MS)
+    expect(endedAt - log[2]!.at).toBe(REDUCED_SINKING_MS)
+  })
+
+  it('keeps input locked while the wreck is sinking', () => {
+    let q = enqueueEvents(createShotQueue(), [shot('ai', 1, 1, 'sunk')]).state
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'sinking' })
+    expect(isInputLocked(q, 'player-turn')).toBe(true)
+    expect(advanceQueue(q).state.active).toBeNull()
+  })
+
+  it('rapid fire never overlaps impact sounds: each one waits for the previous shot to finish', () => {
+    const volley = [
+      shot('player', 0, 0, 'sunk'),
+      shot('ai', 0, 0, 'hit'),
+      shot('player', 0, 1, 'hit'),
+      shot('ai', 0, 1, 'sunk'),
+      shot('player', 0, 2, 'sunk'),
+    ]
+    // Enqueued one by one while busy, as rapid turns do: only the first returns a sound.
+    let q = createShotQueue()
+    const starts = volley.map((ev) => {
+      const step = enqueueEvents(q, [ev])
+      q = step.state
+      return step.sound
+    })
+    expect(starts).toEqual(['launch', null, null, null, null])
+
+    const { log } = playOut(volley)
+    expect(log.map((e) => e.sound)).toEqual([
+      ...['launch', 'hit', 'sink'],
+      ...['launch', 'hit'],
+      ...['launch', 'hit'],
+      ...['launch', 'hit', 'sink'],
+      ...['launch', 'hit', 'sink'],
+    ])
+    const at = (sound: QueueSound) => log.filter((e) => e.sound === sound).map((e) => e.at)
+    const gaps = (times: number[]) => times.slice(1).map((t, i) => t - times[i]!)
+    // Explosions are at least a flight and an impact apart; sinking sounds a whole turn apart.
+    expect(Math.min(...gaps(at('hit')))).toBeGreaterThanOrEqual(FLIGHT_MS + IMPACT_MS)
+    expect(Math.min(...gaps(at('sink')))).toBeGreaterThan(FLIGHT_MS + SINK_DELAY_MS)
+    // Every sinking sound comes a full explosion after the hit before it.
+    for (const t of at('sink')) {
+      const hitBefore = Math.max(...at('hit').filter((h) => h < t))
+      expect(t - hitBefore).toBe(SINK_DELAY_MS)
+    }
   })
 })
