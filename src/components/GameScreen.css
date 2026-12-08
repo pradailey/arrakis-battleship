@@ -250,16 +250,10 @@
     grid-area: weapon;
   }
   .board {
-    width: 100%;
-    min-width: 0;
+    width: min-content;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
-    align-items: center;
-  }
-  .board h3 {
-    width: 100%;
-    max-width: 420px;
-    box-sizing: border-box;
   }
   .log {
     width: 100%;
@@ -282,7 +276,8 @@
 
 @media (max-width: 760px) {
   .game {
-    --cell: min(8.2vw, 34px);
+    /* 4.5rem leaves room for the page padding, the coordinate column and the board frame. */
+    --cell: min(8.2vw, calc((100vw - 4.5rem) / 10), 34px);
   }
   .game__header {
     gap: 0.5rem;

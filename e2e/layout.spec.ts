@@ -57,6 +57,18 @@ async function expectSameSizedBoards(page: Page) {
   expect(Math.abs(enemy.height - own.height)).toBeLessThanOrEqual(1)
 }
 
+/** Each board's heading bar spans exactly its grid. */
+async function expectHeadingsOverGrids(page: Page) {
+  for (const board of [ENEMY, OWN]) {
+    const heading = await box(page, `${board} h3`)
+    const grid = await box(page, `${board} .grid-wrap`)
+    expect(Math.abs(heading.left - grid.left), `${board} heading left edge`).toBeLessThanOrEqual(1)
+    expect(Math.abs(heading.right - grid.right), `${board} heading right edge`).toBeLessThanOrEqual(
+      1,
+    )
+  }
+}
+
 /** Name of the board, slot or log that holds the focused element. */
 const focusedRegion = (page: Page) =>
   page.evaluate(() => {
@@ -251,8 +263,8 @@ test.describe('phone', () => {
   })
 })
 
-for (const width of [320, 390, 600, 768, 959, 960, 1280]) {
-  test(`nothing scrolls sideways at ${width}px, with the log, volume panel and weapon bar open`, async ({
+for (const width of [320, 390, 600, 768, 844, 959, 960, 1280]) {
+  test(`nothing scrolls sideways at ${width}px, with the log, volume panel and weapon bar open; headings span their boards`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -265,5 +277,6 @@ for (const width of [320, 390, 600, 768, 959, 960, 1280]) {
     await page.getByRole('button', { name: 'Volume settings' }).click()
     await expectNoHorizontalScroll(page)
     await expectSameSizedBoards(page)
+    await expectHeadingsOverGrids(page)
   })
 }
