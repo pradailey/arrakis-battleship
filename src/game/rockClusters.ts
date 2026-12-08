@@ -81,6 +81,32 @@ const POSES: readonly { turns: QuarterTurns; flip: boolean }[] = [false, true].f
   ([0, 1, 2, 3] as const).map((turns) => ({ turns, flip })),
 )
 
+/** Key for a set of cells, independent of where they sit: rows of "#" and "." joined by "/". */
+export function layoutKey(list: readonly Coord[]): string {
+  const cells = normalize(list)
+  const rows = Math.max(...cells.map((p) => p.r)) + 1
+  const cols = Math.max(...cells.map((p) => p.c)) + 1
+  return Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) =>
+      cells.some((p) => p.r === r && p.c === c) ? '#' : '.',
+    ).join(''),
+  ).join('/')
+}
+
+/** The distinct orientations of a shape (1 for the square, up to 8 for the L of 4). */
+export function fixedPoses(shape: ClusterShape): (ArtPose & { readonly key: string })[] {
+  const seen = new Map<string, ArtPose & { readonly key: string }>()
+  for (const { turns, flip } of POSES) {
+    const key = layoutKey(transformCells(CANONICAL_CELLS[shape], turns, flip))
+    if (!seen.has(key)) seen.set(key, { shape, turns, flip, key })
+  }
+  return [...seen.values()]
+}
+
+/** Art file name for a pose, e.g. "l4-1m" for the L of 4 mirrored and turned once. */
+export const artName = ({ shape, turns, flip }: ArtPose): string =>
+  `${shape}-${turns}${flip ? 'm' : ''}`
+
 /** Which art fits these cells, and how to turn it. Null for more than 4 cells or a disconnected set. */
 export function matchShape(list: readonly Coord[]): ArtPose | null {
   const target = normalize(list)
