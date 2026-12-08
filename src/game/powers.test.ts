@@ -362,7 +362,11 @@ describe('weapon names and log text', () => {
       sunk: [],
       friendly: [mine.friendly[0] ?? { coord: { r: 0, c: 0 }, ship: s.player.ships[0]! }],
     }
-    expect(describeEvent(friendly)).toMatch(/It also takes 1 of your own cell\.$/)
+    expect(describeEvent(friendly)).toMatch(/It also hits 1 cell of your own fleet\.$/)
+    const empty = { ...theirs, shots: theirs.shots.map((x) => ({ ...x, result: 'miss' as const })) }
+    expect(describeEvent(empty)).toBe(
+      'Enemy thumper planted at D5: the worm answers. No cells hit.',
+    )
   })
 })
 

@@ -45,6 +45,8 @@ export function describeEvent(event: GameEvent): string {
   }
 }
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 const cellTally = (n: number) => (n === 0 ? 'no cells hit' : `${n} cell${n === 1 ? '' : 's'} hit`)
 
 function describePower(event: Extract<GameEvent, { type: 'power' }>): string {
@@ -59,13 +61,15 @@ function describePower(event: Extract<GameEvent, { type: 'power' }>): string {
   if (!event.landed) return `${head}, but the battle is already decided.`
   const hits = event.shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
   const body =
-    event.power === 'thumper' ? `: the worm answers. ${cellTally(hits)}.` : `: ${cellTally(hits)}.`
+    event.power === 'thumper'
+      ? `: the worm answers. ${capitalize(cellTally(hits))}.`
+      : `: ${cellTally(hits)}.`
   const friendly = event.friendly.length
   const own =
     friendly === 0
       ? []
       : [
-          `It also takes ${friendly} of ${mine ? 'your own' : 'their own'} cell${friendly === 1 ? '' : 's'}.`,
+          `It also hits ${friendly} cell${friendly === 1 ? '' : 's'} of ${mine ? 'your' : 'their'} own fleet.`,
         ]
   const sunk = event.sunk.map(
     (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
