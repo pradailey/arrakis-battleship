@@ -5,9 +5,23 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 **Play it live:** https://pradailey.github.io/arrakis-battleship/
 
 - Two AI levels: Easy fires at random legal cells. Hard hunts on a checkerboard and finishes ships off once it finds them.
-- Click, keyboard (arrows + Enter/Space, `R` to rotate) and touch play. Layout works down to 320 px wide.
+- Click, keyboard (arrows + Enter/Space, click or `R` to rotate) and touch play. Layout works down to 320 px wide.
 - Separate music and effects volume plus mute. Settings and difficulty are saved in your browser.
 - No backend. Static React + Vite + TypeScript (strict) with plain CSS.
+
+## Placing your fleet
+
+- Select a ship, then drag it onto the grid or click a cell to place it.
+- Click a placed ship, or press `R`, to rotate it.
+- On a touch screen: Tap to select, drag to move, and tap again to rotate.
+- Short on time? Press **Shuffle** to scatter the whole fleet clear of the boulders.
+- Press **Start Battle** when all ships are placed.
+
+### Boulders
+
+- Every match scatters 4 to 6 boulders, in the same cells on both boards.
+- Ships cannot sit on a boulder.
+- A shot that lands on a boulder is wasted, and your turn passes.
 
 ## Run it locally
 
