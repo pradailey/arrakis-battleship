@@ -34,7 +34,9 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 
 ## Battle
 
+- On desktop the battle log, your board and the enemy board sit left to right, with your weapon bar under your board. On phones they stack (enemy board first, then your board and a collapsible log), the weapon bar sticks to the bottom of the screen, and nothing scrolls sideways.
 - Every shot flies as a projectile from your board to the target, then lands with its own effect and sound: a burst for a hit, a sand puff for a miss, and a stone crack for a wasted boulder shot. The AI's shots fly back the same way.
+- Hits show as a bold red X on a dark scorch, the same on both factions, so they stand out on ship art and sand. A hit plays a heavy explosion; a hit that sinks a ship plays the explosion first, then a sinking rumble as the wreck appears. The log and status line announce each shot only once its animation lands.
 - When a ship sinks, its hit markers give way to greyed-out ship art settled into the sand, on both boards. Your own ships afloat show their art on your board too.
 - Reduced motion (from your system setting) swaps the flights for short flashes.
 
@@ -92,7 +94,7 @@ e2e             Playwright browser tests
 ## Credits
 
 - Sound effects by [Kenney](https://www.kenney.nl), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Files come from the [Interface Sounds](https://kenney.nl/assets/interface-sounds) and [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) packs. Credit is optional, and given with thanks.
-- The wind, ambient drone, sand, sandworm and win/lose sounds are synthesized at runtime with the Web Audio API.
+- The wind, ambient drone, sand, sandworm, weapon launch, Thumper, Lasgun and win/lose sounds are synthesized at runtime with the Web Audio API.
 - See [AUDIO_CREDITS.md](AUDIO_CREDITS.md) for the full per-file list.
 
 ## More

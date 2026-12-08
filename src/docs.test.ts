@@ -40,6 +40,12 @@ describe('README.md', () => {
     ['projectiles', /projectile|missile/i],
     ['sunk reveal', /sunk ship|sinks?,/i],
     ['end screens', /end screen/i],
+    ['rock clusters', /merge into one big boulder of up to 4 cells/],
+    ['battle layout', /left to right[\s\S]*weapon bar under your board[\s\S]*phones they stack/],
+    ['per-team worm', /Each team's 5th, 10th, 15th/],
+    ['weapon bar', /weapon bar/i],
+    ['Thumper Strike', /Thumper Strike/],
+    ['Lasgun Strike', /Lasgun Strike/],
   ])('covers %s', (_topic, pattern) => {
     expect(readme).toMatch(pattern)
   })
