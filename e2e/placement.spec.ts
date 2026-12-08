@@ -2,8 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { audioCounters, instrumentAudio } from './helpers.ts'
 
-async function gotoPlacement(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
-  await page.goto('./')
+async function gotoPlacement(page: Page, faction?: 'Fremen' | 'House Harkonnen', url = './') {
+  await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
   if (faction) {
     await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
@@ -131,10 +131,8 @@ test('ship tray shows faction ShipArt, selection state, drag to place, and movin
   await expect(cellAt(page, row2, targetCol)).toHaveAttribute('aria-label', /Ornithopter/)
 })
 
-test('live preview, invalid placement rejected with error sound, and rotation near edges', async ({
-  page,
-}) => {
-  await gotoPlacement(page)
+async function expectEdgeRulesHold(page: Page, url: string) {
+  await gotoPlacement(page, undefined, url)
 
   // Hovering near right edge with 5-cell Sandcrawler shows invalid preview
   await cellAt(page, 0, 8).hover()
@@ -162,6 +160,19 @@ test('live preview, invalid placement rejected with error sound, and rotation ne
     await expect(cellAt(page, edgeRow, 8)).toHaveAttribute('aria-label', /Ornithopter/)
     await expect(cellAt(page, edgeRow, 9)).toHaveAttribute('aria-label', /Ornithopter/)
   }
+}
+
+test('live preview, invalid placement rejected with error sound, and rotation near edges', async ({
+  page,
+}) => {
+  await expectEdgeRulesHold(page, './')
+})
+
+// Seed 10 puts a boulder on J1, inside the Sandcrawler's spot at I1.
+test('the edge check still runs off the edge when a boulder sits in the top-right corner', async ({
+  page,
+}) => {
+  await expectEdgeRulesHold(page, './?seed=10')
 })
 
 test('keyboard arrows move selected ship preview and Enter places it', async ({ page }) => {
