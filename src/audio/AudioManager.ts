@@ -1,10 +1,13 @@
 import type { Synth } from './synth'
 import {
+  HEAVY_EXPLOSION_SECONDS,
+  heavyExplosion,
   launchWhoosh,
   loseJingle,
   rockCrack,
+  SAND_SINK_SECONDS,
   sandHiss,
-  sandPour,
+  sandSink,
   startAmbientBed,
   WIND_GUST_SECONDS,
   windGust,
@@ -34,19 +37,51 @@ export type Channel = 'music' | 'sfx'
 /** File name (without extension) to URL. */
 export type AudioManifest = Readonly<Record<string, string>>
 
-type Recipe = { file?: string; synth?: Synth; synthDelay?: number; gain?: number }
+export type FileLayer = {
+  readonly file: string
+  readonly gain?: number
+  /** Linear fade to silence between these two offsets (seconds), then the file stops. */
+  readonly fadeOut?: readonly [number, number]
+}
+
+export type Recipe = {
+  readonly files?: readonly FileLayer[]
+  readonly synth?: Synth
+  readonly synthDelay?: number
+  /** Level of the whole sound, applied after its layers are mixed. */
+  readonly gain?: number
+  /** Seconds until every layer has stopped. A retrigger fades out the instance still playing. */
+  readonly choke?: number
+}
+
+/**
+ * Conservative peak of a decoded Kenney file. The explosions are mastered to full scale (ffmpeg's
+ * decoder overshoots to +2 dBFS), so they leave no headroom for other layers at full gain.
+ */
+export const DECODED_FILE_PEAK = 1.26
+
+/** Seconds a choked sound takes to fade out when the same sound starts again. */
+export const CHOKE_SECONDS = 0.03
 
 export const RECIPES: Readonly<Record<SoundId, Recipe>> = {
-  click: { file: 'click_001' },
-  confirm: { file: 'confirmation_001' },
-  back: { file: 'back_001' },
-  tick: { file: 'drop_001' },
-  error: { file: 'error_001' },
-  launch: { file: 'thrusterFire_000', synth: launchWhoosh, gain: 0.45 },
-  hit: { file: 'lowFrequency_explosion_000' },
+  click: { files: [{ file: 'click_001' }] },
+  confirm: { files: [{ file: 'confirmation_001' }] },
+  back: { files: [{ file: 'back_001' }] },
+  tick: { files: [{ file: 'drop_001' }] },
+  error: { files: [{ file: 'error_001' }] },
+  launch: { files: [{ file: 'thrusterFire_000', gain: 0.45 }], synth: launchWhoosh },
+  hit: {
+    files: [
+      { file: 'lowFrequency_explosion_001', gain: 0.5, fadeOut: [0.6, 0.88] },
+      { file: 'lowFrequency_explosion_000', gain: 0.6, fadeOut: [0.55, 0.88] },
+    ],
+    synth: heavyExplosion,
+    gain: 0.71,
+    choke: HEAVY_EXPLOSION_SECONDS,
+  },
   miss: { synth: sandHiss },
   rock: { synth: rockCrack },
-  sink: { file: 'lowFrequency_explosion_001', synth: sandPour, synthDelay: 0.25 },
+  sink: { synth: sandSink, gain: 1.6, choke: SAND_SINK_SECONDS },
   wormWarning: { synth: wormWarning },
   wormAttack: { synth: wormAttack },
   win: { synth: winJingle },
@@ -100,6 +135,7 @@ export class AudioManager {
   private lastPlayed = new Map<SoundId, number>()
   private levels: AudioLevels = { musicVolume: 60, sfxVolume: 80, muted: false }
   private targets = new Map<GainNode, number>()
+  private voices = new Map<SoundId, { gain: GainNode; until: number }>()
   private readonly opts: Required<AudioManagerOptions>
   loading: Promise<void> = Promise.resolve()
 
@@ -136,7 +172,7 @@ export class AudioManager {
     }
     this.ctx = ctx
     this.master = ctx.createGain()
-    this.master.connect(ctx.destination)
+    this.master.connect(this.createLimiter(ctx)).connect(ctx.destination)
     for (const ch of ['music', 'sfx'] as const) {
       const g = ctx.createGain()
       g.connect(this.master)
@@ -174,9 +210,13 @@ export class AudioManager {
     const recipe = RECIPES[id]
     let played = false
     try {
-      if (recipe.file) played = this.playBuffer(recipe.file, out, recipe.gain ?? 1) || played
+      const when = ctx.currentTime
+      const voice = this.voiceFor(id, recipe, out, when)
+      for (const layer of recipe.files ?? []) {
+        played = this.playBuffer(layer, voice, when) || played
+      }
       if (recipe.synth) {
-        recipe.synth(ctx, out, ctx.currentTime + (recipe.synthDelay ?? 0))
+        recipe.synth(ctx, voice, when + (recipe.synthDelay ?? 0))
         played = true
       }
     } catch (err) {
@@ -244,27 +284,71 @@ export class AudioManager {
     }
   }
 
-  private playBuffer(name: string, out: AudioNode, gain: number): boolean {
+  /** Hard-knee limiter after the master gain: a last guard against overlapping sounds clipping. */
+  private createLimiter(ctx: AudioContext): AudioNode {
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -1
+    limiter.knee.value = 0
+    limiter.ratio.value = 20
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.2
+    return limiter
+  }
+
+  /**
+   * The node a sound's layers connect to. Sounds with a level or a choke time get their own gain
+   * node; a choked sound fades out its previous instance so long tails never stack up.
+   */
+  private voiceFor(id: SoundId, recipe: Recipe, out: AudioNode, when: number): AudioNode {
     const ctx = this.ctx
-    const buffer = this.buffers.get(name)
+    const level = recipe.gain ?? 1
+    if (!ctx || (level === 1 && recipe.choke === undefined)) return out
+    const voice = ctx.createGain()
+    voice.gain.value = level
+    voice.connect(out)
+    if (recipe.choke !== undefined) {
+      const previous = this.voices.get(id)
+      if (previous && previous.until > when) {
+        const param = previous.gain.gain
+        param.cancelScheduledValues(when)
+        param.setValueAtTime(param.value, when)
+        param.linearRampToValueAtTime(0, when + CHOKE_SECONDS)
+      }
+      this.voices.set(id, { gain: voice, until: when + recipe.choke })
+    }
+    return voice
+  }
+
+  private playBuffer(layer: FileLayer, out: AudioNode, when: number): boolean {
+    const ctx = this.ctx
+    const buffer = this.buffers.get(layer.file)
     if (!ctx || !buffer) return false
     const src = ctx.createBufferSource()
     src.buffer = buffer
-    if (gain === 1) {
+    const gain = layer.gain ?? 1
+    if (gain === 1 && !layer.fadeOut) {
       src.connect(out)
     } else {
       const g = ctx.createGain()
       g.gain.value = gain
+      if (layer.fadeOut) {
+        const [from, to] = layer.fadeOut
+        g.gain.setValueAtTime(gain, when + from)
+        g.gain.linearRampToValueAtTime(0, when + to)
+      }
       src.connect(g).connect(out)
     }
-    src.start()
+    src.start(when)
+    if (layer.fadeOut) src.stop(when + layer.fadeOut[1])
     return true
   }
 
   private async loadAll(): Promise<void> {
     const ctx = this.ctx
     if (!ctx) return
-    const needed = new Set(Object.values(RECIPES).flatMap((r) => (r.file ? [r.file] : [])))
+    const needed = new Set(
+      Object.values(RECIPES).flatMap((r) => (r.files ?? []).map((layer) => layer.file)),
+    )
     await Promise.all(
       [...needed].map(async (name) => {
         const url = this.opts.manifest[name]

@@ -1,9 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AudioManager, RECIPES, RETRIGGER_MS, volumeToGain, WIND_THROTTLE_MS } from './AudioManager'
-import { asContext, FakeAudioContext } from './fakeAudioContext'
+import { SINK_DELAY_MS } from '../game/shotQueue'
+import type { SoundId } from './AudioManager'
+import {
+  AudioManager,
+  CHOKE_SECONDS,
+  DECODED_FILE_PEAK,
+  RECIPES,
+  RETRIGGER_MS,
+  volumeToGain,
+  WIND_THROTTLE_MS,
+} from './AudioManager'
+import type { StartedSource } from './fakeAudioContext'
+import { asContext, FakeAudioContext, peakBound, spanOf, trace } from './fakeAudioContext'
+import { HEAVY_EXPLOSION_SECONDS, SAND_SINK_SECONDS } from './synth'
 
 const allFiles = Object.fromEntries(
-  Object.values(RECIPES).flatMap((r) => (r.file ? [[r.file, `/audio/${r.file}.mp3`]] : [])),
+  Object.values(RECIPES).flatMap((r) =>
+    (r.files ?? []).map(({ file }) => [file, `/audio/${file}.mp3`]),
+  ),
 )
 
 function setup(opts: { manifest?: Record<string, string>; fail?: boolean } = {}) {
@@ -175,5 +189,127 @@ describe('AudioManager', () => {
     expect(manager.play('launch')).toBe(true)
     expect(manager.play('rock')).toBe(true)
     expect(manager.play('miss')).toBe(true)
+  })
+})
+
+describe('hit and sink audio', () => {
+  /** Unlocked manager at full SFX volume, so a sound's peak bound is its own level. */
+  async function loaded(levels = { musicVolume: 0, sfxVolume: 100, muted: false }) {
+    const env = setup()
+    env.manager.setLevels(levels)
+    env.manager.unlock()
+    await env.manager.loading
+    const [master, , sfx] = env.ctx.gains
+    const capture = (id: SoundId, at = env.ctx.currentTime): StartedSource[] => {
+      env.ctx.currentTime = at
+      const before = env.ctx.started.length
+      expect(env.manager.play(id)).toBe(true)
+      return env.ctx.started.slice(before)
+    }
+    return { ...env, master: master!, sfx: sfx!, capture }
+  }
+
+  const duration = (sources: readonly StartedSource[]) =>
+    Math.max(...sources.map((s) => spanOf(s)[1])) - Math.min(...sources.map((s) => s.when))
+
+  it('a hit layers two explosion files with a synthesized thump and debris tail', async () => {
+    const { capture } = await loaded()
+    const hit = capture('hit')
+    expect(
+      hit.filter((s) => s.kind === 'buffer' && !(s.buffer as { noise?: boolean }).noise),
+    ).toHaveLength(2)
+    expect(hit.filter((s) => s.kind === 'osc').length).toBeGreaterThanOrEqual(1)
+    // Debris: several short noise bursts after the initial blast.
+    expect(hit.filter((s) => s.when >= 0.2).length).toBeGreaterThanOrEqual(4)
+    expect(duration(hit)).toBeCloseTo(HEAVY_EXPLOSION_SECONDS)
+  })
+
+  it('a hit lasts clearly longer than a miss or a rock shot (levels: e2e/audio-levels.spec.ts)', async () => {
+    const { capture } = await loaded()
+    const hit = capture('hit', 0)
+    const miss = capture('miss', 10)
+    const rock = capture('rock', 20)
+    expect(duration(hit)).toBeGreaterThan(duration(miss) + 0.1)
+    expect(duration(hit)).toBeGreaterThan(duration(rock) + 0.1)
+  })
+
+  it('the sinking sound is a long low rumble with pouring sand, not another explosion', async () => {
+    const { capture } = await loaded()
+    const sink = capture('sink')
+    expect(sink.every((s) => s.kind === 'osc' || (s.buffer as { noise?: boolean }).noise)).toBe(
+      true,
+    )
+    expect(sink.length).toBeGreaterThanOrEqual(3)
+    expect(duration(sink)).toBeCloseTo(SAND_SINK_SECONDS)
+  })
+
+  it('a sinking hit plays the explosion, then the sinking sound once the explosion has ended', async () => {
+    const { capture } = await loaded()
+    expect(SINK_DELAY_MS / 1000).toBeGreaterThanOrEqual(HEAVY_EXPLOSION_SECONDS)
+    const hit = capture('hit', 0)
+    const sink = capture('sink', SINK_DELAY_MS / 1000)
+    const sinkStart = Math.min(...sink.map((s) => s.when))
+    expect(Math.max(...hit.map((s) => spanOf(s)[1]))).toBeLessThanOrEqual(sinkStart)
+  })
+
+  it('routes every layer of hit and sink through the SFX channel and the master gain', async () => {
+    const { ctx, manager, master, sfx, capture } = await loaded({
+      musicVolume: 50,
+      sfxVolume: 50,
+      muted: false,
+    })
+    const sources = [...capture('hit', 0), ...capture('sink', 1)]
+    for (const s of sources) {
+      const path = trace(ctx, s)?.path ?? []
+      expect(path).toContain(sfx)
+      expect(path).toContain(master)
+    }
+    expect(manager.gainOf('sfx')).toBeCloseTo(volumeToGain(50))
+  })
+
+  it.each([
+    ['mute', { musicVolume: 60, sfxVolume: 100, muted: true }],
+    ['SFX volume 0', { musicVolume: 60, sfxVolume: 0, muted: false }],
+  ] as const)('%s silences both the explosion and the sinking sound', async (_name, levels) => {
+    const { ctx, capture } = await loaded(levels)
+    expect(peakBound(ctx, capture('hit', 0), DECODED_FILE_PEAK)).toBe(0)
+    expect(peakBound(ctx, capture('sink', 1), DECODED_FILE_PEAK)).toBe(0)
+  })
+
+  it('muting between the explosion and the sinking sound silences the sinking sound', async () => {
+    const { manager, master, capture } = await loaded()
+    capture('hit', 0)
+    manager.setLevels({ musicVolume: 0, sfxVolume: 100, muted: true })
+    expect(manager.gainOf('master')).toBe(0)
+    expect(master.gain.events.at(-1)).toEqual({ type: 'ramp', value: 0 })
+    const sink = capture('sink', SINK_DELAY_MS / 1000)
+    expect(sink.length).toBeGreaterThan(0)
+  })
+
+  it('rapid hits never stack: bursts are dropped and a retrigger fades out the explosion still playing', async () => {
+    const { ctx, manager, tick, capture } = await loaded()
+    const first = capture('hit', 0)
+    const voiceOf = (sources: StartedSource[]) => trace(ctx, sources[0]!)!.path.at(-4)
+    const firstVoice = trace(ctx, first[0]!)!.path
+    for (let i = 0; i < 10; i++) expect(manager.play('hit')).toBe(false)
+    tick(RETRIGGER_MS)
+    const second = capture('hit', 0.3)
+    // The first explosion's voice gain fades to silence over CHOKE_SECONDS.
+    const voices = ctx.gains.filter((g) => firstVoice.includes(g))
+    const chokedVoice = voices.find((g) => g.gain.events.at(-1)?.value === 0)
+    expect(chokedVoice).toBeDefined()
+    expect(CHOKE_SECONDS).toBeLessThanOrEqual(0.05)
+    expect(voiceOf(second)).not.toBe(voiceOf(first))
+  })
+
+  it('a hit long after the previous one has ended does not touch the old voice', async () => {
+    const { ctx, tick, capture } = await loaded()
+    const first = capture('hit', 0)
+    const path = trace(ctx, first[0]!)!.path
+    const voices = ctx.gains.filter((g) => path.includes(g))
+    const before = voices.map((g) => g.gain.events.length)
+    tick(2000)
+    capture('hit', HEAVY_EXPLOSION_SECONDS + 0.1)
+    expect(voices.map((g) => g.gain.events.length)).toEqual(before)
   })
 })
