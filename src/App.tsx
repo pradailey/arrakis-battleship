@@ -6,7 +6,7 @@ import { PlacementScreen } from './components/PlacementScreen'
 import { SandBackground } from './components/SandBackground'
 import { StartScreen } from './components/StartScreen'
 import type { PlacedShip } from './game'
-import { randomSeed, rocksForSeed, seedClearOf } from './game'
+import { randomSeed, rocksForSeed, seedClearOf, seedFromQuery } from './game'
 import type { FactionId } from './game/faction'
 import { loadFaction, saveFaction } from './hooks/factionStore'
 import { browserStorage } from './hooks/settingsStore'
@@ -27,9 +27,13 @@ export default function App() {
   const [lastFleet, setLastFleet] = useState<PlacedShip[]>([])
   const [faction, setFactionState] = useState<FactionId>(() => loadFaction(browserStorage()))
   const [stats, setStats] = useState(() => loadFactionStats(browserStorage()))
+  // `?seed=N` fixes the first match's seed (boulders, enemy fleet, worms) so it can be replayed.
+  const [fixedSeed, setFixedSeed] = useState(() => seedFromQuery(window.location.search))
   useAudioUnlock()
-  const toPlacement = () =>
-    setScreen({ name: 'placement', seed: seedClearOf(lastFleet, randomSeed) })
+  const toPlacement = () => {
+    setScreen({ name: 'placement', seed: fixedSeed ?? seedClearOf(lastFleet, randomSeed) })
+    setFixedSeed(null)
+  }
 
   useEffect(() => {
     audio.setLevels(settings)
