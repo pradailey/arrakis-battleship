@@ -63,10 +63,8 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
 })
 
-test('the AI never fires at a boulder on your dunes', async ({ page }) => {
-  // 12 full rounds include 24 projectile flights + impacts.
-  test.setTimeout(60_000)
-  await page.goto('./')
+async function expectAiAvoidsBoulders(page: Page, url: string) {
+  await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
@@ -87,6 +85,20 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   expect(await labels(own(page).getByRole('button', { name: ROCK }))).not.toContainEqual(
     expect.stringContaining('wasted'),
   )
+}
+
+test('the AI never fires at a boulder on your dunes', async ({ page }) => {
+  // 12 full rounds include 24 projectile flights + impacts.
+  test.setTimeout(60_000)
+  await expectAiAvoidsBoulders(page, './')
+})
+
+// Seed 42: the round-5 sandworm swallows the enemy ship cell I5 before round 7 fires there.
+test('the boulder check keeps firing when a sandworm has already struck a cell', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await expectAiAvoidsBoulders(page, './?seed=42')
 })
 
 test('boulders are visible tiles and tappable on a 375px phone', async ({ page }) => {
