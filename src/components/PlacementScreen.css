@@ -243,6 +243,10 @@
   color: var(--ink);
 }
 
+.controls-hint__touch + .controls-hint__touch {
+  margin-top: 0.4rem;
+}
+
 .keycap-group {
   display: inline-flex;
   gap: 2px;
