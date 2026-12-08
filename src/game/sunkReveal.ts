@@ -34,6 +34,18 @@ export function unplayedEvents(
   return count === 0 ? [] : events.slice(-count)
 }
 
+/**
+ * Events the battle log and status line may show: everything before the first event still
+ * animating. A shot is logged once it lands (a sinking shot only as its wreck is revealed), and a
+ * worm strike or special once it has swept its cells, so the text never spoils an animation.
+ */
+export function loggedEvents(
+  events: readonly GameEvent[],
+  queue: ShotQueueState,
+): readonly GameEvent[] {
+  return events.slice(0, events.length - unplayedEvents(events, queue).length)
+}
+
 /** True if `event` still has to land damage on `ship` on the `side` board. */
 function damagesShip(event: GameEvent, side: Side, ship: PlacedShip): boolean {
   switch (event.type) {

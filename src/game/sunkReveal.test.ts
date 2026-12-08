@@ -8,6 +8,7 @@ import {
   END_HOLD_MS,
   endHoldMs,
   isShipSettled,
+  loggedEvents,
   REDUCED_END_HOLD_MS,
   revealedSunkShips,
   unplayedEvents,
@@ -52,6 +53,40 @@ describe('unplayedEvents', () => {
     expect(unplayedEvents([a, b], q)).toEqual([b])
     q = advanceQueue(advanceQueue(q).state).state
     expect(unplayedEvents([a, b], q)).toEqual([])
+  })
+})
+
+describe('loggedEvents', () => {
+  const sinking: GameEvent = {
+    type: 'shot',
+    by: 'player',
+    coord: { r: 0, c: 1 },
+    result: 'sunk',
+    ship: ship('ornithopter', 2, 0, 0),
+  }
+  const miss: GameEvent = { type: 'shot', by: 'ai', coord: { r: 2, c: 2 }, result: 'miss' }
+
+  it('keeps a sinking shot out of the log until its wreck is revealed with the sinking sound', () => {
+    const events = [sinking]
+    let q = queueOf(events)
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'flight' })
+    expect(loggedEvents(events, q)).toEqual([])
+    q = advanceQueue(q).state
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'impact' })
+    expect(loggedEvents(events, q)).toEqual([])
+    q = advanceQueue(q).state
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'sinking' })
+    expect(loggedEvents(events, q)).toEqual([sinking])
+  })
+
+  it('logs events in order, holding back everything after the first one still playing', () => {
+    const events = [miss, sinking]
+    let q = queueOf(events)
+    expect(loggedEvents(events, q)).toEqual([])
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'flight', by: 'player' })
+    expect(loggedEvents(events, q)).toEqual([miss])
+    expect(loggedEvents(events, createShotQueue())).toEqual(events)
   })
 })
 

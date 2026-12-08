@@ -24,7 +24,7 @@ import {
   isWormHitPending,
   shownWormSign,
 } from '../game/shotQueue'
-import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
+import { endHoldMs, loggedEvents, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
@@ -169,10 +169,8 @@ export function GameScreen(props: Props) {
   const lastPlayerShot = lastShotBy('player')
   const lastAiShot = lastShotBy('ai')
 
-  // A worm strike stays out of the log until the worm has swept its line, so it can't spoil it.
-  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike' || e.type === 'power')
-  const logged =
-    firstUnswept < 0 ? state.events.length : state.events.length - unplayed.length + firstUnswept
+  // Text never runs ahead of the animation: a sinking shot is logged as its wreck appears.
+  const logged = loggedEvents(state.events, queue).length
   const log = useMemo(
     () => state.events.slice(0, logged).reverse().map(describeEvent),
     [state.events, logged],
