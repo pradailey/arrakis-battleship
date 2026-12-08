@@ -86,7 +86,7 @@ test('placing the last ship does not start the match; only the click does', asyn
 
   // The fleet can still be moved or reshuffled while waiting.
   const before = await shipCells(page, 'placement')
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle fleet' }).click()
   await expect.poll(() => shipCells(page, 'placement')).not.toEqual(before)
   await expect(startButton(page)).toHaveAttribute('aria-disabled', 'false')
   const fleet = await shipCells(page, 'placement')
@@ -103,7 +103,7 @@ test('placing the last ship does not start the match; only the click does', asyn
 
 test('a double-click starts one match and fires no shot', async ({ page }) => {
   await gotoPlacement(page)
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle fleet' }).click()
   await startButton(page).dblclick()
   await expect(battleStatus(page)).toContainText('Round 1')
   await page.waitForTimeout(600)
@@ -112,15 +112,15 @@ test('a double-click starts one match and fires no shot', async ({ page }) => {
   await expect(page.locator('section[aria-label="Enemy dunes"] .cell--miss')).toHaveCount(0)
 })
 
-test('once started, placement is locked: Randomize, rotate and Back are ignored', async ({
+test('once started, placement is locked: Shuffle, rotate and Back are ignored', async ({
   page,
 }) => {
   await gotoPlacement(page)
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle fleet' }).click()
   const fleet = await shipCells(page, 'placement')
   await startButton(page).click()
   await page
-    .getByRole('button', { name: 'Randomize' })
+    .getByRole('button', { name: 'Shuffle fleet' })
     .click({ timeout: 300 })
     .catch(() => {})
   await page.keyboard.press('r')
@@ -144,7 +144,7 @@ test('keyboard: Enter on the disabled button does nothing, then starts once the 
   await expect(page.getByRole('heading', { name: 'Deploy your fleet' })).toBeVisible()
   await expect(page.locator('.dock__message')).toHaveText('Place 5 more ships first.')
 
-  await page.getByRole('button', { name: 'Randomize' }).focus()
+  await page.getByRole('button', { name: 'Shuffle fleet' }).focus()
   await page.keyboard.press('Enter')
   await expect(hint(page)).toContainText('ready')
   await page.keyboard.press('Tab')
@@ -176,7 +176,7 @@ test.describe('on a phone', () => {
     await startButton(page).tap({ force: true })
     await expect(page.getByRole('heading', { name: 'Deploy your fleet' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Randomize' }).tap()
+    await page.getByRole('button', { name: 'Shuffle fleet' }).tap()
     await expect(hint(page)).toContainText('ready')
     await startButton(page).tap()
     await startButton(page)
