@@ -61,15 +61,25 @@ describe('sunk reveal timing', () => {
   const sunkBoard = boardWith([orni, carry], [...cellsOf(orni), { r: 5, c: 2 }])
   const sinking: GameEvent = { type: 'shot', by: 'player', coord: { r: 0, c: 1 }, result: 'sunk' }
 
-  it('waits for the sinking shot to fly and land before revealing the ship', () => {
+  it('waits for the sinking shot to fly and explode, then reveals the ship with the sinking sound', () => {
     const events = [sinking]
     let q = queueOf(events)
     expect(q.active).toMatchObject({ kind: 'shot', phase: 'flight' })
     expect(revealedSunkShips(sunkBoard, 'ai', unplayedEvents(events, q))).toEqual([])
 
-    q = advanceQueue(q).state
+    let step = advanceQueue(q)
+    q = step.state
+    expect(step.sound).toBe('hit')
     expect(q.active).toMatchObject({ kind: 'shot', phase: 'impact' })
     expect(revealedSunkShips(sunkBoard, 'ai', unplayedEvents(events, q))).toEqual([])
+
+    step = advanceQueue(q)
+    q = step.state
+    expect(step.sound).toBe('sink')
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'sinking' })
+    expect(ids(revealedSunkShips(sunkBoard, 'ai', unplayedEvents(events, q)))).toEqual([
+      'ornithopter',
+    ])
 
     q = advanceQueue(q).state
     expect(isQueueBusy(q)).toBe(false)
@@ -155,6 +165,26 @@ describe('sunk reveal timing', () => {
     q = advanceQueue(q).state
     expect(isQueueBusy(q)).toBe(false)
     expect(shown()).toEqual(['o'])
+  })
+
+  it('a sinking shot that ends the match reveals the wreck with the sinking sound, before game over', () => {
+    const events: GameEvent[] = [sinking, { type: 'game-over', winner: 'player' }]
+    let q = queueOf(events)
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ kind: 'shot', phase: 'sinking' })
+    expect(unplayedEvents(events, q)).toEqual([events[1]])
+    expect(ids(revealedSunkShips(sunkBoard, 'ai', unplayedEvents(events, q)))).toEqual([
+      'ornithopter',
+    ])
+  })
+
+  it('a shot queued after the sinking shot stays unplayed while the wreck sinks', () => {
+    const other: GameEvent = { type: 'shot', by: 'player', coord: { r: 5, c: 2 }, result: 'hit' }
+    const events: GameEvent[] = [sinking, other]
+    let q = queueOf(events)
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ phase: 'sinking' })
+    expect(unplayedEvents(events, q)).toEqual([other])
   })
 
   it('holds the end screen long enough for the final reveal, and shorter under reduced motion', () => {
