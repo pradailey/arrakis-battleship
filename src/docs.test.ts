@@ -1,0 +1,46 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const credits = read('../AUDIO_CREDITS.md')
+const readme = read('../README.md')
+const audioDir = new URL('./assets/audio/', import.meta.url)
+const soundFiles = readdirSync(audioDir).filter((f) => f.endsWith('.mp3'))
+
+describe('AUDIO_CREDITS.md', () => {
+  it('lists every sound file in src/assets/audio, and only those', () => {
+    const listed = [...credits.matchAll(/`([\w-]+\.mp3)`/g)].map((m) => m[1])
+    expect([...new Set(listed)].sort()).toEqual([...soundFiles].sort())
+  })
+
+  it('names every synthesized sound exported from src/audio/synth.ts', () => {
+    const synth = read('./audio/synth.ts')
+    const names = [
+      ...synth.matchAll(/^export const (\w+)(?:: Synth| = arpeggio)/gm),
+      ...synth.matchAll(/^export function (start\w+)/gm),
+    ].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(5)
+    expect(names.filter((n) => !credits.includes(`\`${n}\``))).toEqual([])
+  })
+
+  it('states the size of the audio on disk to the nearest few KB', () => {
+    const bytes = soundFiles.reduce((sum, f) => sum + statSync(new URL(f, audioDir)).size, 0)
+    const stated = Number(/about (\d+) KB/.exec(credits)?.[1])
+    expect(Math.abs(stated - bytes / 1024)).toBeLessThanOrEqual(3)
+  })
+})
+
+describe('README.md', () => {
+  it.each([
+    ['boulders', /boulder/i],
+    ['factions', /Fremen[\s\S]*Harkonnen/],
+    ['placement controls', /arrow keys/i],
+    ['Shuffle', /\*\*Shuffle\*\*/],
+    ['Start Battle', /\*\*Start Battle\*\*/],
+    ['projectiles', /projectile|missile/i],
+    ['sunk reveal', /sunk ship|sinks?,/i],
+    ['end screens', /end screen/i],
+  ])('covers %s', (_topic, pattern) => {
+    expect(readme).toMatch(pattern)
+  })
+})
