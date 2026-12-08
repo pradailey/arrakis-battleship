@@ -234,3 +234,39 @@ test('touch devices show the touch controls hint and support tap-to-select then 
   await expect(page.locator('.dock__message')).toHaveText(/rotated|Can't rotate/)
   await context.close()
 })
+
+test('after Shuffle, pressing R with no ship selected says to select one first', async ({
+  page,
+}) => {
+  await gotoPlacement(page)
+  await page.getByRole('button', { name: 'Shuffle' }).click()
+  const before = await grid(page)
+    .locator('button.cell--ship')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  await page.keyboard.press('r')
+  await expect(page.locator('.dock__message')).toHaveText(/Select a ship first/)
+  const after = await grid(page)
+    .locator('button.cell--ship')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  expect(after).toEqual(before)
+})
+
+test('dock messages use tap wording on a touch screen', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await gotoPlacement(page)
+  await page.getByRole('button', { name: 'Shuffle' }).tap()
+  const message = page.locator('.dock__message')
+
+  await page.locator('.dock__ship[data-ship-id="carryall"]').tap()
+  await expect(message).toContainText('Carryall selected')
+  await expect(message).not.toHaveText(/click|press R/i)
+
+  await page.locator('.dock__ship[data-ship-id="carryall"]').tap()
+  await grid(page).locator('button.cell:not(.cell--ship)').first().tap()
+  await expect(message).not.toHaveText(/click|press R/i)
+  await context.close()
+})

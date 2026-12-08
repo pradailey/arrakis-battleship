@@ -207,6 +207,13 @@ describe('rotation near edges', () => {
     }
   })
 
+  it('reports no-selection from rotateSelected once the whole fleet is placed and nothing is selected', () => {
+    const state = shuffleFleet(createPlacementState([]), createRng(7))
+    expect(state.selectedId).toBeNull()
+    const result = rotateSelected(state)
+    expect(result).toEqual({ ok: false, error: 'no-selection' })
+  })
+
   it('clampOriginForOrientation keeps origins inside board bounds', () => {
     expect(clampOriginForOrientation({ r: 9, c: 9 }, 5, 'h')).toEqual({ r: 9, c: 5 })
     expect(clampOriginForOrientation({ r: 9, c: 9 }, 5, 'v')).toEqual({ r: 5, c: 9 })
