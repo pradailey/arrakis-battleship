@@ -71,10 +71,12 @@ async function expectAiAvoidsBoulders(page: Page, url: string) {
   await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
   await waitForBattle(page)
-  const cells = enemy(page).locator('button')
+  // Sandworms also strike enemy ships, so pick each target from the live board: a cell fixed in
+  // advance may already be swallowed (disabled) by the time the test reaches it.
+  const untouched = enemy(page).getByRole('button', { name: /, unknown$/ })
   for (let i = 0; i < 12; i++) {
     await expect(page.locator('.game__turn')).toContainText('Your turn')
-    await cells.nth(i * 8).click()
+    await untouched.nth((i * 7) % (await untouched.count())).click()
   }
   await expect(page.locator('.game__turn')).toContainText('Your turn')
   const aiShots = (await page.locator('.log__list li').allInnerTexts())
