@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { startBattle, waitForBattle } from './helpers.ts'
 
 const VIEWPORTS = [
   { width: 320, height: 640 },
@@ -31,6 +31,7 @@ for (const viewport of VIEWPORTS) {
     await expectInsideViewport(page, '.grid-wrap')
     await page.getByRole('button', { name: 'Randomize' }).click()
     await page.getByRole('button', { name: 'Start Battle' }).click()
+    await waitForBattle(page)
     await expectInsideViewport(page, '.grid-wrap')
     await expectInsideViewport(page, '.game__header > *')
     await expectInsideViewport(page, '.board h3 small')

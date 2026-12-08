@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { waitForBattle } from './helpers.ts'
 
 const ROCK = /, boulder, blocked/
 
@@ -43,6 +44,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   const placed = await coordsOf(placementGrid(page).getByRole('button', { name: ROCK }))
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
 
   expect(await coordsOf(enemy(page).getByRole('button', { name: ROCK }))).toEqual(placed)
   expect(await coordsOf(own(page).getByRole('button', { name: ROCK }))).toEqual(placed)
@@ -72,6 +74,7 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
   const cells = enemy(page).locator('button')
   for (let i = 0; i < 12; i++) {
     await expect(page.locator('.game__turn')).toContainText('Your turn')
@@ -95,6 +98,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Randomize' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
   const rock = enemy(page).getByRole('button', { name: ROCK }).first()
   await expect(rock.locator('svg.marker--rock')).toBeVisible()
   const box = await rock.boundingBox()
