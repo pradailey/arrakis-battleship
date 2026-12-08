@@ -45,6 +45,24 @@
 - Test: No automated test. The status label is inline JSX in `GameScreen`. Checked by hand in the browser at 1280 px and 390 px.
 - Severity: minor. Status: fixed.
 
+### F11-6 The unlocked special's tooltip scrolled phones sideways
+
+- Found by: F11, full `npm run e2e`: the 375 px end-screen test saw the panel's right edge at 401 px, and a full-page screenshot showed the whole page 36 px wider than the screen.
+- Symptom: After the special unlocked on a phone, the page could be scrolled sideways, and the end screen panel did not fit the screen.
+- Root cause: The tooltip is centred on its button. The special sits on the right half of the bar, and once unlocked its tooltip shows a longer description (up to 260 px). That overhung the right edge, and a hidden tooltip still counts toward the page's scroll width.
+- Fix: `9a8668f` anchors the special's tooltip to the right edge of its button and caps the width at the screen width minus 2 rem.
+- Test: `e2e/powers.spec.ts` "phone › tap shows the locked tooltip; tap to aim, then a double-tapped Confirm fires once" checks that the page does not scroll sideways after unlock. It fails by 32 px without the fix. `e2e/endscreen.spec.ts` "the end screen fits a 375px phone" passes again.
+- Severity: major. Status: fixed.
+
+### F11-7 Existing e2e tests depended on the old shot wording and on cells the weapon bar now covers
+
+- Found by: F11, full `npm run e2e` (11 failures in earlier specs).
+- Symptom: Tests looked for "You fire at …" and "Enemy fires at …". The boulder test expected 12 AI shots after 12 rounds. On phones, the hit-marker colour check saw 0% red.
+- Root cause: F11 names the weapon in the log, as the spec requires ("Maula dart strikes …", "Artillery shell lands on …"). The AI's 11th move can be its special, which is not a normal shot. The real weapon bar sticks to the bottom of a phone screen and covered the own-board cell that Playwright scrolled to its edge.
+- Fix: `33f5ba2` adds `MY_SHOT`, `ENEMY_SHOT` and `myShotAt` to `e2e/helpers.ts` and uses them in the old specs. The boulder test counts the AI special as a move. The hit check scrolls the cell to the centre before sampling. Every original assertion is kept.
+- Test: the updated `game`, `mobile`, `projectiles`, `rocks`, `worm`, `endscreen` and `hit-visibility` specs.
+- Severity: minor (test-only). Status: fixed.
+
 ## Checks that found nothing
 
 - Double-tapping Confirm on a 390 px touch screen fires the special once (`useGame.play` refuses moves while the queue is busy). Covered by `e2e/powers.spec.ts` "phone › … a double-tapped Confirm fires once".
