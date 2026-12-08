@@ -118,6 +118,8 @@ describe('shotQueue', () => {
       shot('ai', 1, 1, 'sunk'),
       {
         type: 'worm-strike',
+        by: 'player',
+        target: 'ai',
         line: [
           { r: 5, c: 0 },
           { r: 5, c: 1 },
@@ -135,7 +137,13 @@ describe('shotQueue', () => {
     while (step.state.active) {
       sounds.push(step.sound)
       const a = step.state.active
-      phases.push(a.kind === 'shot' ? `shot:${a.phase}:${a.impact}` : a.kind)
+      phases.push(
+        a.kind === 'shot'
+          ? `shot:${a.phase}:${a.impact}`
+          : a.kind === 'worm-strike'
+            ? `worm:${a.phase}`
+            : a.kind,
+      )
       step = advanceQueue(step.state)
     }
 
@@ -143,10 +151,12 @@ describe('shotQueue', () => {
       'shot:flight:ship',
       'shot:impact:ship',
       'shot:sinking:ship',
-      'worm-strike',
+      'worm:approach',
+      'worm:surface',
+      'worm:submerge',
       'game-over',
     ])
-    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormAttack', 'lose'])
+    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormApproach', 'wormAttack', null, 'lose'])
   })
 
   it('locks input during flight, impact, worm events, and AI turn, then unlocks on idle player turn', () => {
@@ -157,7 +167,7 @@ describe('shotQueue', () => {
 
     const flying = enqueueEvents(empty, [
       shot('ai', 3, 3, 'miss'),
-      { type: 'worm-warning', line: [{ r: 0, c: 0 }] },
+      { type: 'worm-warning', by: 'ai', target: 'player', line: [{ r: 0, c: 0 }] },
     ]).state
     // Even though game logic already advanced to player-turn, input stays locked while animating.
     expect(isInputLocked(flying, 'player-turn')).toBe(true)

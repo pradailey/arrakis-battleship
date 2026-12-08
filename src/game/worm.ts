@@ -1,10 +1,27 @@
 import { cellsOf, isSunk, isStruck, shipAt, strike } from './board'
+import type { MatchEvent, MatchRecord } from './match'
 import type { Rng } from './rng'
-import type { Board, Coord, PlacedShip } from './types'
+import type { Board, Coord, PlacedShip, Side } from './types'
 import { BOARD_SIZE } from './types'
 
+/** A team calls a worm strike with every WORM_INTERVAL-th move it makes (5th, 10th, 15th, ...). */
 export const WORM_INTERVAL = 5
 export const WORM_LENGTH = 3
+
+/** The team whose moves `side` answers: a strike earned by one team lands on the other's board. */
+export const opponent = (side: Side): Side => (side === 'player' ? 'ai' : 'player')
+
+/** Per-team move counters. Shots and special attacks are both moves. */
+export type MoveCounts = Readonly<Record<Side, number>>
+
+/** True if the team that has made `moves` moves has just earned a worm strike. */
+export const strikeEarned = (moves: number): boolean => moves > 0 && moves % WORM_INTERVAL === 0
+
+/** True if the team's next move earns a strike, so worm sign must be called now. */
+export const warningDue = (moves: number): boolean => (moves + 1) % WORM_INTERVAL === 0
+
+/** Moves the team still has to make until its strike lands (1 while worm sign is showing). */
+export const movesUntilStrike = (moves: number): number => WORM_INTERVAL - (moves % WORM_INTERVAL)
 
 export function pickWormLine(rng: Rng): Coord[] {
   const horizontal = rng.next() < 0.5
@@ -15,6 +32,10 @@ export function pickWormLine(rng: Rng): Coord[] {
   )
 }
 
+/** 1-based row the log names for a line: its own row, or the middle row of a vertical line. */
+export const wormRow = (line: readonly Coord[]): number =>
+  (line[Math.floor(line.length / 2)]?.r ?? 0) + 1
+
 export type WormResult = {
   board: Board
   /** Ship cells newly damaged by the worm. */
@@ -23,7 +44,7 @@ export type WormResult = {
   sunk: PlacedShip[]
 }
 
-/** Damages every unstruck ship cell in the line. Empty sand is left untouched. */
+/** Damages every unstruck ship cell in the line. Empty sand and rocks are left untouched. */
 export function applyWorm(board: Board, line: readonly Coord[]): WormResult {
   const hits: WormResult['hits'] = []
   for (const coord of line) {
@@ -40,3 +61,55 @@ export function applyWorm(board: Board, line: readonly Coord[]): WormResult {
 
 export const wormTouches = (ship: PlacedShip, line: readonly Coord[]): boolean =>
   cellsOf(ship).some((a) => line.some((b) => a.r === b.r && a.c === b.c))
+
+/** Match-record events that count as a move for the worm counter. New move types belong here. */
+export const isMoveEvent = (e: MatchEvent): e is Extract<MatchEvent, { type: 'shot' }> =>
+  e.type === 'shot'
+
+const sameLine = (a: readonly Coord[], b: readonly Coord[]) =>
+  a.length === b.length && a.every((p, i) => p.r === b[i]?.r && p.c === b[i]?.c)
+
+/**
+ * Checks a finished match record against the per-team worm rules: worm sign right after a team's
+ * 4th, 9th, ... move on the board it attacks, and the strike on that same line after its 5th,
+ * 10th, ... move. Returns one message per violation (empty when the record is consistent).
+ */
+export function wormRecordErrors(record: MatchRecord): string[] {
+  const errors: string[] = []
+  const moves: Record<Side, number> = { player: 0, ai: 0 }
+  const sign: Record<Side, readonly Coord[] | null> = { player: null, ai: null }
+  let lastMover: Side | null = null
+  let expectSign: Side | null = null
+  let expectStrike: Side | null = null
+  let index = -1
+  const fail = (msg: string) => errors.push(`${msg} (event ${index})`)
+  for (const e of record.events) {
+    index++
+    if (isMoveEvent(e)) {
+      if (expectStrike) fail(`${expectStrike} earned a strike that never landed`)
+      if (expectSign) fail(`${expectSign} never called worm sign`)
+      lastMover = e.by
+      moves[e.by]++
+      expectStrike = strikeEarned(moves[e.by]) ? e.by : null
+      expectSign = warningDue(moves[e.by]) ? e.by : null
+      continue
+    }
+    if (e.type === 'worm-warning') {
+      if (expectSign !== lastMover || e.target !== opponent(e.by) || e.by !== lastMover) {
+        fail(`unexpected worm sign by ${e.by} on ${e.target}`)
+      }
+      sign[e.target] = e.line
+      expectSign = null
+    } else if (e.type === 'worm-strike') {
+      if (expectStrike !== e.by || e.target !== opponent(e.by)) {
+        fail(`unexpected worm strike by ${e.by} on ${e.target}`)
+      }
+      const called = sign[e.target]
+      if (!called || !sameLine(called, e.line)) fail(`strike on ${e.target} had no matching sign`)
+      if (e.hits.some((h) => h.side !== e.target)) fail(`strike on ${e.target} hit the other board`)
+      sign[e.target] = null
+      expectStrike = null
+    }
+  }
+  return errors
+}

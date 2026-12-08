@@ -2,10 +2,10 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
 import type { Board, Coord, PlacedShip } from '../game'
-import { boulderState, coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../game'
+import { boulderState, coordLabel, describeEvent, isRock, movesUntilStrike, shipAt } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
-import { isCoordInFlight } from '../game/shotQueue'
+import { isCoordInFlight, isWormHitPending, shownWormSign } from '../game/shotQueue'
 import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
@@ -101,7 +101,10 @@ export function GameScreen(props: Props) {
   const ownBoardRef = useRef<HTMLElement | null>(null)
   const factions = matchFactions(props.faction ?? DEFAULT_FACTION)
   const labels = fleetLabels(factions.player)
-  const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
+  const aiSign = shownWormSign(queue, state.wormSign.ai, 'ai')
+  const playerSign = shownWormSign(queue, state.wormSign.player, 'player')
+  const wormOnAi = useMemo(() => new Set((aiSign ?? []).map(keyOf)), [aiSign])
+  const wormOnPlayer = useMemo(() => new Set((playerSign ?? []).map(keyOf)), [playerSign])
 
   const { onGameOver } = props
   useEffect(() => {
@@ -135,10 +138,20 @@ export function GameScreen(props: Props) {
   const lastPlayerShot = lastShotBy('player')
   const lastAiShot = lastShotBy('ai')
 
-  const log = useMemo(() => [...state.events].reverse().map(describeEvent), [state.events])
-  const latest = state.events.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
-  const strikeRound = Math.ceil(state.round / WORM_INTERVAL) * WORM_INTERVAL
-  const roundsToWorm = strikeRound - state.round
+  // A worm strike stays out of the log until the worm has swept its line, so it can't spoil it.
+  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike')
+  const logged =
+    firstUnswept < 0 ? state.events.length : state.events.length - unplayed.length + firstUnswept
+  const log = useMemo(
+    () => state.events.slice(0, logged).reverse().map(describeEvent),
+    [state.events, logged],
+  )
+  const latest = log.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
+  const wormStatus = (side: 'player' | 'ai') => {
+    const n = movesUntilStrike(state.moves[side])
+    return `${n} move${n === 1 ? '' : 's'}`
+  }
+  const signOn = playerSign ? 'your dunes' : aiSign ? 'the enemy dunes' : null
   const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
     board.ships.length - revealed.length
   const canFire = !inputLocked
@@ -165,10 +178,10 @@ export function GameScreen(props: Props) {
           </SoundButton>
           <div className="game__status">
             <span>Round {state.round}</span>
-            <span className={state.pendingWorm ? 'worm-alert' : ''}>
-              {state.pendingWorm
-                ? 'Worm sign! It rises after this round.'
-                : `Worm in ${roundsToWorm + 1} rounds`}
+            <span className={signOn ? 'worm-alert' : ''} data-testid="worm-status">
+              {signOn
+                ? `Worm sign on ${signOn}!`
+                : `Your worm in ${wormStatus('player')}, enemy's in ${wormStatus('ai')}`}
             </span>
           </div>
           <div className="header-audio">
@@ -229,9 +242,9 @@ export function GameScreen(props: Props) {
                   state.ai,
                   c,
                   false,
-                  worm,
+                  wormOnAi,
                   lastPlayerShot,
-                  isCoordInFlight(queue, 'ai', c),
+                  isCoordInFlight(queue, 'ai', c) || isWormHitPending(queue, 'ai', c),
                   revealedAiIds,
                 )
               }
@@ -266,9 +279,9 @@ export function GameScreen(props: Props) {
                   state.player,
                   c,
                   true,
-                  worm,
+                  wormOnPlayer,
                   lastAiShot,
-                  isCoordInFlight(queue, 'player', c),
+                  isCoordInFlight(queue, 'player', c) || isWormHitPending(queue, 'player', c),
                   revealedPlayerIds,
                 )
               }
