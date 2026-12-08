@@ -155,127 +155,132 @@ export function GameScreen(props: Props) {
       data-faction={factions.player}
       style={factionCssVars(factions.player) as CSSProperties}
     >
-      <header className="screen__header game__header">
-        <SoundButton sound="back" className="btn btn--small" onClick={props.onMenu}>
-          Main menu
-        </SoundButton>
-        <div className="game__status">
-          <span>Round {state.round}</span>
-          <span className={state.pendingWorm ? 'worm-alert' : ''}>
-            {state.pendingWorm
-              ? 'Worm sign! It rises after this round.'
-              : `Worm in ${roundsToWorm + 1} rounds`}
-          </span>
-        </div>
-        <div className="header-audio">
-          <MuteButton settings={props.settings} onChange={props.onSettings} />
-          <SoundButton
-            className="icon-btn"
-            aria-label="Volume settings"
-            aria-expanded={showVolume}
-            aria-controls="header-volume"
-            onClick={() => setShowVolume((v) => !v)}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <circle cx="16" cy="6" r="2" fill="currentColor" />
-              <circle cx="10" cy="12" r="2" fill="currentColor" />
-              <circle cx="18" cy="18" r="2" fill="currentColor" />
-            </svg>
+      <div className="game__frame">
+        <header className="screen__header game__header">
+          <SoundButton sound="back" className="btn btn--small" onClick={props.onMenu}>
+            Main menu
           </SoundButton>
-          {showVolume && (
-            <div id="header-volume" className="panel header-audio__panel">
-              <VolumeControls compact settings={props.settings} onChange={props.onSettings} />
-            </div>
-          )}
+          <div className="game__status">
+            <span>Round {state.round}</span>
+            <span className={state.pendingWorm ? 'worm-alert' : ''}>
+              {state.pendingWorm
+                ? 'Worm sign! It rises after this round.'
+                : `Worm in ${roundsToWorm + 1} rounds`}
+            </span>
+          </div>
+          <div className="header-audio">
+            <MuteButton settings={props.settings} onChange={props.onSettings} />
+            <SoundButton
+              className="icon-btn"
+              aria-label="Volume settings"
+              aria-expanded={showVolume}
+              aria-controls="header-volume"
+              onClick={() => setShowVolume((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <circle cx="16" cy="6" r="2" fill="currentColor" />
+                <circle cx="10" cy="12" r="2" fill="currentColor" />
+                <circle cx="18" cy="18" r="2" fill="currentColor" />
+              </svg>
+            </SoundButton>
+            {showVolume && (
+              <div id="header-volume" className="panel header-audio__panel">
+                <VolumeControls compact settings={props.settings} onChange={props.onSettings} />
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* The battle log announces each shot, so the live status here only carries the turn. */}
+        <p className="game__turn">
+          <strong role="status" aria-live="polite">
+            {turnLabel}
+          </strong>{' '}
+          {latest}
+        </p>
+
+        {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
+        <div className="game__boards" ref={boardsRef}>
+          <section
+            ref={enemyBoardRef}
+            className="board board--enemy"
+            aria-label="Enemy dunes"
+            data-faction={factions.ai}
+            style={factionCssVars(factions.ai) as CSSProperties}
+          >
+            <h3>
+              <span>{labels.ai}</span> <small>{remaining(state.ai, revealedAi)} ships left</small>
+            </h3>
+            <Grid
+              label="Enemy dunes. Choose a cell to fire."
+              disabled={!canFire}
+              shipLayer={<SunkShipLayer ships={revealedAi} faction={factions.ai} />}
+              cell={(c) =>
+                cellInfo(
+                  state.ai,
+                  c,
+                  false,
+                  worm,
+                  lastPlayerShot,
+                  isCoordInFlight(queue, 'ai', c),
+                  revealedAiIds,
+                )
+              }
+              onCellClick={fire}
+            />
+          </section>
+          {/* F11's weapon bar goes here: under your board on desktop, a sticky bottom bar on phones. */}
+          <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire} />
+          <section
+            ref={ownBoardRef}
+            className="board board--own"
+            aria-label="Your dunes"
+            data-faction={factions.player}
+            style={factionCssVars(factions.player) as CSSProperties}
+          >
+            <h3>
+              <span>{labels.player}</span>{' '}
+              <small>{remaining(state.player, revealedPlayer)} ships left</small>
+            </h3>
+            <Grid
+              label="Your dunes"
+              className="grid-wrap--own"
+              shipLayer={
+                <SunkShipLayer
+                  ships={revealedPlayer}
+                  faction={factions.player}
+                  afloat={state.player.ships.filter((s) => !revealedPlayerIds.has(s.id))}
+                />
+              }
+              cell={(c) =>
+                cellInfo(
+                  state.player,
+                  c,
+                  true,
+                  worm,
+                  lastAiShot,
+                  isCoordInFlight(queue, 'player', c),
+                  revealedPlayerIds,
+                )
+              }
+            />
+          </section>
+          <BattleLog entries={log} />
+          <ProjectileLayer
+            active={queue.active}
+            factions={factions}
+            reducedMotion={reducedMotion}
+            containerRef={boardsRef}
+            enemyBoardRef={enemyBoardRef}
+            ownBoardRef={ownBoardRef}
+          />
         </div>
-      </header>
-
-      {/* The battle log announces each shot, so the live status here only carries the turn. */}
-      <p className="game__turn">
-        <strong role="status" aria-live="polite">
-          {turnLabel}
-        </strong>{' '}
-        {latest}
-      </p>
-
-      <div className="game__boards" ref={boardsRef}>
-        <section
-          ref={enemyBoardRef}
-          className="board board--enemy"
-          aria-label="Enemy dunes"
-          data-faction={factions.ai}
-          style={factionCssVars(factions.ai) as CSSProperties}
-        >
-          <h3>
-            <span>{labels.ai}</span> <small>{remaining(state.ai, revealedAi)} ships left</small>
-          </h3>
-          <Grid
-            label="Enemy dunes. Choose a cell to fire."
-            disabled={!canFire}
-            shipLayer={<SunkShipLayer ships={revealedAi} faction={factions.ai} />}
-            cell={(c) =>
-              cellInfo(
-                state.ai,
-                c,
-                false,
-                worm,
-                lastPlayerShot,
-                isCoordInFlight(queue, 'ai', c),
-                revealedAiIds,
-              )
-            }
-            onCellClick={fire}
-          />
-        </section>
-        <section
-          ref={ownBoardRef}
-          className="board board--own"
-          aria-label="Your dunes"
-          data-faction={factions.player}
-          style={factionCssVars(factions.player) as CSSProperties}
-        >
-          <h3>
-            <span>{labels.player}</span>{' '}
-            <small>{remaining(state.player, revealedPlayer)} ships left</small>
-          </h3>
-          <Grid
-            label="Your dunes"
-            className="grid-wrap--own"
-            shipLayer={
-              <SunkShipLayer
-                ships={revealedPlayer}
-                faction={factions.player}
-                afloat={state.player.ships.filter((s) => !revealedPlayerIds.has(s.id))}
-              />
-            }
-            cell={(c) =>
-              cellInfo(
-                state.player,
-                c,
-                true,
-                worm,
-                lastAiShot,
-                isCoordInFlight(queue, 'player', c),
-                revealedPlayerIds,
-              )
-            }
-          />
-        </section>
-        <BattleLog entries={log} />
-        <ProjectileLayer
-          active={queue.active}
-          factions={factions}
-          reducedMotion={reducedMotion}
-          containerRef={boardsRef}
-          enemyBoardRef={enemyBoardRef}
-          ownBoardRef={ownBoardRef}
-        />
       </div>
 
       {settled && endReady && state.winner && (

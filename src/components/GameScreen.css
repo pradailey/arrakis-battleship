@@ -44,12 +44,64 @@
   color: var(--gold);
 }
 
+/* Desktop: log, your board, enemy board, with the weapon bar under your board. */
+.game {
+  --cell: clamp(22px, calc((min(100vw, 1200px) - 4vw - 28rem) / 20), 38px);
+}
+
+.game__frame {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* Take the boards' width without widening the frame, so the HUD lines up with them. */
+.game__header,
+.game__turn {
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
 .game__boards {
   display: grid;
-  grid-template-columns: auto auto minmax(220px, 1fr);
-  gap: 1rem;
+  grid-template-columns: 16rem max-content max-content;
+  grid-template-rows: auto auto auto;
+  column-gap: 1rem;
   align-items: start;
   justify-content: center;
+}
+
+/* Each board is as wide as its grid, so long fleet names wrap instead of widening one board.
+   The subgrid gives both headings the same row, so the two grids stay level. */
+.board {
+  width: min-content;
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+}
+
+.board h3 {
+  align-self: stretch;
+}
+
+.board--own {
+  grid-column: 2;
+}
+
+.board--enemy {
+  grid-column: 3;
+}
+
+.weapon-bar-slot {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  margin-top: 0.6rem;
+}
+
+.weapon-bar-slot:empty {
+  display: none;
 }
 
 .board h3,
@@ -58,8 +110,9 @@
   font-size: 1rem;
   color: var(--amber);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
 }
 
 .board h3 small {
@@ -74,8 +127,12 @@
   border-radius: 12px;
   padding: 0.7rem 0.9rem;
   backdrop-filter: blur(6px);
+  grid-column: 1;
+  grid-row: 1 / -1;
   align-self: stretch;
-  max-height: 460px;
+  /* Size containment lets the log fill the boards' height instead of growing it. */
+  contain: size;
+  min-height: 12rem;
   display: flex;
   flex-direction: column;
 }
@@ -162,27 +219,39 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1100px) {
-  .game__boards {
-    grid-template-columns: auto auto;
+/* Phones and narrow screens: enemy board, your board, then the log; the weapon bar sticks to the bottom. */
+@media (max-width: 959px) {
+  .game {
+    --cell: min(8.2vw, 38px);
   }
-  .log {
-    grid-column: 1 / -1;
-    max-height: 220px;
+  .game__frame {
+    width: auto;
   }
-}
-
-@media (max-width: 760px) {
   .game__boards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'enemy'
+      'own'
+      'log'
+      'weapon';
+    row-gap: 1rem;
     justify-items: center;
   }
-  .board--own {
-    --cell: min(6vw, 26px);
+  .board--enemy {
+    grid-area: enemy;
   }
-  .board,
+  .board--own {
+    grid-area: own;
+  }
   .log {
+    grid-area: log;
+  }
+  .weapon-bar-slot {
+    grid-area: weapon;
+  }
+  .board {
     width: 100%;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -190,9 +259,30 @@
   .board h3 {
     width: 100%;
     max-width: 420px;
+    box-sizing: border-box;
   }
   .log {
-    align-items: stretch;
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    contain: none;
+    min-height: 0;
+    max-height: 260px;
+  }
+  .weapon-bar-slot {
+    position: sticky;
+    bottom: 0;
+    margin-top: 0;
+    z-index: 6;
+    width: 100%;
+    max-width: 420px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 760px) {
+  .game {
+    --cell: min(8.2vw, 34px);
   }
   .game__header {
     gap: 0.5rem;
