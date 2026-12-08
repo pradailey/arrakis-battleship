@@ -94,6 +94,7 @@ test('placing the last ship does not start the match; only the click does', asyn
   const sounds = (await audioCounters(page)).starts
   await startButton(page).click()
   await expect(startButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await expect(hint(page)).toContainText('Starting the battle')
   expect((await audioCounters(page)).starts).toBeGreaterThan(sounds)
   await expect(battleStatus(page)).toContainText('Round 1')
   await expect(page.locator('.game__turn')).toContainText('Your turn.')

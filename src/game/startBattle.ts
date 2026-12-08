@@ -19,7 +19,8 @@ export function canStartBattle(
 }
 
 /** Text shown under the Start Battle button. */
-export function startBattleHint(remaining: number): string {
+export function startBattleHint(remaining: number, starting = false): string {
+  if (starting) return 'Fleet locked. Starting the battle…'
   if (remaining <= 0) return 'Fleet ready. Start the battle when you are.'
   return `${remaining} ${remaining === 1 ? 'ship' : 'ships'} left to place.`
 }

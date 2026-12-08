@@ -609,7 +609,7 @@ export function PlacementScreen({
               Start Battle
             </SoundButton>
             <p id={startHintId} className="dock__start-hint" data-remaining={remaining}>
-              {startBattleHint(remaining)}
+              {startBattleHint(remaining, starting)}
             </p>
           </div>
 

@@ -36,6 +36,11 @@ describe('startBattleHint', () => {
     expect(startBattleHint(1)).toBe('1 ship left to place.')
   })
 
+  it('stops inviting a click once the battle is starting', () => {
+    expect(startBattleHint(0, true)).toMatch(/starting/i)
+    expect(startBattleHint(0, true)).not.toMatch(/ready/i)
+  })
+
   it('says the fleet is ready when nothing remains', () => {
     expect(startBattleHint(0)).toMatch(/ready/i)
     expect(startBattleHint(0)).not.toMatch(/left to place/)
