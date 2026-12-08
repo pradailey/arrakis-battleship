@@ -133,6 +133,16 @@ test('losing shows the sandworm over shifting sand, and Main menu works from the
   await expect(page.locator('.endscreen [role="status"]')).toContainText(`Defeat. ${text}.`)
   await expect(page.locator('.endscene--worm .endscene__worm')).toBeVisible()
   await expect(page.locator('.endscene__sand')).toBeVisible()
+  const sand = await page.locator('.endscene__sand').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    return { left: r.left, right: r.right, size: cs.backgroundSize, anim: cs.animationName }
+  })
+  const width = await page.evaluate(() => window.innerWidth)
+  expect(sand.left, 'sand ripples overhang the left edge').toBeLessThan(0)
+  expect(sand.right, 'sand ripples overhang the right edge').toBeGreaterThan(width)
+  expect(sand.size, 'no fixed tile size that would cut the stripes').toMatch(/^auto/)
+  expect(sand.anim).toBe('sand-shift')
   await expect(page.locator('.endscene__sun')).toHaveCount(0)
   await expect(
     page.locator('.endscreen__stat', { hasText: 'Ships lost' }).locator('dd'),
