@@ -20,6 +20,12 @@ import {
   shuffleFleet,
 } from '../game/placement'
 import { canStartBattle, shipsRemaining, startBattleHint } from '../game/startBattle'
+import {
+  allPlacedMessage,
+  NO_SELECTION_ROTATE,
+  selectedPlacedMessage,
+  selectedUnplacedMessage,
+} from '../content/placementCopy'
 import { factionCssVars } from '../theme'
 import { ControlsHint } from './ControlsHint'
 import type { CellInfo } from './Grid'
@@ -183,6 +189,10 @@ export function PlacementScreen({
     const current = placementRef.current
     const result = rotateSelected(current)
     if (!result.ok) {
+      if (result.error === 'no-selection') {
+        fail(NO_SELECTION_ROTATE)
+        return
+      }
       if (result.error !== 'not-placed' && result.ship) {
         fail(`Can't rotate the ${result.ship.name}: ${PLACEMENT_ERROR_TEXT[result.error]}`)
       }
@@ -371,10 +381,9 @@ export function PlacementScreen({
     const spec = FLEET.find((s) => s.id === shipId)
     if (!spec) return
     const placed = next.ships.some((s) => s.id === shipId)
+    const touch = lastPointerTypeRef.current === 'touch'
     setMessage(
-      placed
-        ? `${spec.name} selected. Drag to move, click or press R to rotate.`
-        : `${spec.name} selected. Drag onto the grid or click a cell to place it.`,
+      placed ? selectedPlacedMessage(spec.name, touch) : selectedUnplacedMessage(spec.name, touch),
     )
   }, [])
 
@@ -389,7 +398,7 @@ export function PlacementScreen({
         if (lastPointerTypeRef.current === 'touch' && current.selectedId !== existing.id) {
           setPlacement(selectShip(current, existing.id))
           audio.play('tick')
-          setMessage(`${existing.name} selected. Drag to move or tap again to rotate.`)
+          setMessage(selectedPlacedMessage(existing.name, true))
           return
         }
         const rotated = rotatePlacedShip(current, existing.id)
@@ -406,7 +415,7 @@ export function PlacementScreen({
       }
 
       if (!current.selectedId) {
-        fail('All ships are placed. Click a ship to rotate it or drag to move.')
+        fail(allPlacedMessage(lastPointerTypeRef.current === 'touch'))
         return
       }
 
