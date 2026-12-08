@@ -69,6 +69,10 @@ export type PowerTarget = { readonly coord: Coord; readonly orientation?: Orient
 /** Moves left before a team that has made `moves` moves can use its special (never below 0). */
 export const movesUntilPower = (moves: number): number => Math.max(0, POWER_UNLOCK_MOVES - moves)
 
+/** The locked special's tooltip. */
+export const lockTooltip = (movesLeft: number): string =>
+  `Available in ${movesLeft} move${movesLeft === 1 ? '' : 's'}`
+
 /** True if a team that has made `moves` moves may use its special on its next move. */
 export const powerUnlocked = (moves: number): boolean => moves >= POWER_UNLOCK_MOVES
 
