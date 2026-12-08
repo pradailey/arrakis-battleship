@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
 import type { Board, Coord, PlacedShip } from '../game'
-import { coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../game'
+import { boulderState, coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
 import { isCoordInFlight } from '../game/shotQueue'
@@ -48,11 +48,13 @@ function cellInfo(
   const classes: string[] = []
   let content = null
   let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
+  let rock = false
   if (isRock(board.rocks, coord)) {
     classes.push('cell--rock')
     if (struck) classes.push('cell--wasted')
     content = <RockMarker wasted={struck} />
-    state = struck ? 'boulder, blocked, shot wasted' : 'boulder, blocked'
+    state = boulderState(board.rocks, coord, struck)
+    rock = true
   } else if (struck && ship) {
     classes.push(sunk ? 'cell--sunk cell--revealed' : 'cell--hit')
     content = sunk ? null : <HitMarker />
@@ -78,6 +80,7 @@ function cellInfo(
     label: `${coordLabel(coord)}, ${state}`,
     content,
     disabled: !own && struck,
+    rock,
   }
 }
 

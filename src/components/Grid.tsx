@@ -4,6 +4,7 @@ import type { Coord, PlacedShip } from '../game'
 import { BOARD_SIZE } from '../game'
 import { useGridNavigation } from '../hooks/useGridNavigation'
 import type { Faction } from './ShipArt'
+import { RockLayer } from './RockLayer'
 import { ShipArt } from './ShipArt'
 import './SunkReveal.css'
 
@@ -12,6 +13,8 @@ export type CellInfo = {
   label: string
   content?: ReactNode
   disabled?: boolean
+  /** A boulder cell. Its art is drawn by the rock layer, merged with touching rocks. */
+  rock?: boolean
 }
 
 type Props = {
@@ -41,6 +44,8 @@ export function Grid({
   className = '',
 }: Props) {
   const nav = useGridNavigation(onCellHover)
+  const infos = ROWS.map((r) => COLS.map((_, c) => cell({ r, c })))
+  const rocks = infos.flatMap((row, r) => row.flatMap((info, c) => (info.rock ? [{ r, c }] : [])))
   return (
     <div className={`grid-wrap ${className}`}>
       <div className="grid-cols" aria-hidden="true">
@@ -61,12 +66,13 @@ export function Grid({
         aria-disabled={disabled || undefined}
         onPointerLeave={() => onCellHover?.(null)}
       >
+        {rocks.length > 0 && <RockLayer rocks={rocks} />}
         {shipLayer}
         {ROWS.map((r) => (
           <div className="grid__row" role="row" key={r}>
             {COLS.map((_, c) => {
               const coord = { r, c }
-              const info = cell(coord)
+              const info = infos[r]![c]!
               return (
                 <div role="gridcell" key={c} className="grid__cell-wrap">
                   <button
@@ -177,11 +183,28 @@ export function SunkShipLayer({
   )
 }
 
-/** Boulder glyph: a shape, not a colour, marks the tile. A wasted shot adds a miss ring. */
-export const RockMarker = ({ wasted = false }: { wasted?: boolean }) => (
-  <svg className="marker marker--rock" viewBox="0 0 20 20" aria-hidden="true">
-    <path className="rock__body" d="M3 15.5L4.6 8.4 8.6 4.5l5.2.8 3.4 4.6.4 5.6z" />
-    <path className="rock__facet" d="M8.6 4.5L9.8 9.6 4.6 8.4M9.8 9.6l7.4.3M9.8 9.6L12 15.5" />
-    {wasted && <circle className="rock__wasted" cx="15.5" cy="4.5" r="3.2" />}
-  </svg>
-)
+/**
+ * What a shot leaves on one boulder cell: a burst that fades into a scorch mark with cracks.
+ * The boulder art stays in place under it; the shape, not a colour, marks the wasted shot.
+ */
+export const RockMarker = ({ wasted = false }: { wasted?: boolean }) =>
+  wasted ? (
+    <svg className="marker marker--rock" viewBox="0 0 20 20" aria-hidden="true">
+      <g className="rock__burst">
+        <circle className="rock__burst-ring" cx="10" cy="10" r="7" />
+        <path
+          className="rock__burst-rays"
+          d="M10 1v4M10 15v4M1 10h4M15 10h4M3.6 3.6l2.8 2.8M13.6 13.6l2.8 2.8M3.6 16.4l2.8-2.8M13.6 6.4l2.8-2.8"
+        />
+      </g>
+      <circle className="rock__scorch" cx="10" cy="10" r="6.5" />
+      <path
+        className="rock__crack-glint"
+        d="M10.5 10.5l-5.3-4.6M10.5 10.5l6-2.8M10.5 10.5l-1.3 6.4M10.5 10.5l-6.3 2.2M10.5 10.5l3.7 5.2"
+      />
+      <path
+        className="rock__crack"
+        d="M10 10L4.7 5.4M10 10l6-2.8M10 10l-1.3 6.4M10 10l-6.3 2.2M10 10l3.7 5.2M7.1 7.5l-.4 2.4M13 8.6l1.6 1.9"
+      />
+    </svg>
+  ) : null

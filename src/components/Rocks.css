@@ -1,0 +1,131 @@
+/* ---------- Boulders (both placement and battle boards) ---------- */
+.grid:has(> .rock-layer) {
+  position: relative;
+}
+
+/* Sits under the cell buttons, like the sunk-ship layer. */
+.rock-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(10, var(--cell));
+  grid-template-rows: repeat(10, var(--cell));
+  gap: 2px;
+  pointer-events: none;
+}
+
+/* The sand under each rock cell, matching the board's own cells. */
+.rock-bed {
+  border-radius: var(--theme-cell-radius, 3px);
+  background:
+    radial-gradient(ellipse at 30% 25%, rgb(255 240 210 / 28%), transparent 60%),
+    linear-gradient(
+      160deg,
+      var(--theme-cell-light, var(--sand-light)),
+      var(--theme-cell-mid, var(--sand)) 55%,
+      var(--theme-cell-dark, var(--sand-dark))
+    );
+}
+
+/* One piece of art per cluster, spanning its cells and the gaps between them. */
+.rock-cluster {
+  position: relative;
+  filter: drop-shadow(1.5px 2.5px 1px rgb(30 18 8 / 50%));
+}
+
+.rock-cluster__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+/*
+ * The cell button on a rock stays a clear target over the art. Theme and hover rules paint sand
+ * on every cell with higher specificity, so the transparent background has to win outright.
+ */
+.grid .cell.cell--rock {
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.grid .cell.cell--rock.cell--preview-bad {
+  box-shadow: inset 0 0 0 3px var(--hit);
+}
+
+.grid:not(.grid--disabled) .cell.cell--rock.cell--target:hover {
+  box-shadow: inset 0 0 0 2px var(--theme-accent, var(--ember));
+}
+
+/* ---------- A shot on a boulder cell: burst, then scorch and cracks ---------- */
+.marker--rock {
+  width: 84%;
+  height: 84%;
+  overflow: visible;
+  animation: none;
+}
+
+.rock__burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: rock-burst 0.5s ease-out;
+}
+
+.rock__burst-ring {
+  fill: rgb(255 214 140 / 55%);
+  stroke: #ffb35c;
+  stroke-width: 1.4;
+}
+
+.rock__burst-rays {
+  fill: none;
+  stroke: #fff1cf;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.rock__scorch {
+  fill: #1c120b;
+  opacity: 0.6;
+  stroke: #1c120b;
+  stroke-opacity: 0.35;
+  stroke-width: 2.5;
+  animation: rock-scorch 0.5s ease-out both;
+}
+
+.rock__crack-glint {
+  fill: none;
+  stroke: #f0dcbc;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.rock__crack {
+  fill: none;
+  stroke: #120b06;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes rock-burst {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes rock-scorch {
+  from {
+    opacity: 0;
+  }
+}
