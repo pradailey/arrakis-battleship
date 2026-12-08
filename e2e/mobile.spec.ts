@@ -56,3 +56,8 @@ for (const width of [320, 375, 600, 1280]) {
     await expect(page.getByRole('slider', { name: 'Music volume' })).toBeInViewport({ ratio: 1 })
   })
 }
+
+test('the viewport check fails when its selector matches nothing', async ({ page }) => {
+  await page.goto('./')
+  await expect(expectInsideViewport(page, '.no-such-element')).rejects.toThrow()
+})
