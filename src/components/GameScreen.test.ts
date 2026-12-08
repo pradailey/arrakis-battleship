@@ -36,11 +36,25 @@ describe('GameScreen layout markup', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
-  it('leaves an empty weapon bar slot for the weapon bar', () => {
-    expect(render('fremen')).toMatch(
-      /<div class="weapon-bar-slot" data-slot="weapon-bar" data-aiming="(true|false)"><\/div>/,
+  it('puts the weapon bar in its slot under your board', () => {
+    const html = render('fremen')
+    expect(html).toMatch(
+      /<div class="weapon-bar-slot" data-slot="weapon-bar" data-aiming="(true|false)"><div class="weapon-bar[^"]*" role="toolbar" aria-label="Weapons"/,
     )
   })
+
+  it.each([
+    ['fremen', 'Maula Pistol', 'Thumper Strike'],
+    ['harkonnen', 'Harkonnen Artillery', 'Lasgun Strike'],
+  ] as const)(
+    'arms %s with its own weapons, the special locked for 10 moves',
+    (faction, normal, power) => {
+      const html = render(faction)
+      expect(html).toContain(normal)
+      expect(html).toContain(power)
+      expect(html).toContain('Available in 10 moves')
+    },
+  )
 
   it.each([
     ['fremen', 'Your fleet: Fremen', 'Enemy fleet: House Harkonnen'],
