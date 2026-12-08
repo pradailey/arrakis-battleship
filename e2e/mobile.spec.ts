@@ -9,6 +9,7 @@ const VIEWPORTS = [
 
 async function expectInsideViewport(page: import('@playwright/test').Page, selector: string) {
   const width = await page.evaluate(() => document.documentElement.clientWidth)
+  expect(await page.locator(selector).count(), `${selector} matches nothing`).toBeGreaterThan(0)
   for (const box of await page.locator(selector).evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect()
