@@ -17,6 +17,7 @@ import {
   SINKING_MS,
   SINKING_SOUND,
   shotSoundFor,
+  turnLabel,
   isWormHitPending,
   REDUCED_WORM_MS,
   REDUCED_WORM_PHASE_MS,
@@ -384,5 +385,51 @@ describe('worm in the queue', () => {
     q = advanceQueue(advanceQueue(q).state).state
     expect(q.active).toMatchObject({ phase: 'submerge' })
     expect(shownWormSign(q, null, 'player')).toBeNull()
+  })
+})
+
+describe('turnLabel', () => {
+  const power = (by: 'player' | 'ai', power: 'thumper' | 'lasgun'): ShotQueueState => ({
+    active: {
+      kind: 'power',
+      id: 1,
+      by,
+      target: by === 'player' ? 'ai' : 'player',
+      power,
+      center: { r: 4, c: 4 },
+      area: [{ r: 4, c: 4 }],
+      shots: [{ r: 4, c: 4 }],
+      friendly: [],
+      sinks: false,
+      landed: true,
+      phase: 'cinematic',
+    },
+    pending: [],
+    nextId: 2,
+  })
+  const busy = { canFire: false, over: false }
+
+  it("marks the enemy's special as the enemy's, and yours without a prefix", () => {
+    expect(turnLabel(power('player', 'thumper'), busy)).toBe('Thumper Strike!')
+    expect(turnLabel(power('ai', 'thumper'), busy)).toBe('Enemy Thumper Strike!')
+    expect(turnLabel(power('player', 'lasgun'), busy)).toBe('Lasgun Strike!')
+    expect(turnLabel(power('ai', 'lasgun'), busy)).toBe('Enemy Lasgun Strike!')
+  })
+
+  it('names the turn, the flight, the worm and the finished match', () => {
+    const shot = (by: 'player' | 'ai') =>
+      enqueueEvents(createShotQueue(), [
+        { type: 'shot', by, coord: { r: 0, c: 0 }, result: 'miss' },
+      ]).state
+    expect(turnLabel(createShotQueue(), { canFire: true, over: false })).toBe('Your turn.')
+    expect(turnLabel(createShotQueue(), { canFire: false, over: true })).toBe('')
+    expect(turnLabel(shot('player'), busy)).toBe('Shot in flight…')
+    expect(turnLabel(shot('ai'), busy)).toBe('Incoming fire…')
+    expect(turnLabel(createShotQueue(), busy)).toBe('Enemy is aiming…')
+    const line = [{ r: 0, c: 0 }]
+    const warn = enqueueEvents(createShotQueue(), [
+      { type: 'worm-warning', by: 'ai', target: 'player', line },
+    ]).state
+    expect(turnLabel(warn, busy)).toBe('Worm sign!')
   })
 })

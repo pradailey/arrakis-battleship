@@ -1,5 +1,6 @@
 import type { GameEvent, Phase, Winner } from './game'
 import type { NormalWeaponId, PowerId } from './powers'
+import { POWERS } from './powers'
 import type { Coord, ShotResult, Side } from './types'
 import { sameCoord } from './board'
 
@@ -469,4 +470,25 @@ export function shownWormSign(
     (item) => item.kind === 'worm-warning' && item.target === target,
   )
   return warningQueued ? null : sign
+}
+
+/**
+ * The battle screen's turn label: whose turn it is, or what the playing animation is. A special
+ * is marked as the enemy's when the AI fired it.
+ */
+export function turnLabel(
+  queue: ShotQueueState,
+  { canFire, over }: { canFire: boolean; over: boolean },
+): string {
+  if (canFire) return 'Your turn.'
+  if (over) return ''
+  const { active } = queue
+  if (active?.kind === 'power')
+    return `${active.by === 'player' ? '' : 'Enemy '}${POWERS[active.power].name}!`
+  if (active?.kind === 'worm-warning') return 'Worm sign!'
+  if (active?.kind === 'worm-strike') return 'The worm rises…'
+  if (active?.kind === 'shot' && active.phase === 'flight') {
+    return active.by === 'player' ? 'Shot in flight…' : 'Incoming fire…'
+  }
+  return 'Enemy is aiming…'
 }

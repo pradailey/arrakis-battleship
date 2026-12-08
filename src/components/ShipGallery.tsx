@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { FACTIONS, SHIP_TYPE_NAMES, shipTypeOf } from '../assets/ships'
 import { FLEET, type Orientation } from '../game'
+import { HitMarker } from './Grid'
 import { ShipArt, type ShipArtState } from './ShipArt'
 import './ShipGallery.css'
 
@@ -134,7 +135,7 @@ export function ShipGallery() {
                 style={{ gridTemplateColumns: `repeat(5, ${cell}px)`, gap: GAP }}
               >
                 {[true, false, true, true, false].map((hit, i) => (
-                  <span key={i}>{hit && <i className="gallery__hit" />}</span>
+                  <span key={i}>{hit && <HitMarker />}</span>
                 ))}
               </div>
             </Board>

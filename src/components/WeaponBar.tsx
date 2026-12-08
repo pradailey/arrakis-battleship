@@ -192,7 +192,7 @@ export function WeaponBar(props: Props) {
         >
           <WeaponIcon id={power.id} />
           <span className="weapon__name">{power.name}</span>
-          <kbd className="keycap">2</kbd>
+          {spent ? <span className="weapon__spent">Spent</span> : <kbd className="keycap">2</kbd>}
         </button>
         <span
           id={tipId}

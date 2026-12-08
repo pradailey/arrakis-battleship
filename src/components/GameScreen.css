@@ -372,6 +372,14 @@
   font-size: 0.75rem;
 }
 
+.weapon__spent {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Locked or spent: reduced contrast and no glow, but still focusable for the tooltip. */
 .weapon--locked {
   opacity: 0.5;

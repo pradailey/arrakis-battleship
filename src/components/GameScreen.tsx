@@ -23,8 +23,9 @@ import {
   isPowerCellPending,
   isWormHitPending,
   shownWormSign,
+  turnLabel,
 } from '../game/shotQueue'
-import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
+import { endHoldMs, loggedEvents, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
@@ -169,10 +170,8 @@ export function GameScreen(props: Props) {
   const lastPlayerShot = lastShotBy('player')
   const lastAiShot = lastShotBy('ai')
 
-  // A worm strike stays out of the log until the worm has swept its line, so it can't spoil it.
-  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike' || e.type === 'power')
-  const logged =
-    firstUnswept < 0 ? state.events.length : state.events.length - unplayed.length + firstUnswept
+  // Text never runs ahead of the animation: a sinking shot is logged as its wreck appears.
+  const logged = loggedEvents(state.events, queue).length
   const log = useMemo(
     () => state.events.slice(0, logged).reverse().map(describeEvent),
     [state.events, logged],
@@ -281,21 +280,7 @@ export function GameScreen(props: Props) {
     isWormHitPending(queue, side, c) ||
     isPowerCellPending(queue, side, c)
 
-  const turnLabel = canFire
-    ? 'Your turn.'
-    : state.phase === 'over' && !busy
-      ? ''
-      : playing
-        ? `${playing.by === 'player' ? '' : 'Enemy '}${POWERS[playing.power].name}!`
-        : wormItem
-          ? wormItem.kind === 'worm-warning'
-            ? 'Worm sign!'
-            : 'The worm rises…'
-          : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
-            ? queue.active.by === 'player'
-              ? 'Shot in flight…'
-              : 'Incoming fire…'
-            : 'Enemy is aiming…'
+  const turnText = turnLabel(queue, { canFire, over: state.phase === 'over' && !busy })
 
   return (
     <div
@@ -348,7 +333,7 @@ export function GameScreen(props: Props) {
         {/* The battle log announces each shot, so the live status here only carries the turn. */}
         <p className="game__turn">
           <strong role="status" aria-live="polite">
-            {turnLabel}
+            {turnText}
           </strong>{' '}
           {latest}
         </p>

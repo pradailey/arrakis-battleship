@@ -102,4 +102,18 @@ describe('WeaponBar', () => {
     expect(html).toContain('Confirm at D5')
     expect(html).toContain('Cancel')
   })
+  it('labels a spent special "Spent" on the button itself, not only in its tooltip (BUG-R2-01)', () => {
+    const inner = (html: string, id: string) => {
+      const at = html.indexOf(`data-weapon="${id}"`)
+      return html.slice(html.indexOf('>', at) + 1, html.indexOf('</button>', at))
+    }
+    for (const [faction, id] of [
+      ['fremen', 'thumper'],
+      ['harkonnen', 'lasgun'],
+    ] as const) {
+      expect(inner(render({ faction, movesLeft: 0, spent: true }), id)).toContain('Spent')
+      expect(inner(render({ faction, movesLeft: 0 }), id)).not.toContain('Spent')
+      expect(inner(render({ faction, movesLeft: 3 }), id)).not.toContain('Spent')
+    }
+  })
 })
