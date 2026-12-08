@@ -466,7 +466,10 @@ describe('rocks in a match', () => {
     const events = s.match.events.map((e) =>
       e.type === 'worm-strike' && e.by === 'player' ? { ...e, target: 'player' as const } : e,
     )
-    expect(wormRecordErrors({ ...s.match, events })).not.toEqual([])
+    const bad = events.findIndex((e) => e.type === 'worm-strike' && e.by === 'player')
+    const errors = wormRecordErrors({ ...s.match, events })
+    expect(errors).not.toEqual([])
+    expect(errors[0]).toBe(`unexpected worm strike by player on player (event ${bad})`)
   })
 })
 

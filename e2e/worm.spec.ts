@@ -45,6 +45,7 @@ test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the w
 
   await fireAtUnknown(page)
   await expect(layer(page)).toHaveAttribute('data-phase', 'sign')
+  await expect(page.getByTestId('worm-status')).toHaveText('Worm sign on the enemy dunes!')
   await expect(layer(page)).toHaveAttribute('data-target', 'ai')
   await expect(page.getByTestId('worm-sign')).toContainText(/Worm sign\s*near row \d+/i)
   await expect(page.locator('.log__list li').first()).toContainText(
