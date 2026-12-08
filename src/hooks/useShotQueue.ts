@@ -59,11 +59,7 @@ export function useShotQueue(onSound: (sound: QueueSound) => void) {
 
   const active = queue.active
   const activeKey =
-    active === null
-      ? null
-      : active.kind === 'shot'
-        ? `${active.id}:${active.phase}`
-        : `${active.id}`
+    active === null ? null : 'phase' in active ? `${active.id}:${active.phase}` : `${active.id}`
 
   // Keyed strictly on the active item's id and phase so unrelated re-renders never reset the timer.
   useEffect(() => {

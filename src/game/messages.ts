@@ -1,5 +1,6 @@
 import type { GameEvent } from './game'
 import type { Coord } from './types'
+import { wormRow } from './worm'
 
 export const HIT_TEXT = 'Spice spilled'
 export const MISS_TEXT = 'Shifting sands'
@@ -19,18 +20,19 @@ export function describeEvent(event: GameEvent): string {
       const owner = event.by === 'player' ? 'Enemy' : 'Your'
       return `${at}: ${HIT_TEXT}! ${owner} ${event.ship?.name ?? 'ship'} is ${SUNK_TEXT}`
     }
-    case 'worm-warning':
-      return `Worm sign! The sandworm will rise at ${event.line.map(coordLabel).join(', ')} next turn.`
+    case 'worm-warning': {
+      const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
+      const when = event.by === 'player' ? 'your next move' : "the enemy's next move"
+      return `Worm sign near row ${wormRow(event.line)} on ${dunes}: it strikes after ${when}.`
+    }
     case 'worm-strike': {
+      const fleet = event.target === 'player' ? 'your fleet' : 'the enemy fleet'
       const sunk = event.sunk.map(
         (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
       )
       const hits = event.hits.length
-      const base =
-        hits === 0
-          ? 'The sandworm surfaces and swallows only sand.'
-          : `The sandworm surfaces! ${hits} hull section${hits === 1 ? '' : 's'} swallowed.`
-      return [base, ...sunk].join(' ')
+      const tally = hits === 0 ? 'no cells hit' : `${hits} cell${hits === 1 ? '' : 's'} hit`
+      return [`The worm strikes ${fleet}: ${tally}.`, ...sunk].join(' ')
     }
     case 'game-over':
       if (event.winner === 'player') return 'Victory. The enemy fleet is lost to the desert.'

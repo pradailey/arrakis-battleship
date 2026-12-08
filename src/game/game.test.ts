@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { cellsOf, emptyBoard, isSunk, randomFleet } from './board'
-import type { GameState } from './game'
+import type { GameEvent, GameState, Move } from './game'
 import { restoreMatchFactions } from './faction'
 import { FLEET } from './fleet'
-import { aiFire, newGame, playerFire } from './game'
+import { aiFire, newGame, playerFire, playMove } from './game'
 import { shotTally } from './match'
 import { describeEvent } from './messages'
 import { rocksForSeed } from './rocks'
 import { createRng } from './rng'
-import type { Coord, PlacedShip } from './types'
-import { applyWorm, pickWormLine, WORM_INTERVAL } from './worm'
+import type { Coord, PlacedShip, Side } from './types'
+import { applyWorm, movesUntilStrike, pickWormLine, WORM_INTERVAL, wormRecordErrors } from './worm'
 
 const ship = (id: string, size: number, r: number, c: number, o: 'h' | 'v' = 'h'): PlacedShip => ({
   id,
@@ -49,6 +49,46 @@ function findEmpty(s: GameState, side: 'player' | 'ai', start: Coord): Coord {
     }
   }
   throw new Error('no empty cell')
+}
+
+const withSign = (s: GameState, target: Side, line: Coord[]): GameState => ({
+  ...s,
+  wormSign: { ...s.wormSign, [target]: line },
+})
+
+const wormEvents = (events: readonly GameEvent[]) =>
+  events.filter((e) => e.type === 'worm-warning' || e.type === 'worm-strike')
+
+const row0: Coord[] = [
+  { r: 0, c: 0 },
+  { r: 0, c: 1 },
+  { r: 0, c: 2 },
+]
+
+/**
+ * A stand-in for an F11 special attack: one move that fires at every listed cell, resolved after
+ * the worm strike it earns. It records which cells were already struck when it resolved.
+ */
+function barrage(cells: readonly Coord[], seen: boolean[] = []): Move {
+  return {
+    order: 'after-worm',
+    check: () => null,
+    resolve: (state, by, events) => {
+      let s = state
+      for (const coord of cells) {
+        const board = by === 'player' ? s.ai : s.player
+        seen.push(board.struck[coord.r]?.[coord.c] === true)
+        if (board.struck[coord.r]?.[coord.c]) continue
+        const struck = board.struck.map((row, r) =>
+          row.map((v, c) => v || (r === coord.r && c === coord.c)),
+        )
+        const next = { ...board, struck }
+        s = by === 'player' ? { ...s, ai: next } : { ...s, player: next }
+        events.push({ type: 'shot', by, coord, result: 'miss' })
+      }
+      return s
+    },
+  }
 }
 
 /** A random player fleet that fits around the rocks of the given match seed. */
@@ -108,7 +148,7 @@ describe('sandworm', () => {
     }
   })
 
-  it('damages ships on both sides', () => {
+  it('damages every ship segment in the line and nothing else', () => {
     const line = [
       { r: 3, c: 3 },
       { r: 3, c: 4 },
@@ -142,40 +182,186 @@ describe('sandworm', () => {
     expect(twice.sunk).toEqual([])
   })
 
-  it('warns one round ahead and strikes both fleets every 5 rounds', () => {
+  it('counts moves per team: each team gets its own worm on its 5th, 10th, 15th move', () => {
     let s = newGame(fleetFor(99, 3), 99)
-    s = playQuietRounds(s, WORM_INTERVAL - 1)
-    expect(s.round).toBe(WORM_INTERVAL)
-    expect(s.pendingWorm).toHaveLength(3)
-    expect(s.events.some((e) => e.type === 'worm-warning')).toBe(true)
-    const line = s.pendingWorm ?? []
-    s = playQuietRounds(s, 1)
-    expect(s.pendingWorm).toBeNull()
-    const strike = s.events.find((e) => e.type === 'worm-strike')
-    expect(strike && strike.type === 'worm-strike' && strike.line).toEqual(line)
-    for (const coord of line) {
-      for (const board of [s.player, s.ai]) {
-        const occupied = board.ships
-          .flatMap(cellsOf)
-          .some((c) => c.r === coord.r && c.c === coord.c)
-        if (occupied) expect(board.struck[coord.r]?.[coord.c]).toBe(true)
+    s = { ...s, moves: { player: 2, ai: 0 } }
+    const strikes: { by: Side; target: Side; move: number }[] = []
+    for (let i = 0; i < 3 * WORM_INTERVAL && s.phase !== 'over'; i++) {
+      const before = s.events.length
+      s = playQuietRounds(s, 1)
+      for (const e of s.events.slice(before)) {
+        if (e.type === 'worm-strike') {
+          strikes.push({ by: e.by, target: e.target, move: s.moves[e.by] })
+        }
       }
     }
+    expect(s.moves).toEqual({ player: 2 + 3 * WORM_INTERVAL, ai: 3 * WORM_INTERVAL })
+    expect(strikes).toEqual([
+      { by: 'player', target: 'ai', move: 5 },
+      { by: 'ai', target: 'player', move: 5 },
+      { by: 'player', target: 'ai', move: 10 },
+      { by: 'ai', target: 'player', move: 10 },
+      { by: 'player', target: 'ai', move: 15 },
+      { by: 'ai', target: 'player', move: 15 },
+    ])
   })
 
-  it('ends the game when the worm sinks the last ship', () => {
+  it('calls worm sign one move before the strike, on the opposing board only', () => {
+    let s = newGame(fleetFor(99, 3), 99)
+    s = playQuietRounds(s, WORM_INTERVAL - 2)
+    expect(s.wormSign).toEqual({ player: null, ai: null })
+    expect(movesUntilStrike(s.moves.player)).toBe(2)
+
+    // The player's 4th move calls the sign on the enemy board; the AI's has not come yet.
+    let res = playerFire(s, findEmpty(s, 'ai', { r: 8, c: 0 }))
+    if (!res.ok) throw new Error(res.reason)
+    const sign = wormEvents(res.events)
+    expect(sign).toHaveLength(1)
+    expect(sign[0]).toMatchObject({ type: 'worm-warning', by: 'player', target: 'ai' })
+    s = res.state
+    expect(s.wormSign.ai).toHaveLength(3)
+    expect(s.wormSign.player).toBeNull()
+
+    res = aiFire(s, findEmpty(s, 'player', { r: 8, c: 0 }))
+    if (!res.ok) throw new Error(res.reason)
+    expect(wormEvents(res.events)).toEqual([
+      expect.objectContaining({ type: 'worm-warning', by: 'ai', target: 'player' }),
+    ])
+    s = res.state
+
+    // The player's 5th move lands its strike on the enemy board and leaves the AI's sign alone.
+    const line = s.wormSign.ai ?? []
+    const playerBoard = s.player
+    res = playerFire(s, findEmpty(s, 'ai', { r: 9, c: 0 }))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events.map((e) => e.type)).toEqual(['shot', 'worm-strike'])
+    expect(res.events[1]).toMatchObject({ by: 'player', target: 'ai', line })
+    s = res.state
+    expect(s.wormSign.ai).toBeNull()
+    expect(s.wormSign.player).toHaveLength(3)
+    expect(s.player).toEqual(playerBoard)
+    for (const coord of line) {
+      const occupied = s.ai.ships.flatMap(cellsOf).some((c) => c.r === coord.r && c.c === coord.c)
+      if (occupied) expect(s.ai.struck[coord.r]?.[coord.c]).toBe(true)
+    }
+    const strike = res.events[1]!
+    if (strike.type !== 'worm-strike') throw new Error('expected a strike')
+    expect(strike.hits.every((h) => h.side === 'ai')).toBe(true)
+  })
+
+  it('a strike only hits the board the earning team attacks, even with ships in the line on both', () => {
+    const fleet = [ship('o', 3, 0, 0)]
+    let s = newGame(fleet, 7, { rocks: [] })
+    s = { ...s, ai: { ...s.ai, ships: [ship('x', 3, 0, 0), ...s.ai.ships.slice(1)] } }
+    s = playQuietRounds(s, WORM_INTERVAL - 1)
+    s = withSign(withSign(s, 'ai', row0), 'player', row0)
+    const res = playerFire(s, findEmpty(s, 'ai', { r: 9, c: 9 }))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.state.ai.struck[0]?.slice(0, 3)).toEqual([true, true, true])
+    expect(res.state.player.struck[0]?.slice(0, 3)).toEqual([false, false, false])
+    expect(describeEvent(res.events[1]!)).toBe(
+      'The worm strikes the enemy fleet: 3 cells hit. Enemy x is Lost to the desert.',
+    )
+  })
+
+  it('logs the sign by row and the strike by cells hit', () => {
+    const line = [
+      { r: 2, c: 4 },
+      { r: 3, c: 4 },
+      { r: 4, c: 4 },
+    ]
+    expect(describeEvent({ type: 'worm-warning', by: 'ai', target: 'player', line })).toBe(
+      "Worm sign near row 4 on your dunes: it strikes after the enemy's next move.",
+    )
+    const o = ship('o', 2, 3, 3)
+    expect(
+      describeEvent({
+        type: 'worm-strike',
+        by: 'ai',
+        target: 'player',
+        line,
+        hits: [
+          { side: 'player', coord: { r: 3, c: 4 }, ship: o },
+          { side: 'player', coord: { r: 4, c: 4 }, ship: o },
+        ],
+        sunk: [],
+      }),
+    ).toBe('The worm strikes your fleet: 2 cells hit.')
+  })
+
+  it('counts special attacks as moves', () => {
+    let s = newGame(fleetFor(99, 3), 99)
+    s = playQuietRounds(s, WORM_INTERVAL - 2)
+    // A special attack is the player's 4th move: it counts, and calls worm sign.
+    const res = playMove(s, 'player', barrage([findEmpty(s, 'ai', { r: 9, c: 0 })]))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.state.moves.player).toBe(WORM_INTERVAL - 1)
+    expect(res.state.phase).toBe('ai-turn')
+    expect(wormEvents(res.events)).toEqual([
+      expect.objectContaining({ type: 'worm-warning', by: 'player', target: 'ai' }),
+    ])
+  })
+
+  it('when a strike coincides with a special attack, the worm lands first and the attack resolves after it', () => {
+    let s = newGame(fleetFor(99, 3), 99)
+    s = playQuietRounds(s, WORM_INTERVAL - 1)
+    const line = s.wormSign.ai ?? []
+    const seen: boolean[] = []
+    const res = playMove(s, 'player', barrage([line[0]!, { r: 9, c: 9 }], seen))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events[0]?.type).toBe('worm-strike')
+    expect(res.events.slice(1).every((e) => e.type === 'shot')).toBe(true)
+    expect(res.events[0]).toMatchObject({ type: 'worm-strike', by: 'player', target: 'ai' })
+    // The attack saw the board as the worm left it.
+    const wormTook = s.ai.ships
+      .flatMap(cellsOf)
+      .some((c) => c.r === line[0]!.r && c.c === line[0]!.c)
+    expect(seen[0]).toBe(wormTook)
+    expect(res.state.moves.player).toBe(WORM_INTERVAL)
+
+    // A shot, by contrast, lands before the strike it earns.
+    let t = playQuietRounds(newGame(fleetFor(99, 3), 99), WORM_INTERVAL - 1)
+    const shotRes = playerFire(t, line[0]!)
+    if (!shotRes.ok) throw new Error(shotRes.reason)
+    expect(shotRes.events.map((e) => e.type)).toEqual(['shot', 'worm-strike'])
+    t = shotRes.state
+    expect(t.moves.player).toBe(WORM_INTERVAL)
+  })
+
+  it('if the worm sinks the last ship before a special attack resolves, the match ends and the attack does not land', () => {
+    let s = newGame(fleetFor(3, 2), 3, { rocks: [] })
+    s = { ...s, ai: { ...s.ai, ships: [ship('last', 2, 0, 0)] } }
+    s = playQuietRounds(s, WORM_INTERVAL - 1)
+    s = withSign(s, 'ai', row0)
+    const res = playMove(s, 'player', barrage([{ r: 9, c: 9 }]))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events.map((e) => e.type)).toEqual(['worm-strike', 'game-over'])
+    expect(res.state.winner).toBe('player')
+    expect(res.state.ai.struck[9]?.[9]).toBe(false)
+  })
+
+  it('ends the game when the worm sinks the last ship, after the shot that earned it', () => {
     let s = newGame([ship('o', 2, 0, 0)], 1, { rocks: [] })
     s = playQuietRounds(s, WORM_INTERVAL - 1)
-    const line = [
-      { r: 0, c: 0 },
-      { r: 0, c: 1 },
-      { r: 0, c: 2 },
-    ]
-    s = { ...s, pendingWorm: line }
-    s = playQuietRounds(s, 1)
-    expect(s.phase).toBe('over')
-    expect(s.winner).toBe('ai')
-    expect(s.events.at(-1)).toEqual({ type: 'game-over', winner: 'ai' })
+    const p = must(playerFire(s, findEmpty(s, 'ai', { r: 9, c: 0 })))
+    const res = aiFire(withSign(p, 'player', row0), findEmpty(p, 'player', { r: 9, c: 0 }))
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events.map((e) => e.type)).toEqual(['shot', 'worm-strike', 'game-over'])
+    expect(res.state.phase).toBe('over')
+    expect(res.state.winner).toBe('ai')
+    expect(res.state.events.at(-1)).toEqual({ type: 'game-over', winner: 'ai' })
+    expect(aiFire(res.state, { r: 5, c: 5 })).toEqual({ ok: false, reason: 'game-over' })
+  })
+
+  it("the player's worm can win the match by sinking the enemy's last ship", () => {
+    let s = newGame([ship('o', 2, 5, 5)], 1, { rocks: [] })
+    s = { ...s, ai: { ...s.ai, ships: [ship('last', 3, 0, 0)] } }
+    s = playQuietRounds(s, WORM_INTERVAL - 1)
+    s = withSign(s, 'ai', row0)
+    const res = playerFire(s, { r: 9, c: 9 })
+    if (!res.ok) throw new Error(res.reason)
+    expect(res.events.map((e) => e.type)).toEqual(['shot', 'worm-strike', 'game-over'])
+    expect(res.state.winner).toBe('player')
   })
 })
 
@@ -222,10 +408,11 @@ describe('rocks in a match', () => {
   it('in a full match the worm strike leaves rock cells untouched on both boards', () => {
     let s = newGame(randomFleet(createRng(11), FLEET, rocks), 11, { rocks })
     s = playQuietRounds(s, WORM_INTERVAL - 1)
-    s = { ...s, pendingWorm: [rocks[0]!, { r: 3, c: 5 }, { r: 3, c: 6 }] }
+    const line = [rocks[0]!, { r: 3, c: 5 }, { r: 3, c: 6 }]
+    s = withSign(withSign(s, 'ai', line), 'player', line)
     s = playQuietRounds(s, 1)
-    const strike = s.match.events.find((e) => e.type === 'worm-strike')
-    expect(strike).toBeDefined()
+    const strikes = s.match.events.filter((e) => e.type === 'worm-strike')
+    expect(strikes.map((e) => e.type === 'worm-strike' && e.target)).toEqual(['ai', 'player'])
     for (const board of [s.player, s.ai]) expect(board.struck[3]?.[4]).toBe(false)
   })
 
@@ -243,7 +430,9 @@ describe('rocks in a match', () => {
     expect(shots[1]).toMatchObject({ round: 1, by: 'ai' })
     expect(shots.at(-1)).toMatchObject({ round: WORM_INTERVAL + 1, by: 'ai' })
 
-    // Replaying the record from scratch reproduces the same match.
+    expect(wormRecordErrors(s.match)).toEqual([])
+
+    // Replaying the record from scratch reproduces the same match, worm strikes included.
     let replay = newGame(s.match.fleets.player, s.match.seed, { rocks: s.match.rocks })
     for (const e of shots) {
       if (e.type !== 'shot') continue
@@ -252,6 +441,35 @@ describe('rocks in a match', () => {
     expect(replay.match).toEqual(s.match)
     expect(replay.player).toEqual(s.player)
     expect(replay.ai).toEqual(s.ai)
+    expect(replay.wormSign).toEqual(s.wormSign)
+  })
+
+  it('replays reproduce every worm sign and strike line from the seed, across many matches', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let s = newGame(fleetFor(seed), seed)
+      s = playQuietRounds(s, 3 * WORM_INTERVAL)
+      const worms = s.match.events.filter((e) => e.type !== 'shot')
+      expect(worms.length).toBeGreaterThanOrEqual(4)
+      let replay = newGame(s.match.fleets.player, seed, { rocks: s.match.rocks })
+      for (const e of s.match.events) {
+        if (e.type !== 'shot') continue
+        replay = must(e.by === 'player' ? playerFire(replay, e.coord) : aiFire(replay, e.coord))
+      }
+      expect(replay.match.events).toEqual(s.match.events)
+      expect(wormRecordErrors(replay.match)).toEqual([])
+    }
+  })
+
+  it('flags a record whose worm strike landed on the wrong board', () => {
+    let s = newGame(fleetFor(5), 5)
+    s = playQuietRounds(s, WORM_INTERVAL)
+    const events = s.match.events.map((e) =>
+      e.type === 'worm-strike' && e.by === 'player' ? { ...e, target: 'player' as const } : e,
+    )
+    const bad = events.findIndex((e) => e.type === 'worm-strike' && e.by === 'player')
+    const errors = wormRecordErrors({ ...s.match, events })
+    expect(errors).not.toEqual([])
+    expect(errors[0]).toBe(`unexpected worm strike by player on player (event ${bad})`)
   })
 })
 

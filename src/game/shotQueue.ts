@@ -1,5 +1,6 @@
 import type { GameEvent, Phase, Winner } from './game'
 import type { Coord, ShotResult, Side } from './types'
+import { sameCoord } from './board'
 
 /** Visual impact category for a landed projectile. */
 export type ImpactKind = 'ship' | 'sand' | 'rock'
@@ -10,8 +11,24 @@ export type ImpactKind = 'ship' | 'sand' | 'rock'
  */
 export type ShotAnimPhase = 'flight' | 'impact' | 'sinking'
 
+/**
+ * A worm strike plays in three phases: sand ripples run toward the line while the rumble builds
+ * ('approach'), the screen shakes as the worm surfaces and sweeps the 3 cells with a roar
+ * ('surface'), and it sinks back while the damage shows ('submerge').
+ */
+export type WormAnimPhase = 'approach' | 'surface' | 'submerge'
+
 export type QueueSound =
-  'launch' | 'hit' | 'miss' | 'rock' | 'sink' | 'wormWarning' | 'wormAttack' | 'win' | 'lose'
+  | 'launch'
+  | 'hit'
+  | 'miss'
+  | 'rock'
+  | 'sink'
+  | 'wormWarning'
+  | 'wormApproach'
+  | 'wormAttack'
+  | 'win'
+  | 'lose'
 
 export type ShotQueueItem =
   | {
@@ -27,12 +44,20 @@ export type ShotQueueItem =
   | {
       readonly kind: 'worm-warning'
       readonly id: number
+      /** The board the worm sign is on. */
+      readonly target: Side
       readonly line: readonly Coord[]
     }
   | {
       readonly kind: 'worm-strike'
       readonly id: number
+      readonly target: Side
       readonly line: readonly Coord[]
+      /** Ship cells the worm damages. They stay hidden until the worm has swept past them. */
+      readonly hits: readonly Coord[]
+      /** True if the strike sinks a ship: the sinking sound plays as the worm submerges. */
+      readonly sinks: boolean
+      readonly phase: WormAnimPhase
     }
   | {
       readonly kind: 'game-over'
@@ -54,8 +79,11 @@ export type QueueStep = {
 /** Flight duration in milliseconds (within the 400–700 ms spec). */
 export const FLIGHT_MS = 420
 export const IMPACT_MS = 220
-export const WORM_WARNING_MS = 350
-export const WORM_STRIKE_MS = 480
+/** Worm sign: the banner and tremor. */
+export const WORM_WARNING_MS = 1000
+export const WORM_APPROACH_MS = 900
+export const WORM_SURFACE_MS = 1100
+export const WORM_SUBMERGE_MS = 500
 export const GAME_OVER_MS = 280
 /**
  * How long a sinking shot's impact lasts: the length of the hit explosion
@@ -70,6 +98,8 @@ export const SINKING_MS = 650
 export const REDUCED_FLIGHT_MS = 90
 export const REDUCED_IMPACT_MS = 140
 export const REDUCED_WORM_MS = 220
+/** Reduced motion: a flash and one ripple ring per phase, with no shake or sweep. */
+export const REDUCED_WORM_PHASE_MS = 250
 export const REDUCED_GAME_OVER_MS = 140
 export const REDUCED_SINKING_MS = 250
 
@@ -144,7 +174,12 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
     case 'worm-warning':
       return reducedMotion ? REDUCED_WORM_MS : WORM_WARNING_MS
     case 'worm-strike':
-      return reducedMotion ? REDUCED_WORM_MS : WORM_STRIKE_MS
+      if (item.phase === 'submerge' && item.sinks) {
+        return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
+      }
+      if (reducedMotion) return REDUCED_WORM_PHASE_MS
+      if (item.phase === 'approach') return WORM_APPROACH_MS
+      return item.phase === 'surface' ? WORM_SURFACE_MS : WORM_SUBMERGE_MS
     case 'game-over':
       return reducedMotion ? REDUCED_GAME_OVER_MS : GAME_OVER_MS
   }
@@ -157,7 +192,7 @@ function startSoundFor(item: ShotQueueItem): QueueSound {
     case 'worm-warning':
       return 'wormWarning'
     case 'worm-strike':
-      return 'wormAttack'
+      return 'wormApproach'
     case 'game-over':
       return item.winner === 'player' ? 'win' : 'lose'
   }
@@ -177,9 +212,17 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         phase: 'flight',
       }
     case 'worm-warning':
-      return { kind: 'worm-warning', id, line: event.line }
+      return { kind: 'worm-warning', id, target: event.target, line: event.line }
     case 'worm-strike':
-      return { kind: 'worm-strike', id, line: event.line }
+      return {
+        kind: 'worm-strike',
+        id,
+        target: event.target,
+        line: event.line,
+        hits: event.hits.map((h) => h.coord),
+        sinks: event.sunk.length > 0,
+        phase: 'approach',
+      }
     case 'game-over':
       return { kind: 'game-over', id, winner: event.winner }
   }
@@ -214,8 +257,9 @@ export function enqueueEvents(queue: ShotQueueState, events: readonly GameEvent[
 /**
  * Advances the active item when its current phase finishes.
  * A shot in `'flight'` transitions to `'impact'` and emits its landing sound. A sinking shot then
- * moves from `'impact'` to `'sinking'` and emits the sinking sound. Any other active item completes
- * and promotes the next pending item.
+ * moves from `'impact'` to `'sinking'` and emits the sinking sound. A worm strike moves from
+ * `'approach'` to `'surface'` (attack roar) to `'submerge'` (sinking sound if it sank a ship). Any
+ * other active item completes and promotes the next pending item.
  */
 export function advanceQueue(queue: ShotQueueState): QueueStep {
   const { active, pending, nextId } = queue
@@ -233,6 +277,13 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
       sound: SINKING_SOUND,
     }
   }
+  if (active.kind === 'worm-strike' && active.phase !== 'submerge') {
+    const surfacing = active.phase === 'approach'
+    return {
+      state: { active: { ...active, phase: surfacing ? 'surface' : 'submerge' }, pending, nextId },
+      sound: surfacing ? 'wormAttack' : active.sinks ? SINKING_SOUND : null,
+    }
+  }
   const [next, ...rest] = pending
   if (!next) {
     return {
@@ -244,4 +295,39 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
     state: { active: next, pending: rest, nextId },
     sound: startSoundFor(next),
   }
+}
+
+const queuedItems = (queue: ShotQueueState): readonly ShotQueueItem[] =>
+  queue.active ? [queue.active, ...queue.pending] : queue.pending
+
+/** A worm strike that has not yet swept its line: still approaching or surfacing, or queued. */
+const isStrikeUnswept = (item: ShotQueueItem, target: Side): boolean =>
+  item.kind === 'worm-strike' && item.target === target && item.phase !== 'submerge'
+
+/** True while a queued worm strike on `target` will damage `coord` but has not swept past it yet. */
+export function isWormHitPending(queue: ShotQueueState, target: Side, coord: Coord): boolean {
+  return queuedItems(queue).some(
+    (item) =>
+      isStrikeUnswept(item, target) &&
+      item.kind === 'worm-strike' &&
+      item.hits.some((hit) => sameCoord(hit, coord)),
+  )
+}
+
+/**
+ * The worm-sign line to draw on `target`'s board, given the game's current sign. A sign appears
+ * when its warning starts playing, and stays until the worm has swept the line.
+ */
+export function shownWormSign(
+  queue: ShotQueueState,
+  sign: readonly Coord[] | null,
+  target: Side,
+): readonly Coord[] | null {
+  const items = queuedItems(queue)
+  const strike = items.find((item) => isStrikeUnswept(item, target))
+  if (strike?.kind === 'worm-strike') return strike.line
+  const warningQueued = queue.pending.some(
+    (item) => item.kind === 'worm-warning' && item.target === target,
+  )
+  return warningQueued ? null : sign
 }

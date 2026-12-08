@@ -103,41 +103,48 @@ describe('sunk reveal timing', () => {
     expect(ids(revealedSunkShips(sunkBoard, 'ai', [shot]))).toEqual(['ornithopter'])
   })
 
-  it('a worm kill reveals the ship only after the worm strike plays, on each board it sank', () => {
+  it('a worm kill reveals the ship only once the worm has swept the line and submerges', () => {
     const wormed = boardWith([orni], line)
     const events: GameEvent[] = [
-      { type: 'shot', by: 'ai', coord: { r: 9, c: 9 }, result: 'miss' },
+      { type: 'shot', by: 'player', coord: { r: 9, c: 9 }, result: 'miss' },
       {
         type: 'worm-strike',
+        by: 'player',
+        target: 'ai',
         line,
         hits: [
-          { side: 'player', coord: { r: 0, c: 0 }, ship: orni },
-          { side: 'player', coord: { r: 0, c: 1 }, ship: orni },
+          { side: 'ai', coord: { r: 0, c: 0 }, ship: orni },
           { side: 'ai', coord: { r: 0, c: 1 }, ship: orni },
         ],
-        sunk: [
-          { side: 'player', ship: orni },
-          { side: 'ai', ship: orni },
-        ],
+        sunk: [{ side: 'ai', ship: orni }],
       },
     ]
     let q = queueOf(events)
-    const shown = (side: 'player' | 'ai') =>
-      ids(revealedSunkShips(wormed, side, unplayedEvents(events, q)))
-    expect(shown('player')).toEqual([])
-    expect(shown('ai')).toEqual([])
+    const shown = () => ids(revealedSunkShips(wormed, 'ai', unplayedEvents(events, q)))
+    expect(shown()).toEqual([])
     q = advanceQueue(advanceQueue(q).state).state
-    expect(q.active?.kind).toBe('worm-strike')
-    expect(shown('player')).toEqual([])
-    expect(shown('ai')).toEqual([])
+    expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'approach' })
+    expect(shown()).toEqual([])
     q = advanceQueue(q).state
-    expect(shown('player')).toEqual(['ornithopter'])
-    expect(shown('ai')).toEqual(['ornithopter'])
+    expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'surface' })
+    expect(shown()).toEqual([])
+    const submerge = advanceQueue(q)
+    q = submerge.state
+    expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'submerge' })
+    expect(submerge.sound).toBe('sink')
+    expect(shown()).toEqual(['ornithopter'])
   })
 
   it('a later worm passing over an old wreck does not hide it again', () => {
     const wreck = boardWith([orni], cellsOf(orni))
-    const harmless: GameEvent = { type: 'worm-strike', line, hits: [], sunk: [] }
+    const harmless: GameEvent = {
+      type: 'worm-strike',
+      by: 'ai',
+      target: 'player',
+      line,
+      hits: [],
+      sunk: [],
+    }
     expect(ids(revealedSunkShips(wreck, 'player', [harmless]))).toEqual(['ornithopter'])
   })
 
@@ -146,7 +153,8 @@ describe('sunk reveal timing', () => {
     let last: GameEvent[] = []
     for (let i = 0; i < WORM_INTERVAL; i++) {
       s = must(playerFire(s, { r: 9, c: i }))
-      if (i === WORM_INTERVAL - 1) s = { ...s, pendingWorm: line }
+      // The AI's 5th move strikes the player's board: aim its called line at the last ship.
+      if (i === WORM_INTERVAL - 1) s = { ...s, wormSign: { ...s.wormSign, player: line } }
       const res = aiFire(s, { r: 9, c: i })
       if (!res.ok) throw new Error(res.reason)
       s = res.state
@@ -157,10 +165,13 @@ describe('sunk reveal timing', () => {
 
     let q = queueOf(last)
     const shown = () => ids(revealedSunkShips(s.player, 'player', unplayedEvents(s.events, q)))
-    while (q.active && q.active.kind !== 'game-over') {
+    while (q.active && !(q.active.kind === 'worm-strike' && q.active.phase === 'submerge')) {
       expect(shown()).toEqual([])
       q = advanceQueue(q).state
     }
+    expect(shown()).toEqual(['o'])
+    q = advanceQueue(q).state
+    expect(q.active?.kind).toBe('game-over')
     expect(shown()).toEqual(['o'])
     q = advanceQueue(q).state
     expect(isQueueBusy(q)).toBe(false)

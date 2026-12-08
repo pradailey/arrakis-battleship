@@ -17,6 +17,14 @@ import {
   SINKING_MS,
   SINKING_SOUND,
   shotSoundFor,
+  isWormHitPending,
+  REDUCED_WORM_MS,
+  REDUCED_WORM_PHASE_MS,
+  shownWormSign,
+  WORM_APPROACH_MS,
+  WORM_SUBMERGE_MS,
+  WORM_SURFACE_MS,
+  WORM_WARNING_MS,
 } from './shotQueue'
 import type { QueueSound, QueueStep, ShotQueueState } from './shotQueue'
 
@@ -118,6 +126,8 @@ describe('shotQueue', () => {
       shot('ai', 1, 1, 'sunk'),
       {
         type: 'worm-strike',
+        by: 'player',
+        target: 'ai',
         line: [
           { r: 5, c: 0 },
           { r: 5, c: 1 },
@@ -135,7 +145,13 @@ describe('shotQueue', () => {
     while (step.state.active) {
       sounds.push(step.sound)
       const a = step.state.active
-      phases.push(a.kind === 'shot' ? `shot:${a.phase}:${a.impact}` : a.kind)
+      phases.push(
+        a.kind === 'shot'
+          ? `shot:${a.phase}:${a.impact}`
+          : a.kind === 'worm-strike'
+            ? `worm:${a.phase}`
+            : a.kind,
+      )
       step = advanceQueue(step.state)
     }
 
@@ -143,10 +159,12 @@ describe('shotQueue', () => {
       'shot:flight:ship',
       'shot:impact:ship',
       'shot:sinking:ship',
-      'worm-strike',
+      'worm:approach',
+      'worm:surface',
+      'worm:submerge',
       'game-over',
     ])
-    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormAttack', 'lose'])
+    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormApproach', 'wormAttack', null, 'lose'])
   })
 
   it('locks input during flight, impact, worm events, and AI turn, then unlocks on idle player turn', () => {
@@ -157,7 +175,7 @@ describe('shotQueue', () => {
 
     const flying = enqueueEvents(empty, [
       shot('ai', 3, 3, 'miss'),
-      { type: 'worm-warning', line: [{ r: 0, c: 0 }] },
+      { type: 'worm-warning', by: 'ai', target: 'player', line: [{ r: 0, c: 0 }] },
     ]).state
     // Even though game logic already advanced to player-turn, input stays locked while animating.
     expect(isInputLocked(flying, 'player-turn')).toBe(true)
@@ -269,5 +287,102 @@ describe('hit and sink sound sequence', () => {
       const hitBefore = Math.max(...at('hit').filter((h) => h < t))
       expect(t - hitBefore).toBe(SINK_DELAY_MS)
     }
+  })
+})
+
+describe('worm in the queue', () => {
+  const line = [
+    { r: 4, c: 2 },
+    { r: 4, c: 3 },
+    { r: 4, c: 4 },
+  ]
+  const o = {
+    id: 'o',
+    name: 'Ornithopter',
+    size: 2,
+    origin: { r: 4, c: 3 },
+    orientation: 'h' as const,
+  }
+  const warning: GameEvent = { type: 'worm-warning', by: 'ai', target: 'player', line }
+  const strike = (sinks: boolean): GameEvent => ({
+    type: 'worm-strike',
+    by: 'ai',
+    target: 'player',
+    line,
+    hits: [
+      { side: 'player', coord: { r: 4, c: 3 }, ship: o },
+      { side: 'player', coord: { r: 4, c: 4 }, ship: o },
+    ],
+    sunk: sinks ? [{ side: 'player', ship: o }] : [],
+  })
+
+  it('plays sign, approach rumble, surfacing roar and submerge, with input locked throughout', () => {
+    const { log, endedAt } = playOut([warning, shot('player', 0, 0, 'miss'), strike(true)])
+    expect(log.map((e) => e.sound)).toEqual([
+      'wormWarning',
+      'launch',
+      'miss',
+      'wormApproach',
+      'wormAttack',
+      'sink',
+    ])
+    const wormAt = (sound: QueueSound) => log.find((e) => e.sound === sound)!.at
+    expect(wormAt('wormAttack') - wormAt('wormApproach')).toBe(WORM_APPROACH_MS)
+    expect(wormAt('sink') - wormAt('wormAttack')).toBe(WORM_SURFACE_MS)
+    expect(endedAt - wormAt('sink')).toBe(SINKING_MS)
+
+    let q = enqueueEvents(createShotQueue(), [strike(false)]).state
+    for (const phase of ['approach', 'surface', 'submerge']) {
+      expect(q.active).toMatchObject({ kind: 'worm-strike', phase })
+      expect(isInputLocked(q, 'player-turn')).toBe(true)
+      q = advanceQueue(q).state
+    }
+    expect(isInputLocked(q, 'player-turn')).toBe(false)
+  })
+
+  it('times the full animation, and a much shorter flash-and-ripple under reduced motion', () => {
+    const full = playOut([warning, strike(false)])
+    const reduced = playOut([warning, strike(false)], true)
+    expect(full.endedAt).toBe(
+      WORM_WARNING_MS + WORM_APPROACH_MS + WORM_SURFACE_MS + WORM_SUBMERGE_MS,
+    )
+    expect(reduced.endedAt).toBe(REDUCED_WORM_MS + 3 * REDUCED_WORM_PHASE_MS)
+    expect(reduced.endedAt * 3).toBeLessThan(full.endedAt)
+    expect(reduced.log.map((e) => e.sound)).toEqual(full.log.map((e) => e.sound))
+  })
+
+  it('hides the cells the worm hits until it has swept them, and only on its target board', () => {
+    let q = enqueueEvents(createShotQueue(), [shot('player', 9, 9, 'miss'), strike(false)]).state
+    const hidden = () => isWormHitPending(q, 'player', { r: 4, c: 3 })
+    expect(hidden()).toBe(true)
+    expect(isWormHitPending(q, 'ai', { r: 4, c: 3 })).toBe(false)
+    expect(isWormHitPending(q, 'player', { r: 4, c: 2 })).toBe(false)
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ phase: 'approach' })
+    expect(hidden()).toBe(true)
+    q = advanceQueue(q).state
+    expect(hidden()).toBe(true)
+    q = advanceQueue(q).state
+    expect(q.active).toMatchObject({ phase: 'submerge' })
+    expect(hidden()).toBe(false)
+  })
+
+  it('draws worm sign on the right board from when its banner plays until the worm sweeps it', () => {
+    let q = enqueueEvents(createShotQueue(), [shot('ai', 0, 0, 'miss'), warning]).state
+    // The sign is in the game state, but its warning has not played yet.
+    expect(shownWormSign(q, line, 'player')).toBeNull()
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active?.kind).toBe('worm-warning')
+    expect(shownWormSign(q, line, 'player')).toEqual(line)
+    expect(shownWormSign(q, null, 'ai')).toBeNull()
+    q = advanceQueue(q).state
+    expect(shownWormSign(q, line, 'player')).toEqual(line)
+
+    // The strike clears the sign from the game state at once, but the ring stays until the sweep.
+    q = enqueueEvents(q, [strike(false)]).state
+    expect(shownWormSign(q, null, 'player')).toEqual(line)
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ phase: 'submerge' })
+    expect(shownWormSign(q, null, 'player')).toBeNull()
   })
 })

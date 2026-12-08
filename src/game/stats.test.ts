@@ -86,6 +86,8 @@ describe('match stats', () => {
       {
         type: 'worm-strike',
         round: 5,
+        by: 'ai',
+        target: 'player',
         line: [
           { r: 6, c: 5 },
           { r: 7, c: 5 },
@@ -94,8 +96,19 @@ describe('match stats', () => {
         hits: [
           { side: 'player', coord: { r: 6, c: 5 } },
           { side: 'player', coord: { r: 7, c: 5 } },
-          { side: 'ai', coord: { r: 7, c: 0 } },
         ],
+      },
+      {
+        type: 'worm-strike',
+        round: 5,
+        by: 'player',
+        target: 'ai',
+        line: [
+          { r: 7, c: 0 },
+          { r: 7, c: 1 },
+          { r: 7, c: 2 },
+        ],
+        hits: [{ side: 'ai', coord: { r: 7, c: 0 } }],
       },
     ]
     const rec = record(events)

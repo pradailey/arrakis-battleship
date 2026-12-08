@@ -34,9 +34,11 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <section className="help__worm">
           <h3>Beware the sandworm</h3>
           <p>
-            Every {WORM_INTERVAL} rounds a sandworm swallows a line of 3 cells. Any ship in that
-            line takes damage, yours or the enemy’s. You get one round of warning: the cells pulse
-            and you hear a low rumble.
+            Every {WORM_INTERVAL}th move a team makes, shots and special attacks alike, calls a
+            sandworm onto the board that team attacks. It swallows a line of 3 cells: every ship
+            segment in the line is hit, and boulders are left alone. The move before, worm sign
+            appears: the board trembles, the 3 cells pulse and the log names the row. Keep count,
+            because the enemy’s worm comes for your fleet the same way.
           </p>
         </section>
         <section>

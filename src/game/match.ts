@@ -5,10 +5,14 @@ import type { Coord, PlacedShip, ShotResult, Side } from './types'
 /** One entry in the ordered replay log. `round` is the round the event happened in. */
 export type MatchEvent =
   | { type: 'shot'; round: number; by: Side; coord: Coord; result: ShotResult }
-  | { type: 'worm-warning'; round: number; line: readonly Coord[] }
+  /** Worm sign called by team `by`, whose next move strikes `line` on the `target` board. */
+  | { type: 'worm-warning'; round: number; by: Side; target: Side; line: readonly Coord[] }
+  /** The strike earned by team `by` on the `target` board (always `by`'s opponent). */
   | {
       type: 'worm-strike'
       round: number
+      by: Side
+      target: Side
       line: readonly Coord[]
       hits: readonly { side: Side; coord: Coord }[]
     }

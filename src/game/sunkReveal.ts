@@ -17,14 +17,18 @@ export const endHoldMs = (reducedMotion: boolean): number =>
  * Game events whose animation has not finished yet. Every event is queued in order, so the active
  * item plus the pending ones are always the tail of the event log. A shot in its impact phase
  * still counts: the reveal waits until the explosion is over. A sinking shot in its `'sinking'`
- * phase no longer counts, so the wreck is revealed as the sinking sound starts.
+ * phase, and a worm strike in its `'submerge'` phase, no longer count, so the wreck is revealed as
+ * the sinking sound starts.
  */
 export function unplayedEvents(
   events: readonly GameEvent[],
   queue: ShotQueueState,
 ): readonly GameEvent[] {
   const { active } = queue
-  const playing = active !== null && !(active.kind === 'shot' && active.phase === 'sinking')
+  const playing =
+    active !== null &&
+    !(active.kind === 'shot' && active.phase === 'sinking') &&
+    !(active.kind === 'worm-strike' && active.phase === 'submerge')
   const count = (playing ? 1 : 0) + queue.pending.length
   return count === 0 ? [] : events.slice(-count)
 }

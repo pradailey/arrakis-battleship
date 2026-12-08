@@ -24,6 +24,8 @@ export type SimResult = {
   /** Cells in the biggest merged boulder. */
   largestCluster: number
   hung: boolean
+  /** The match record, so the run can check that a replay reproduces it. */
+  match: GameState['match']
 }
 
 /** Upper bound on shots: each side can only fire at 100 cells. */
@@ -49,6 +51,7 @@ export function simulateGame(
     rocks: rocks.length,
     largestCluster: largestCluster(rocks),
     hung,
+    match: state.match,
   })
   for (let step = 0; step < MAX_STEPS; step++) {
     if (state.phase === 'over') return done(false)

@@ -2,10 +2,10 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
 import type { Board, Coord, PlacedShip } from '../game'
-import { boulderState, coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../game'
+import { boulderState, coordLabel, describeEvent, isRock, movesUntilStrike, shipAt } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
-import { isCoordInFlight } from '../game/shotQueue'
+import { isCoordInFlight, isWormHitPending, shownWormSign } from '../game/shotQueue'
 import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
@@ -19,6 +19,7 @@ import './GameScreen.css'
 import { ProjectileLayer } from './Projectile'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
+import { WormLayer } from './WormLayer'
 
 type Props = {
   ships: readonly PlacedShip[]
@@ -101,7 +102,10 @@ export function GameScreen(props: Props) {
   const ownBoardRef = useRef<HTMLElement | null>(null)
   const factions = matchFactions(props.faction ?? DEFAULT_FACTION)
   const labels = fleetLabels(factions.player)
-  const worm = useMemo(() => new Set((state.pendingWorm ?? []).map(keyOf)), [state.pendingWorm])
+  const aiSign = shownWormSign(queue, state.wormSign.ai, 'ai')
+  const playerSign = shownWormSign(queue, state.wormSign.player, 'player')
+  const wormOnAi = useMemo(() => new Set((aiSign ?? []).map(keyOf)), [aiSign])
+  const wormOnPlayer = useMemo(() => new Set((playerSign ?? []).map(keyOf)), [playerSign])
 
   const { onGameOver } = props
   useEffect(() => {
@@ -135,10 +139,28 @@ export function GameScreen(props: Props) {
   const lastPlayerShot = lastShotBy('player')
   const lastAiShot = lastShotBy('ai')
 
-  const log = useMemo(() => [...state.events].reverse().map(describeEvent), [state.events])
-  const latest = state.events.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
-  const strikeRound = Math.ceil(state.round / WORM_INTERVAL) * WORM_INTERVAL
-  const roundsToWorm = strikeRound - state.round
+  // A worm strike stays out of the log until the worm has swept its line, so it can't spoil it.
+  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike')
+  const logged =
+    firstUnswept < 0 ? state.events.length : state.events.length - unplayed.length + firstUnswept
+  const log = useMemo(
+    () => state.events.slice(0, logged).reverse().map(describeEvent),
+    [state.events, logged],
+  )
+  const latest = log.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
+  const wormStatus = (side: 'player' | 'ai') => {
+    const n = movesUntilStrike(state.moves[side])
+    return `${n} move${n === 1 ? '' : 's'}`
+  }
+  const active = queue.active
+  const wormItem = active?.kind === 'worm-warning' || active?.kind === 'worm-strike' ? active : null
+  const tremorOn = (side: 'player' | 'ai') =>
+    !reducedMotion &&
+    wormItem?.target === side &&
+    (wormItem.kind === 'worm-warning' || wormItem.phase === 'approach')
+  const quake = !reducedMotion && wormItem?.kind === 'worm-strike' && wormItem.phase === 'surface'
+  const signSide = wormItem?.target ?? (playerSign ? 'player' : aiSign ? 'ai' : null)
+  const signOn = signSide === 'player' ? 'your dunes' : signSide === 'ai' ? 'the enemy dunes' : null
   const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
     board.ships.length - revealed.length
   const canFire = !inputLocked
@@ -146,11 +168,15 @@ export function GameScreen(props: Props) {
     ? 'Your turn.'
     : state.phase === 'over' && !busy
       ? ''
-      : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
-        ? queue.active.by === 'player'
-          ? 'Shot in flight…'
-          : 'Incoming fire…'
-        : 'Enemy is aiming…'
+      : wormItem
+        ? wormItem.kind === 'worm-warning'
+          ? 'Worm sign!'
+          : 'The worm rises…'
+        : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
+          ? queue.active.by === 'player'
+            ? 'Shot in flight…'
+            : 'Incoming fire…'
+          : 'Enemy is aiming…'
 
   return (
     <div
@@ -165,10 +191,10 @@ export function GameScreen(props: Props) {
           </SoundButton>
           <div className="game__status">
             <span>Round {state.round}</span>
-            <span className={state.pendingWorm ? 'worm-alert' : ''}>
-              {state.pendingWorm
-                ? 'Worm sign! It rises after this round.'
-                : `Worm in ${roundsToWorm + 1} rounds`}
+            <span className={signOn ? 'worm-alert' : ''} data-testid="worm-status">
+              {signOn
+                ? `Worm sign on ${signOn}!`
+                : `Your worm in ${wormStatus('player')}, enemy's in ${wormStatus('ai')}`}
             </span>
           </div>
           <div className="header-audio">
@@ -209,10 +235,10 @@ export function GameScreen(props: Props) {
         </p>
 
         {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
-        <div className="game__boards" ref={boardsRef}>
+        <div className={`game__boards${quake ? ' game__boards--quake' : ''}`} ref={boardsRef}>
           <section
             ref={enemyBoardRef}
-            className="board board--enemy"
+            className={`board board--enemy${tremorOn('ai') ? ' board--tremor' : ''}`}
             aria-label="Enemy dunes"
             data-faction={factions.ai}
             style={factionCssVars(factions.ai) as CSSProperties}
@@ -229,9 +255,9 @@ export function GameScreen(props: Props) {
                   state.ai,
                   c,
                   false,
-                  worm,
+                  wormOnAi,
                   lastPlayerShot,
-                  isCoordInFlight(queue, 'ai', c),
+                  isCoordInFlight(queue, 'ai', c) || isWormHitPending(queue, 'ai', c),
                   revealedAiIds,
                 )
               }
@@ -242,7 +268,7 @@ export function GameScreen(props: Props) {
           <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire} />
           <section
             ref={ownBoardRef}
-            className="board board--own"
+            className={`board board--own${tremorOn('player') ? ' board--tremor' : ''}`}
             aria-label="Your dunes"
             data-faction={factions.player}
             style={factionCssVars(factions.player) as CSSProperties}
@@ -266,15 +292,22 @@ export function GameScreen(props: Props) {
                   state.player,
                   c,
                   true,
-                  worm,
+                  wormOnPlayer,
                   lastAiShot,
-                  isCoordInFlight(queue, 'player', c),
+                  isCoordInFlight(queue, 'player', c) || isWormHitPending(queue, 'player', c),
                   revealedPlayerIds,
                 )
               }
             />
           </section>
           <BattleLog entries={log} />
+          <WormLayer
+            active={queue.active}
+            reducedMotion={reducedMotion}
+            containerRef={boardsRef}
+            enemyBoardRef={enemyBoardRef}
+            ownBoardRef={ownBoardRef}
+          />
           <ProjectileLayer
             active={queue.active}
             factions={factions}
