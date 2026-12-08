@@ -70,15 +70,6 @@
   place-items: center;
 }
 
-.gallery__hit {
-  width: 55%;
-  height: 55%;
-  border-radius: 50%;
-  background: #fff1cf;
-  border: 2px solid #5b1d05;
-  box-shadow: 0 0 0 2px #e8461e;
-}
-
 .gallery__row {
   display: flex;
   flex-wrap: wrap;
