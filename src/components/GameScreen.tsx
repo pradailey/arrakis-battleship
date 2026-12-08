@@ -23,6 +23,7 @@ import {
   isPowerCellPending,
   isWormHitPending,
   shownWormSign,
+  turnLabel,
 } from '../game/shotQueue'
 import { endHoldMs, loggedEvents, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
@@ -279,21 +280,7 @@ export function GameScreen(props: Props) {
     isWormHitPending(queue, side, c) ||
     isPowerCellPending(queue, side, c)
 
-  const turnLabel = canFire
-    ? 'Your turn.'
-    : state.phase === 'over' && !busy
-      ? ''
-      : playing
-        ? `${playing.by === 'player' ? '' : 'Enemy '}${POWERS[playing.power].name}!`
-        : wormItem
-          ? wormItem.kind === 'worm-warning'
-            ? 'Worm sign!'
-            : 'The worm rises…'
-          : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
-            ? queue.active.by === 'player'
-              ? 'Shot in flight…'
-              : 'Incoming fire…'
-            : 'Enemy is aiming…'
+  const turnText = turnLabel(queue, { canFire, over: state.phase === 'over' && !busy })
 
   return (
     <div
@@ -346,7 +333,7 @@ export function GameScreen(props: Props) {
         {/* The battle log announces each shot, so the live status here only carries the turn. */}
         <p className="game__turn">
           <strong role="status" aria-live="polite">
-            {turnLabel}
+            {turnText}
           </strong>{' '}
           {latest}
         </p>
