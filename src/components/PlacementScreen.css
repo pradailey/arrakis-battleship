@@ -64,6 +64,13 @@
   color: var(--ink);
 }
 
+.placement-guide__tip {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 /* ---------- Grid ship art overlay ---------- */
 .placement__board-col {
   display: flex;
