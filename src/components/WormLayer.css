@@ -1,0 +1,294 @@
+.worm-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+  --worm-sand-light: #f2c879;
+  --worm-sand-dark: #8a5a2b;
+}
+
+/* ---------- Worm sign banner ---------- */
+.worm-sign {
+  position: absolute;
+  left: var(--worm-grid-x);
+  top: var(--worm-grid-y);
+  transform: translate(-50%, -50%);
+  max-width: calc(var(--worm-grid-w) - 1rem);
+  padding: 0.55rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  border: 2px solid var(--theme-worm-ring, #ff5a2a);
+  border-radius: 10px;
+  background: rgb(26 14 6 / 88%);
+  color: #ffd9a6;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  box-shadow: 0 0 24px rgb(255 90 42 / 45%);
+  animation: worm-sign-in var(--worm-ms) ease-out both;
+}
+
+.worm-sign strong {
+  font-size: 1.25rem;
+  color: #ff8a5a;
+}
+
+.worm-sign span {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+@keyframes worm-sign-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.worm-layer--reduced .worm-sign {
+  animation-name: worm-fade;
+}
+
+@keyframes worm-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Approach: ripples run across the sand toward the line ---------- */
+.worm-ripple {
+  position: absolute;
+  left: var(--worm-from-x);
+  top: var(--worm-from-y);
+  width: calc(var(--worm-cell) * 1.6);
+  height: calc(var(--worm-cell) * 1.6);
+  margin: calc(var(--worm-cell) * -0.8) 0 0 calc(var(--worm-cell) * -0.8);
+  border-radius: 50%;
+  border: 3px solid var(--worm-sand-light);
+  box-shadow:
+    0 0 0 4px rgb(138 90 43 / 35%),
+    inset 0 0 10px rgb(242 200 121 / 50%);
+  opacity: 0;
+  animation: worm-ripple calc(var(--worm-ms) * 0.7) ease-in forwards;
+}
+
+@keyframes worm-ripple {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4, 0.25);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.2;
+    transform: translate(var(--worm-dx), var(--worm-dy)) scale(1.4, 0.9);
+  }
+}
+
+/* Reduced motion: one ring at the line instead of the moving ripples. */
+.worm-ring {
+  position: absolute;
+  left: var(--worm-mid-x);
+  top: var(--worm-mid-y);
+  width: var(--worm-span);
+  height: var(--worm-span);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid var(--worm-sand-light);
+  animation: worm-fade var(--worm-ms) linear both;
+}
+
+/* ---------- Disturbed sand over the 3 cells ---------- */
+.worm-sand {
+  position: absolute;
+  left: var(--worm-mid-x);
+  top: var(--worm-mid-y);
+  width: calc(var(--worm-span) + var(--worm-cell) * 0.3);
+  height: calc(var(--worm-cell) * 1.15);
+  transform: translate(-50%, -50%) rotate(var(--worm-angle));
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(255 214 150 / 85%) 0%,
+    rgb(196 132 64 / 70%) 55%,
+    rgb(138 90 43 / 0%) 100%
+  );
+}
+
+.worm-sand--surface {
+  animation: worm-sand-boil calc(var(--worm-ms) / 4) ease-in-out infinite alternate;
+}
+
+.worm-sand--submerge {
+  animation: worm-fade-out var(--worm-ms) ease-out forwards;
+}
+
+@keyframes worm-sand-boil {
+  from {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) rotate(var(--worm-angle)) scale(0.96, 0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--worm-angle)) scale(1.04, 1.1);
+  }
+}
+
+@keyframes worm-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: the line flashes once, with no boil, worm or shake. */
+.worm-layer--reduced .worm-sand--surface {
+  animation: worm-flash var(--worm-ms) ease-out both;
+}
+
+@keyframes worm-flash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+    background: rgb(255 236 200 / 95%);
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- The worm: surfaces at the start of the line, sweeps it, and dives ---------- */
+.worm {
+  --worm-w: calc(var(--worm-cell) * 2.8);
+  --worm-h: calc(var(--worm-w) * 0.3);
+  position: absolute;
+  left: var(--worm-x);
+  top: var(--worm-y);
+  width: var(--worm-w);
+  height: var(--worm-h);
+  /* The maw (86% along the drawing) sits on the cell being swept. */
+  margin-left: calc(var(--worm-w) * -0.8625);
+  margin-top: calc(var(--worm-h) * -0.5);
+  transform-origin: 86.25% 50%;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 55%));
+}
+
+.worm--surface {
+  animation: worm-surface var(--worm-ms) cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
+}
+
+.worm--submerge {
+  animation: worm-submerge var(--worm-ms) ease-in forwards;
+}
+
+@keyframes worm-surface {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--worm-angle)) translateX(0) scale(0.2);
+  }
+  20% {
+    opacity: 1;
+    transform: rotate(var(--worm-angle)) translateX(0) scale(1.1);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: rotate(var(--worm-angle)) translateX(var(--worm-travel)) scale(1);
+  }
+}
+
+@keyframes worm-submerge {
+  from {
+    opacity: 1;
+    transform: rotate(var(--worm-angle)) translateX(var(--worm-travel)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--worm-angle))
+      translateX(calc(var(--worm-travel) + var(--worm-cell) * 0.6)) scale(0.3);
+  }
+}
+
+.worm__svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.worm__hide {
+  fill: #b98a52;
+  stroke: #5e3b1c;
+  stroke-width: 2;
+}
+
+.worm__ridge {
+  fill: none;
+  stroke: #6d4524;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.worm__lip {
+  fill: #8f5f35;
+  stroke: #4a2c12;
+  stroke-width: 2;
+}
+
+.worm__maw {
+  fill: #2a1208;
+}
+
+.worm__tooth {
+  fill: #f6e7c8;
+}
+
+/* ---------- Tremor and shake ---------- */
+.board--tremor .grid-wrap {
+  animation: worm-tremor 140ms linear infinite;
+}
+
+.game__boards--quake {
+  animation: worm-quake 90ms linear 8;
+}
+
+@keyframes worm-tremor {
+  25% {
+    transform: translate(1px, 0);
+  }
+  75% {
+    transform: translate(-1px, 1px);
+  }
+}
+
+@keyframes worm-quake {
+  25% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(3px, -3px);
+  }
+  75% {
+    transform: translate(-2px, -1px);
+  }
+}

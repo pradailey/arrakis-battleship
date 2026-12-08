@@ -19,6 +19,7 @@ import './GameScreen.css'
 import { ProjectileLayer } from './Projectile'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
+import { WormLayer } from './WormLayer'
 
 type Props = {
   ships: readonly PlacedShip[]
@@ -151,7 +152,15 @@ export function GameScreen(props: Props) {
     const n = movesUntilStrike(state.moves[side])
     return `${n} move${n === 1 ? '' : 's'}`
   }
-  const signOn = playerSign ? 'your dunes' : aiSign ? 'the enemy dunes' : null
+  const active = queue.active
+  const wormItem = active?.kind === 'worm-warning' || active?.kind === 'worm-strike' ? active : null
+  const tremorOn = (side: 'player' | 'ai') =>
+    !reducedMotion &&
+    wormItem?.target === side &&
+    (wormItem.kind === 'worm-warning' || wormItem.phase === 'approach')
+  const quake = !reducedMotion && wormItem?.kind === 'worm-strike' && wormItem.phase === 'surface'
+  const signSide = wormItem?.target ?? (playerSign ? 'player' : aiSign ? 'ai' : null)
+  const signOn = signSide === 'player' ? 'your dunes' : signSide === 'ai' ? 'the enemy dunes' : null
   const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
     board.ships.length - revealed.length
   const canFire = !inputLocked
@@ -159,11 +168,15 @@ export function GameScreen(props: Props) {
     ? 'Your turn.'
     : state.phase === 'over' && !busy
       ? ''
-      : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
-        ? queue.active.by === 'player'
-          ? 'Shot in flight…'
-          : 'Incoming fire…'
-        : 'Enemy is aiming…'
+      : wormItem
+        ? wormItem.kind === 'worm-warning'
+          ? 'Worm sign!'
+          : 'The worm rises…'
+        : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
+          ? queue.active.by === 'player'
+            ? 'Shot in flight…'
+            : 'Incoming fire…'
+          : 'Enemy is aiming…'
 
   return (
     <div
@@ -222,10 +235,10 @@ export function GameScreen(props: Props) {
         </p>
 
         {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
-        <div className="game__boards" ref={boardsRef}>
+        <div className={`game__boards${quake ? ' game__boards--quake' : ''}`} ref={boardsRef}>
           <section
             ref={enemyBoardRef}
-            className="board board--enemy"
+            className={`board board--enemy${tremorOn('ai') ? ' board--tremor' : ''}`}
             aria-label="Enemy dunes"
             data-faction={factions.ai}
             style={factionCssVars(factions.ai) as CSSProperties}
@@ -255,7 +268,7 @@ export function GameScreen(props: Props) {
           <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire} />
           <section
             ref={ownBoardRef}
-            className="board board--own"
+            className={`board board--own${tremorOn('player') ? ' board--tremor' : ''}`}
             aria-label="Your dunes"
             data-faction={factions.player}
             style={factionCssVars(factions.player) as CSSProperties}
@@ -288,6 +301,13 @@ export function GameScreen(props: Props) {
             />
           </section>
           <BattleLog entries={log} />
+          <WormLayer
+            active={queue.active}
+            reducedMotion={reducedMotion}
+            containerRef={boardsRef}
+            enemyBoardRef={enemyBoardRef}
+            ownBoardRef={ownBoardRef}
+          />
           <ProjectileLayer
             active={queue.active}
             factions={factions}
