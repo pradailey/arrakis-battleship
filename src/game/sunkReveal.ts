@@ -28,7 +28,8 @@ export function unplayedEvents(
   const playing =
     active !== null &&
     !(active.kind === 'shot' && active.phase === 'sinking') &&
-    !(active.kind === 'worm-strike' && active.phase === 'submerge')
+    !(active.kind === 'worm-strike' && active.phase === 'submerge') &&
+    !(active.kind === 'power' && active.phase === 'sinking')
   const count = (playing ? 1 : 0) + queue.pending.length
   return count === 0 ? [] : events.slice(-count)
 }
@@ -40,6 +41,10 @@ function damagesShip(event: GameEvent, side: Side, ship: PlacedShip): boolean {
       return event.by !== side && cellsOf(ship).some((cell) => sameCoord(cell, event.coord))
     case 'worm-strike':
       return event.hits.some((hit) => hit.side === side && hit.ship.id === ship.id)
+    case 'power':
+      return event.by === side
+        ? event.friendly.some((hit) => hit.ship.id === ship.id)
+        : event.shots.some((shot) => shot.ship?.id === ship.id)
     case 'worm-warning':
     case 'game-over':
       return false

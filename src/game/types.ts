@@ -25,4 +25,6 @@ export type BoardView = readonly (readonly CellView[])[]
 
 /** 'rock': the shot struck a boulder and was wasted. Counts as a miss in stats. */
 export type ShotResult = 'miss' | 'hit' | 'sunk' | 'rock'
-export type InvalidReason = 'out-of-bounds' | 'repeat' | 'not-your-turn' | 'game-over'
+/** 'power-locked': the special is not unlocked yet. 'power-spent': it was already used. */
+export type InvalidReason =
+  'out-of-bounds' | 'repeat' | 'not-your-turn' | 'game-over' | 'power-locked' | 'power-spent'

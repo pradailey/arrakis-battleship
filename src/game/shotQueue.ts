@@ -1,4 +1,5 @@
 import type { GameEvent, Phase, Winner } from './game'
+import type { NormalWeaponId, PowerId } from './powers'
 import type { Coord, ShotResult, Side } from './types'
 import { sameCoord } from './board'
 
@@ -18,8 +19,25 @@ export type ShotAnimPhase = 'flight' | 'impact' | 'sinking'
  */
 export type WormAnimPhase = 'approach' | 'surface' | 'submerge'
 
+/**
+ * A special attack plays a cinematic beat (vignette, slow zoom and banner, with the stinger), a
+ * charge-up (the thumper's rhythm pulses, or the warship arriving and its beam charging), the
+ * strike itself (the worm erupting, or the beam sweeping), the impact on every cell, and, if it
+ * sank a ship, the wreck settling while the sinking sound plays.
+ */
+export type PowerAnimPhase = 'cinematic' | 'charge' | 'strike' | 'impact' | 'sinking'
+
 export type QueueSound =
   | 'launch'
+  | 'maulaLaunch'
+  | 'artilleryLaunch'
+  | 'powerStinger'
+  | 'thumperPulse'
+  | 'thumperRoar'
+  | 'thumperImpact'
+  | 'lasgunCharge'
+  | 'lasgunSweep'
+  | 'lasgunSizzle'
   | 'hit'
   | 'miss'
   | 'rock'
@@ -40,6 +58,26 @@ export type ShotQueueItem =
       readonly result: ShotResult
       readonly impact: ImpactKind
       readonly phase: ShotAnimPhase
+      /** The shooter's weapon: a fast Maula dart or a slower artillery arc. */
+      readonly weapon?: NormalWeaponId
+    }
+  | {
+      readonly kind: 'power'
+      readonly id: number
+      readonly by: Side
+      /** The board the attack is aimed at (the shooter's opponent). */
+      readonly target: Side
+      readonly power: PowerId
+      readonly center: Coord
+      readonly area: readonly Coord[]
+      /** New cells fired on the target board. They stay hidden until the impact phase. */
+      readonly shots: readonly Coord[]
+      /** The shooter's own ship cells the thumper's worm takes, hidden until impact too. */
+      readonly friendly: readonly Coord[]
+      readonly sinks: boolean
+      /** False when the match ended before the attack could land: only the beat plays. */
+      readonly landed: boolean
+      readonly phase: PowerAnimPhase
     }
   | {
       readonly kind: 'worm-warning'
@@ -76,8 +114,17 @@ export type QueueStep = {
   readonly sound: QueueSound | null
 }
 
-/** Flight duration in milliseconds (within the 400–700 ms spec). */
+/** Flight duration in milliseconds (within the 400–700 ms spec). A Maula dart flies this fast. */
 export const FLIGHT_MS = 420
+/** An artillery shell's slower, arcing flight. */
+export const ARTILLERY_FLIGHT_MS = 640
+/** Special attacks: the cinematic beat, the charge-up, the strike and the impact flash. */
+export const POWER_CINEMATIC_MS = 900
+export const POWER_CHARGE_MS = 1300
+export const POWER_STRIKE_MS = 1000
+export const POWER_IMPACT_MS = 600
+/** Reduced motion: each power phase is a short flash with no zoom, shake or sweep. */
+export const REDUCED_POWER_PHASE_MS = 250
 export const IMPACT_MS = 220
 /** Worm sign: the banner and tremor. */
 export const WORM_WARNING_MS = 1000
@@ -167,7 +214,10 @@ export function isCoordInFlight(queue: ShotQueueState, target: Side, coord: Coor
 export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): number {
   switch (item.kind) {
     case 'shot':
-      if (item.phase === 'flight') return reducedMotion ? REDUCED_FLIGHT_MS : FLIGHT_MS
+      if (item.phase === 'flight') {
+        if (reducedMotion) return REDUCED_FLIGHT_MS
+        return item.weapon === 'artillery' ? ARTILLERY_FLIGHT_MS : FLIGHT_MS
+      }
       if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
       if (item.result === 'sunk') return SINK_DELAY_MS
       return reducedMotion ? REDUCED_IMPACT_MS : IMPACT_MS
@@ -180,15 +230,54 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
       if (reducedMotion) return REDUCED_WORM_PHASE_MS
       if (item.phase === 'approach') return WORM_APPROACH_MS
       return item.phase === 'surface' ? WORM_SURFACE_MS : WORM_SUBMERGE_MS
+    case 'power':
+      if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
+      // Like a sinking shot, the sinking sound waits for the impact sound to finish.
+      if (item.phase === 'impact' && item.sinks) return SINK_DELAY_MS
+      if (reducedMotion) return REDUCED_POWER_PHASE_MS
+      if (item.phase === 'cinematic') return POWER_CINEMATIC_MS
+      if (item.phase === 'charge') return POWER_CHARGE_MS
+      return item.phase === 'strike' ? POWER_STRIKE_MS : POWER_IMPACT_MS
     case 'game-over':
       return reducedMotion ? REDUCED_GAME_OVER_MS : GAME_OVER_MS
   }
 }
 
+const LAUNCH_SOUND: Readonly<Record<NormalWeaponId, QueueSound>> = {
+  maula: 'maulaLaunch',
+  artillery: 'artilleryLaunch',
+}
+
+/** The sound each power phase starts with. */
+export const POWER_SOUNDS: Readonly<
+  Record<PowerId, Readonly<Record<'charge' | 'strike' | 'impact', QueueSound>>>
+> = {
+  thumper: { charge: 'thumperPulse', strike: 'thumperRoar', impact: 'thumperImpact' },
+  lasgun: { charge: 'lasgunCharge', strike: 'lasgunSweep', impact: 'lasgunSizzle' },
+}
+
+type LaterPowerPhase = Exclude<PowerAnimPhase, 'cinematic'>
+
+const NEXT_POWER_PHASE: Readonly<Record<PowerAnimPhase, LaterPowerPhase | null>> = {
+  cinematic: 'charge',
+  charge: 'strike',
+  strike: 'impact',
+  impact: 'sinking',
+  sinking: null,
+}
+
+function nextPowerPhase(item: Extract<ShotQueueItem, { kind: 'power' }>): LaterPowerPhase | null {
+  if (!item.landed) return null
+  const next = NEXT_POWER_PHASE[item.phase]
+  return next === 'sinking' && !item.sinks ? null : next
+}
+
 function startSoundFor(item: ShotQueueItem): QueueSound {
   switch (item.kind) {
     case 'shot':
-      return 'launch'
+      return item.weapon ? LAUNCH_SOUND[item.weapon] : 'launch'
+    case 'power':
+      return 'powerStinger'
     case 'worm-warning':
       return 'wormWarning'
     case 'worm-strike':
@@ -210,6 +299,22 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         result: event.result,
         impact: impactForResult(event.result),
         phase: 'flight',
+        ...(event.weapon ? { weapon: event.weapon } : {}),
+      }
+    case 'power':
+      return {
+        kind: 'power',
+        id,
+        by: event.by,
+        target: event.by === 'player' ? 'ai' : 'player',
+        power: event.power,
+        center: event.target.coord,
+        area: event.area,
+        shots: event.shots.map((s) => s.coord),
+        friendly: event.friendly.map((f) => f.coord),
+        sinks: event.sunk.length > 0,
+        landed: event.landed,
+        phase: 'cinematic',
       }
     case 'worm-warning':
       return { kind: 'worm-warning', id, target: event.target, line: event.line }
@@ -284,6 +389,15 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
       sound: surfacing ? 'wormAttack' : active.sinks ? SINKING_SOUND : null,
     }
   }
+  if (active.kind === 'power') {
+    const phase = nextPowerPhase(active)
+    if (phase) {
+      return {
+        state: { active: { ...active, phase }, pending, nextId },
+        sound: phase === 'sinking' ? SINKING_SOUND : POWER_SOUNDS[active.power][phase],
+      }
+    }
+  }
   const [next, ...rest] = pending
   if (!next) {
     return {
@@ -312,6 +426,31 @@ export function isWormHitPending(queue: ShotQueueState, target: Side, coord: Coo
       item.kind === 'worm-strike' &&
       item.hits.some((hit) => sameCoord(hit, coord)),
   )
+}
+
+/** A special attack whose impact has not landed yet (still in its beat, charge or strike). */
+const isPowerUnlanded = (item: ShotQueueItem): boolean =>
+  item.kind === 'power' &&
+  (item.phase === 'cinematic' || item.phase === 'charge' || item.phase === 'strike')
+
+/**
+ * True while a queued special attack will change `coord` on `side`'s board but has not landed yet:
+ * a new shot on the attacked board, or a friendly hit on the attacker's own board.
+ */
+export function isPowerCellPending(queue: ShotQueueState, side: Side, coord: Coord): boolean {
+  return queuedItems(queue).some(
+    (item) =>
+      item.kind === 'power' &&
+      isPowerUnlanded(item) &&
+      (item.target === side ? item.shots : item.friendly).some((cell) => sameCoord(cell, coord)),
+  )
+}
+
+/** The special attack currently playing, if any. */
+export function activePower(
+  queue: ShotQueueState,
+): Extract<ShotQueueItem, { kind: 'power' }> | null {
+  return queue.active?.kind === 'power' ? queue.active : null
 }
 
 /**
