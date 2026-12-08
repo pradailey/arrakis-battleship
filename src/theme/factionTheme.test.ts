@@ -1,5 +1,23 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { boardThemesFor, FACTION_THEMES, factionCssVars, getFactionTheme } from './factionTheme'
+import { hueSaturation } from './contrast'
+import {
+  boardThemesFor,
+  FACTION_THEMES,
+  factionCssVars,
+  getFactionTheme,
+  HIT_MARKER,
+  hitContrast,
+  MIN_HIT_CONTRAST,
+  missContrast,
+} from './factionTheme'
+
+const shipsDir = new URL('../assets/ships/', import.meta.url)
+const artColours = (faction: string) =>
+  readdirSync(shipsDir)
+    .filter((f) => f.startsWith(`${faction}-`) && f.endsWith('.svg'))
+    .flatMap((f) => [...readFileSync(new URL(f, shipsDir), 'utf8').matchAll(/#[0-9a-f]{3,6}\b/gi)])
+    .map((m) => m[0].toLowerCase())
 
 describe('faction themes', () => {
   it('applies each faction theme to the right board', () => {
@@ -36,5 +54,58 @@ describe('faction themes', () => {
   it('returns the requested theme via getFactionTheme', () => {
     expect(getFactionTheme('fremen')).toBe(FACTION_THEMES.fremen)
     expect(getFactionTheme('harkonnen')).toBe(FACTION_THEMES.harkonnen)
+  })
+})
+
+describe('hit and miss marker contrast', () => {
+  const themes = Object.values(FACTION_THEMES)
+
+  it('uses one hit style, a strong red, on both factions', () => {
+    for (const theme of themes) {
+      expect(theme.hit).toEqual(HIT_MARKER)
+      expect(theme.vars['--theme-hit-fill']).toBe(HIT_MARKER.fill)
+      expect(theme.vars['--theme-hit-outline']).toBe(HIT_MARKER.outline)
+      expect(theme.vars['--theme-hit-glow']).toBe(HIT_MARKER.glow)
+      expect(theme.vars['--theme-hit-scorch']).toBe(HIT_MARKER.scorch)
+    }
+    const { hue, saturation } = hueSaturation(HIT_MARKER.fill)
+    expect(hue < 10 || hue > 350).toBe(true)
+    expect(saturation).toBeGreaterThan(0.9)
+  })
+
+  it('lists every colour of each faction ship art among its contrast backdrops', () => {
+    for (const theme of themes) {
+      const colours = artColours(theme.id)
+      expect(colours.length).toBeGreaterThan(0)
+      for (const colour of colours) expect(theme.contrast.shipArt).toContain(colour)
+    }
+  })
+
+  it('lists the sand cell colours the theme actually paints as backdrops', () => {
+    for (const theme of themes) {
+      expect(theme.contrast.sand).toEqual([
+        theme.vars['--theme-cell-light'],
+        theme.vars['--theme-cell-mid'],
+        theme.vars['--theme-cell-dark'],
+      ])
+      expect(theme.vars['--theme-hit-bg']).toContain(HIT_MARKER.scorch)
+    }
+  })
+
+  it.each(themes.map((t) => [t.id, t] as const))(
+    'keeps the %s hit marker at 3:1 or more against all sand and ship art',
+    (_id, theme) => {
+      const report = hitContrast(theme)
+      expect(report.min, `worst backdrop ${report.worst}`).toBeGreaterThanOrEqual(MIN_HIT_CONTRAST)
+      expect(report.fillToOutline).toBeGreaterThanOrEqual(MIN_HIT_CONTRAST)
+    },
+  )
+
+  it('keeps misses a muted, neutral ring that is still visible on its tile', () => {
+    for (const theme of themes) {
+      expect(hueSaturation(theme.miss.mark).saturation).toBeLessThan(0.35)
+      expect(theme.vars['--theme-miss-mark']).toBe(theme.miss.mark)
+      expect(missContrast(theme)).toBeGreaterThanOrEqual(1.8)
+    }
   })
 })
