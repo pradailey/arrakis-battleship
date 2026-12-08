@@ -1,0 +1,446 @@
+/* Special attacks: the cinematic beat, the thumper's worm and the lasgun's beam. */
+.power-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+/* ---------- Cinematic beat ---------- */
+.power-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at calc(var(--power-area-x) + var(--power-area-w) / 2)
+      calc(var(--power-area-y) + var(--power-area-h) / 2),
+    transparent 15%,
+    rgb(8 4 2 / 72%) 75%
+  );
+  animation: power-vignette var(--power-ms) ease-out both;
+}
+
+.power-banner {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--power-area-y) + var(--power-area-h) / 2);
+  transform: translate(-50%, -50%);
+  padding: 0.4rem 1.2rem;
+  font-family: var(--carved-font, Cinzel, Georgia, serif);
+  font-size: clamp(1.3rem, 5vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: var(--theme-heading, #ffd9a6);
+  text-shadow:
+    0 0 18px var(--theme-accent-glow, rgb(255 140 60 / 80%)),
+    0 2px 0 rgb(0 0 0 / 70%);
+  border-block: 2px solid var(--theme-accent, #ff9a4a);
+  background: rgb(14 8 4 / 70%);
+  animation: power-banner var(--power-ms) ease-out both;
+}
+
+@keyframes power-vignette {
+  from {
+    opacity: 0;
+  }
+  30%,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes power-banner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+  25%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* The slow zoom: the target board leans toward the struck area. */
+.board--power-zoom .grid-wrap {
+  transform-origin: var(--power-origin, 50% 50%);
+  animation: power-zoom 900ms ease-out both;
+}
+
+@keyframes power-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* ---------- Struck area outline ---------- */
+.power-area {
+  position: absolute;
+  left: var(--power-area-x);
+  top: var(--power-area-y);
+  width: var(--power-area-w);
+  height: var(--power-area-h);
+  box-sizing: border-box;
+  border: 2px dashed var(--theme-accent, #ff9a4a);
+  border-radius: 6px;
+  box-shadow: 0 0 16px var(--theme-accent-glow, rgb(255 140 60 / 60%));
+  opacity: 0.9;
+}
+
+.power-area--impact,
+.power-area--sinking {
+  animation: power-fade var(--power-ms) ease-out forwards;
+}
+
+@keyframes power-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- Thumper ---------- */
+.power-thumper {
+  position: absolute;
+  left: calc(var(--power-center-x) + var(--power-center-w) / 2);
+  top: calc(var(--power-center-y) + var(--power-center-h) / 2);
+  width: calc(var(--power-cell) * 0.55);
+  height: calc(var(--power-cell) * 1.1);
+  transform: translate(-50%, -85%);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%));
+}
+
+.power-thumper--charge {
+  animation: power-plant 300ms ease-in both;
+}
+
+.power-thumper__svg {
+  width: 100%;
+  height: 100%;
+}
+
+.power-thumper__stake {
+  fill: #c9a46a;
+  stroke: #4a2c12;
+}
+
+.power-thumper__head {
+  fill: #8f5f35;
+  stroke: #3a210c;
+  animation: power-knock 220ms ease-in-out infinite;
+}
+
+.power-thumper__tip {
+  fill: #4a2c12;
+}
+
+@keyframes power-plant {
+  from {
+    transform: translate(-50%, -200%);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, -85%);
+    opacity: 1;
+  }
+}
+
+@keyframes power-knock {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.power-pulse {
+  position: absolute;
+  left: calc(var(--power-center-x) + var(--power-center-w) / 2);
+  top: calc(var(--power-center-y) + var(--power-center-h) / 2);
+  width: calc(var(--power-cell) * 3.4);
+  height: calc(var(--power-cell) * 3.4);
+  margin: calc(var(--power-cell) * -1.7) 0 0 calc(var(--power-cell) * -1.7);
+  border: 3px solid #f2c879;
+  border-radius: 50%;
+  opacity: 0;
+  animation: power-pulse calc(var(--power-ms) * 0.4) ease-out both;
+}
+
+@keyframes power-pulse {
+  from {
+    transform: scale(0.1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.power-heave {
+  position: absolute;
+  left: var(--power-area-x);
+  top: var(--power-area-y);
+  width: var(--power-area-w);
+  height: var(--power-area-h);
+  border-radius: 40%;
+  background: radial-gradient(circle, #f2c879 0%, #8a5a2b 60%, transparent 75%);
+  opacity: 0.8;
+  animation: power-heave var(--power-ms) ease-out both;
+}
+
+@keyframes power-heave {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.05);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+}
+
+.power-worm {
+  --w: calc(var(--power-cell) * 3.6);
+  position: absolute;
+  left: calc(var(--power-center-x) + var(--power-center-w) / 2);
+  top: calc(var(--power-center-y) + var(--power-center-h) / 2);
+  width: var(--w);
+  height: calc(var(--w) * 0.3);
+  margin-left: calc(var(--w) * -0.5);
+  margin-top: calc(var(--w) * -0.15);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 60%));
+  animation: power-erupt var(--power-ms) cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes power-erupt {
+  0% {
+    transform: rotate(-90deg) translateX(-40%) scale(0.2);
+    opacity: 0;
+  }
+  35% {
+    transform: rotate(-90deg) translateX(10%) scale(1.15);
+    opacity: 1;
+  }
+  80% {
+    transform: rotate(-80deg) translateX(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-90deg) translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.power-debris {
+  position: absolute;
+  left: calc(var(--power-center-x) + var(--power-center-w) / 2);
+  top: calc(var(--power-center-y) + var(--power-center-h) / 2);
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #c9a46a;
+  animation: power-debris var(--power-ms) ease-out both;
+}
+
+@keyframes power-debris {
+  from {
+    transform: rotate(var(--debris-angle)) translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--debris-angle)) translateX(calc(var(--power-cell) * 2.4));
+    opacity: 0;
+  }
+}
+
+.game__boards--power-quake {
+  animation: worm-quake 80ms linear 10;
+}
+
+/* ---------- Lasgun ---------- */
+.power-ship {
+  position: absolute;
+  left: calc(var(--power-area-x) + var(--power-area-w) / 2);
+  top: calc(var(--power-area-y) - var(--power-cell) * 1.4);
+  width: calc(var(--power-cell) * 4);
+  height: calc(var(--power-cell) * 1.3);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 70%));
+}
+
+.power-ship--vertical {
+  top: calc(var(--power-area-y) - var(--power-cell) * 1.4);
+  left: calc(var(--power-area-x) + var(--power-area-w) / 2);
+}
+
+.power-ship--charge {
+  animation: power-arrive var(--power-ms) ease-out both;
+}
+
+.power-ship__svg {
+  width: 100%;
+  height: 100%;
+}
+
+.power-ship__hull {
+  fill: #2b2f36;
+  stroke: #8d96a3;
+  stroke-width: 1.5;
+}
+
+.power-ship__deck {
+  fill: #444b55;
+}
+
+.power-ship__emitter {
+  fill: #ff4a3a;
+}
+
+@keyframes power-arrive {
+  from {
+    transform: translate(-50%, -120%);
+    opacity: 0;
+  }
+  60%,
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+.power-glow {
+  position: absolute;
+  left: calc(var(--power-area-x) + var(--power-area-w) / 2);
+  top: calc(var(--power-area-y) - var(--power-cell) * 0.3);
+  width: calc(var(--power-cell) * 0.9);
+  height: calc(var(--power-cell) * 0.9);
+  margin-left: calc(var(--power-cell) * -0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ff6a4a 45%, transparent 70%);
+  animation: power-charge var(--power-ms) ease-in both;
+}
+
+@keyframes power-charge {
+  from {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 1;
+  }
+}
+
+.power-beam {
+  position: absolute;
+  left: var(--power-area-x);
+  top: var(--power-area-y);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fff, #ff5a3a 40%, #ffb36a);
+  box-shadow:
+    0 0 12px #ff5a3a,
+    0 0 28px rgb(255 90 58 / 70%);
+}
+
+.power-beam--h {
+  top: calc(var(--power-area-y) + var(--power-area-h) / 2 - var(--power-cell) * 0.18);
+  width: var(--power-area-w);
+  height: calc(var(--power-cell) * 0.36);
+  transform-origin: left center;
+  animation: power-sweep-h var(--power-ms) ease-in-out both;
+}
+
+.power-beam--v {
+  left: calc(var(--power-area-x) + var(--power-area-w) / 2 - var(--power-cell) * 0.18);
+  width: calc(var(--power-cell) * 0.36);
+  height: var(--power-area-h);
+  transform-origin: center top;
+  background: linear-gradient(180deg, #fff, #ff5a3a 40%, #ffb36a);
+  animation: power-sweep-v var(--power-ms) ease-in-out both;
+}
+
+@keyframes power-sweep-h {
+  from {
+    transform: scaleX(0);
+  }
+  70% {
+    transform: scaleX(1);
+    filter: brightness(1.6);
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0.6;
+  }
+}
+
+@keyframes power-sweep-v {
+  from {
+    transform: scaleY(0);
+  }
+  70% {
+    transform: scaleY(1);
+    filter: brightness(1.6);
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 0.6;
+  }
+}
+
+/* ---------- Impact ---------- */
+.power-flash,
+.power-own {
+  position: absolute;
+  left: var(--flash-x, var(--own-x));
+  top: var(--flash-y, var(--own-y));
+  width: var(--flash-w, var(--own-w));
+  height: var(--flash-h, var(--own-h));
+  border-radius: 4px;
+  background: radial-gradient(circle, #fff 0%, var(--theme-accent, #ff9a4a) 50%, transparent 75%);
+  animation: power-flash var(--power-ms) ease-out both;
+}
+
+.power-own {
+  border: 2px dashed #f2c879;
+  background: rgb(242 200 121 / 25%);
+}
+
+@keyframes power-flash {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+/* ---------- Reduced motion: banner and flashes only, no zoom, shake, sweep or flight ---------- */
+.power-layer--reduced *,
+.power-layer--reduced *::before {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+.power-layer--reduced .power-flash,
+.power-layer--reduced .power-own {
+  animation: power-fade var(--power-ms) linear both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board--power-zoom .grid-wrap,
+  .game__boards--power-quake {
+    animation: none;
+  }
+}
