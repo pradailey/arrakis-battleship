@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, inBounds } from './board'
+import { cellsOf, inBounds, validatePlacement } from './board'
 import { FLEET } from './fleet'
 import {
   applyFleet,
@@ -14,8 +14,11 @@ import {
   rotatePlacedShip,
   rotateSelected,
   selectShip,
+  shuffleFleet,
 } from './placement'
-import type { PlacedShip } from './types'
+import { createRng } from './rng'
+import { generateRocks } from './rocks'
+import type { Coord, PlacedShip } from './types'
 
 const sandcrawler = FLEET[0]!
 const carryall = FLEET[1]!
@@ -208,5 +211,68 @@ describe('rotation near edges', () => {
     expect(clampOriginForOrientation({ r: 9, c: 9 }, 5, 'h')).toEqual({ r: 9, c: 5 })
     expect(clampOriginForOrientation({ r: 9, c: 9 }, 5, 'v')).toEqual({ r: 5, c: 9 })
     expect(clampOriginForOrientation({ r: -2, c: -1 }, 3, 'h')).toEqual({ r: 0, c: 0 })
+  })
+})
+
+describe('shuffleFleet', () => {
+  const layout = (ships: readonly PlacedShip[]) =>
+    ships.map((s) => `${s.id}:${s.origin.r},${s.origin.c},${s.orientation}`).join('|')
+
+  it('places the full fleet legally, clear of rocks, across 1,000 shuffles', () => {
+    const rng = createRng(2026)
+    for (let i = 0; i < 1000; i++) {
+      const rocks: Coord[] = generateRocks(createRng(i))
+      expect(rocks.length).toBeGreaterThan(0)
+      const state = shuffleFleet(createPlacementState(rocks), rng)
+      expect(state.ships).toHaveLength(FLEET.length)
+      expect(isFleetComplete(state.ships)).toBe(true)
+      const seen = new Set<string>()
+      for (const ship of state.ships) {
+        const others = state.ships.filter((s) => s.id !== ship.id)
+        expect(validatePlacement(others, ship, rocks)).toBeNull()
+        for (const cell of cellsOf(ship)) {
+          expect(inBounds(cell)).toBe(true)
+          expect(rocks.some((r) => r.r === cell.r && r.c === cell.c)).toBe(false)
+          const k = `${cell.r},${cell.c}`
+          expect(seen.has(k)).toBe(false)
+          seen.add(k)
+        }
+      }
+    }
+  })
+
+  it('produces a new layout on every consecutive shuffle', () => {
+    const rng = createRng(7)
+    let state = createPlacementState(generateRocks(createRng(7)))
+    let previous = ''
+    for (let i = 0; i < 200; i++) {
+      state = shuffleFleet(state, rng)
+      const next = layout(state.ships)
+      expect(next).not.toBe(previous)
+      previous = next
+    }
+  })
+
+  it('resets a partially or manually placed fleet and keeps the rocks', () => {
+    const rocks: Coord[] = [
+      { r: 4, c: 4 },
+      { r: 6, c: 1 },
+    ]
+    const manual: PlacedShip = { ...sandcrawler, origin: { r: 0, c: 0 }, orientation: 'h' }
+    const start = selectShip(createPlacementState(rocks, [manual]), carryall.id)
+    const state = shuffleFleet(start, createRng(1))
+    expect(state.rocks).toEqual(rocks)
+    expect(state.ships.map((s) => s.id).sort()).toEqual(FLEET.map((s) => s.id).sort())
+    expect(state.selectedId).toBeNull()
+    expect(state.ships.find((s) => s.id === sandcrawler.id)).not.toEqual(manual)
+  })
+
+  it('still returns the only legal layout when no other exists', () => {
+    const rocks: Coord[] = []
+    for (let r = 0; r < 10; r++) for (let c = 1; c < 10; c++) rocks.push({ r, c })
+    const specs = [{ id: 'col', name: 'Column', size: 10 }]
+    const first = shuffleFleet(createPlacementState(rocks, [], specs), createRng(3), specs)
+    const again = shuffleFleet(first, createRng(4), specs)
+    expect(again.ships).toEqual([{ ...specs[0]!, origin: { r: 0, c: 0 }, orientation: 'v' }])
   })
 })
