@@ -3,20 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shipTypeOf } from '../assets/ships'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
-import {
-  BOARD_SIZE,
-  cellsOf,
-  coordLabel,
-  createRng,
-  FLEET,
-  isRock,
-  randomFleet,
-  randomSeed,
-} from '../game'
+import { BOARD_SIZE, cellsOf, coordLabel, createRng, FLEET, isRock, randomSeed } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels } from '../game/faction'
 import {
-  applyFleet,
   clearFleet,
   createPlacementState,
   dragOriginFromCell,
@@ -27,6 +17,7 @@ import {
   rotatePlacedShip,
   rotateSelected,
   selectShip,
+  shuffleFleet,
 } from '../game/placement'
 import { factionCssVars } from '../theme'
 import { ControlsHint } from './ControlsHint'
@@ -189,6 +180,16 @@ export function PlacementScreen({
       setMessage(`${result.ship.name} rotated.`)
     }
   }, [fail])
+
+  const handleShuffle = useCallback(() => {
+    const next = shuffleFleet(placementRef.current, createRng(randomSeed()))
+    placementRef.current = next
+    setPlacement(next)
+    const lead = next.ships[0]
+    setMessage(
+      lead ? `Fleet shuffled. ${lead.name} now at ${coordLabel(lead.origin)}.` : 'Fleet shuffled.',
+    )
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -527,13 +528,11 @@ export function PlacementScreen({
           <div className="dock__actions">
             <SoundButton
               className="btn btn--small"
-              onClick={() => {
-                const fleet = randomFleet(createRng(randomSeed()), FLEET, rocks)
-                setPlacement((prev) => applyFleet(prev, fleet))
-                setMessage('Fleet scattered across the dunes.')
-              }}
+              aria-label="Shuffle fleet"
+              title="Place every ship at random, clear of boulders"
+              onClick={handleShuffle}
             >
-              Randomize
+              Shuffle
             </SoundButton>
             <SoundButton
               className="btn btn--small"

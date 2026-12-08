@@ -45,7 +45,7 @@ test('keyboard only: arrows move and Enter fires', async ({ page }) => {
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: /^House Harkonnen\./ })).toBeChecked()
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Randomize' }).focus()
+  await page.getByRole('button', { name: 'Shuffle' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Start Battle' }).focus()
   await page.keyboard.press('Space')

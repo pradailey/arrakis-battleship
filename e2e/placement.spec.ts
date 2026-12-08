@@ -213,7 +213,7 @@ test('touch devices show the touch controls hint and support tap-to-select then 
   await expect(hint).toContainText('Tap to select, drag to move, and tap again to rotate.')
   await expect(hint.locator('kbd.keycap')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Randomize' }).tap()
+  await page.getByRole('button', { name: 'Shuffle' }).tap()
   const shipCell = page.locator('.placement__grid button.cell--ship').first()
   await shipCell.tap()
   await expect(page.locator('.dock__message')).toContainText('selected')

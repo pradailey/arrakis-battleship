@@ -40,6 +40,6 @@ export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkon
     await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
   }
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
 }

@@ -11,9 +11,7 @@ const placementGrid = (page: Page) => page.getByRole('grid', { name: /Place your
 const enemy = (page: Page) => page.locator('section[aria-label="Enemy dunes"]')
 const own = (page: Page) => page.locator('section[aria-label="Your dunes"]')
 
-test('placement shows 4-6 boulders that block ships, and Randomize avoids them', async ({
-  page,
-}) => {
+test('placement shows 4-6 boulders that block ships, and Shuffle avoids them', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
@@ -28,7 +26,7 @@ test('placement shows 4-6 boulders that block ships, and Randomize avoids them',
   await expect(page.locator('.dock__check')).toHaveCount(0)
 
   for (let i = 0; i < 10; i++) {
-    await page.getByRole('button', { name: 'Randomize' }).click()
+    await page.getByRole('button', { name: 'Shuffle' }).click()
     expect(await coordsOf(rocks)).toEqual(before)
   }
   await expect(page.locator('.dock__check')).toHaveCount(5)
@@ -41,7 +39,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const placed = await coordsOf(placementGrid(page).getByRole('button', { name: ROCK }))
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
 
   expect(await coordsOf(enemy(page).getByRole('button', { name: ROCK }))).toEqual(placed)
@@ -70,7 +68,7 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
   const cells = enemy(page).locator('button')
   for (let i = 0; i < 12; i++) {
@@ -93,7 +91,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
-  await page.getByRole('button', { name: 'Randomize' }).click()
+  await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
   const rock = enemy(page).getByRole('button', { name: ROCK }).first()
   await expect(rock.locator('svg.marker--rock')).toBeVisible()
