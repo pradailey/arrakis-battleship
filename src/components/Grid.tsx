@@ -107,15 +107,17 @@ export function Grid({
   )
 }
 
+/** Hit: a bold filled X. Its shape alone sets it apart from the hollow miss ring. */
 export const HitMarker = () => (
-  <svg className="marker marker--hit" viewBox="0 0 20 20" aria-hidden="true">
-    <path d="M10 1l2.2 5.3L18 5l-3.6 4.4L19 13l-5.6-.2L12 19l-2-5-2 5-1.4-6.2L1 13l4.6-3.6L2 5l5.8 1.3z" />
+  <svg className="marker marker--hit" viewBox="0 0 20 20" aria-hidden="true" data-marker="hit">
+    <path d="M3.4 6.2L6.2 3.4 10 7.2l3.8-3.8 2.8 2.8-3.8 3.8 3.8 3.8-2.8 2.8-3.8-3.8-3.8 3.8-2.8-2.8 3.8-3.8z" />
   </svg>
 )
 
+/** Miss: a small hollow ring in a muted, neutral colour. */
 export const MissMarker = () => (
-  <svg className="marker marker--miss" viewBox="0 0 20 20" aria-hidden="true">
-    <circle cx="10" cy="10" r="4.5" />
+  <svg className="marker marker--miss" viewBox="0 0 20 20" aria-hidden="true" data-marker="miss">
+    <circle cx="10" cy="10" r="4" />
   </svg>
 )
 
