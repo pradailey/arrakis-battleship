@@ -1,6 +1,6 @@
 # Arrakis Battleship
 
-Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against an AI. Your fleet is a Sandcrawler, a Carryall, two Spice Harvesters and an Ornithopter. Every five rounds a sandworm rises and swallows a line of three cells on **both** fleets, with a one-turn warning.
+Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against an AI. Your fleet is a Sandcrawler, a Carryall, two Spice Harvesters and an Ornithopter. Each team's 5th, 10th, 15th... move (shots and special attacks both count) calls a sandworm onto the board that team is attacking: it swallows a line of three cells, hitting any ship segment in it and passing over boulders. Worm sign (a tremor, a banner and the row in the log) comes one move before it strikes.
 
 **Play it live:** https://pradailey.github.io/arrakis-battleship/
 
