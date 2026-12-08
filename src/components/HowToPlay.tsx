@@ -1,3 +1,4 @@
+import { WEAPON_RULES } from '../content/battleCopy'
 import { BOULDER_RULES, HELP_PLACEMENT } from '../content/placementCopy'
 import { HIT_TEXT, MISS_TEXT, SUNK_TEXT, WORM_INTERVAL } from '../game'
 import { Modal } from './Modal'
@@ -41,6 +42,14 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
             because the enemy’s worm comes for your fleet the same way.
           </p>
         </section>
+        <section className="help__weapons">
+          <h3>Weapons and special attacks</h3>
+          <ul>
+            {WEAPON_RULES.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
         <section>
           <h3>Controls</h3>
           <ul>
@@ -52,7 +61,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
             </li>
-            <li>Battle: click an enemy cell to fire.</li>
+            <li>Battle: click an enemy cell to fire. Press 1 or 2 to pick a weapon.</li>
             <li>Keyboard: Tab to a board, arrow keys to move, Enter or Space to place or fire.</li>
           </ul>
         </section>
