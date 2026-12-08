@@ -79,11 +79,14 @@ async function expectAiAvoidsBoulders(page: Page, url: string) {
   // Sandworms also strike enemy ships, so pick each target from the live board: a cell fixed in
   // advance may already be swallowed (disabled) by the time the test reaches it.
   const untouched = enemy(page).getByRole('button', { name: /, unknown$/ })
+  // Round 5 plays both teams' worm signs and strikes, which take several seconds to animate.
+  const yourTurn = () =>
+    expect(page.locator('.game__turn')).toContainText('Your turn', { timeout: 15_000 })
   for (let i = 0; i < 12; i++) {
-    await expect(page.locator('.game__turn')).toContainText('Your turn')
+    await yourTurn()
     await untouched.nth((i * 7) % (await untouched.count())).click()
   }
-  await expect(page.locator('.game__turn')).toContainText('Your turn')
+  await yourTurn()
   const aiShots = (await page.locator('.log__list li').allInnerTexts())
     .filter((l) => l.startsWith('Enemy fires at '))
     .map((l) => l.slice('Enemy fires at '.length).split(/[:.]/)[0])
@@ -100,7 +103,7 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   await expectAiAvoidsBoulders(page, './')
 })
 
-// Seed 42 (boulders: two Ls of 3 and a domino): the round-5 sandworm swallows the enemy ship cell I5 before round 7 fires there.
+// Seed 42 (boulders: two Ls of 3 and a domino): the worm your 5th move calls swallows the enemy ship cell I5 before round 7 fires there.
 test('the boulder check keeps firing when a sandworm has already struck a cell', async ({
   page,
 }) => {
