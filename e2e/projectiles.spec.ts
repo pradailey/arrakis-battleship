@@ -186,7 +186,8 @@ test('the last-shot outline waits for the impact, the banner tracks the flight, 
       }),
   )
   await page
-    .locator('section[aria-label="Enemy dunes"] button[aria-label$="boulder, blocked"]')
+    .locator('section[aria-label="Enemy dunes"]')
+    .getByRole('button', { name: /, boulder, blocked/ })
     .first()
     .click()
   const fill = await fillPromise

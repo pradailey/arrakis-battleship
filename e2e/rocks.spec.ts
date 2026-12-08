@@ -12,14 +12,18 @@ const placementGrid = (page: Page) => page.getByRole('grid', { name: /Place your
 const enemy = (page: Page) => page.locator('section[aria-label="Enemy dunes"]')
 const own = (page: Page) => page.locator('section[aria-label="Your dunes"]')
 
-test('placement shows 4-6 boulders that block ships, and Shuffle avoids them', async ({ page }) => {
+/** Each drawn boulder as its space-separated cells, e.g. "A1 B1 A2". */
+const clusterCells = (board: Locator) =>
+  board.locator('.rock-cluster').evaluateAll((els) => els.map((e) => e.getAttribute('data-cells')))
+
+test('placement shows 8 boulder cells that block ships, and Shuffle avoids them', async ({
+  page,
+}) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = placementGrid(page).getByRole('button', { name: ROCK })
-  const count = await rocks.count()
-  expect(count).toBeGreaterThanOrEqual(4)
-  expect(count).toBeLessThanOrEqual(6)
+  await expect(rocks).toHaveCount(8)
   const before = await coordsOf(rocks)
 
   await rocks.first().click()
@@ -46,6 +50,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 
   expect(await coordsOf(enemy(page).getByRole('button', { name: ROCK }))).toEqual(placed)
   expect(await coordsOf(own(page).getByRole('button', { name: ROCK }))).toEqual(placed)
+  expect(await clusterCells(enemy(page))).toEqual(await clusterCells(own(page)))
 
   const target = enemy(page).getByRole('button', { name: `${placed[0]}, boulder, blocked` })
   await target.click()
@@ -95,7 +100,7 @@ test('the AI never fires at a boulder on your dunes', async ({ page }) => {
   await expectAiAvoidsBoulders(page, './')
 })
 
-// Seed 42: the round-5 sandworm swallows the enemy ship cell I5 before round 7 fires there.
+// Seed 42 (boulders: two Ls of 3 and a domino): the round-5 sandworm swallows the enemy ship cell I5 before round 7 fires there.
 test('the boulder check keeps firing when a sandworm has already struck a cell', async ({
   page,
 }) => {
@@ -112,7 +117,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   await page.getByRole('button', { name: 'Start Battle' }).click()
   await waitForBattle(page)
   const rock = enemy(page).getByRole('button', { name: ROCK }).first()
-  await expect(rock.locator('svg.marker--rock')).toBeVisible()
+  await expect(enemy(page).locator('.rock-cluster__art').first()).toBeVisible()
   const box = await rock.boundingBox()
   expect(box && box.width).toBeGreaterThanOrEqual(24)
   await rock.click()
@@ -141,4 +146,107 @@ test('boulder tiles show the red blocked preview and the aim outline', async ({ 
   const aimed = await target.evaluate((el) => getComputedStyle(el).boxShadow)
   expect(aimed).not.toBe(idle)
   expect(aimed).toMatch(/0px 0px 0px 2px inset/)
+})
+
+/** Cell boxes by coordinate label, read in one pass. */
+const cellBoxes = (board: Locator) =>
+  board.getByRole('button', { name: ROCK }).evaluateAll((els) =>
+    Object.fromEntries(
+      els.map((e) => {
+        const b = e.getBoundingClientRect()
+        return [e.getAttribute('aria-label')!.split(',')[0]!, [b.left, b.top, b.right, b.bottom]]
+      }),
+    ),
+  )
+
+for (const width of [1280, 390]) {
+  test(`touching rocks are drawn as one boulder per cluster at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    // Seed 23: a square of 4 at A1, a line of 3 at J2-J4 and a single at H7.
+    await page.goto('./?seed=23')
+    await page.getByRole('button', { name: 'Start Match' }).click()
+    await page.getByRole('button', { name: 'Continue to Deployment' }).click()
+    const board = placementGrid(page)
+    await expect(board.getByRole('button', { name: ROCK })).toHaveCount(8)
+    expect(await clusterCells(page.locator('.placement__grid'))).toEqual([
+      'A1 B1 A2 B2',
+      'J2 J3 J4',
+      'H7',
+    ])
+    const shapes = await page
+      .locator('.placement__grid .rock-cluster')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-shape')))
+    expect(shapes).toEqual(['square', 'line3', 'single'])
+
+    // Labels say which cells belong together, so the merge reads without seeing the art.
+    await expect(board.getByRole('button', { name: 'A1, boulder, blocked' })).toHaveAttribute(
+      'aria-label',
+      'A1, boulder, blocked, joined with B1, A2 and B2',
+    )
+    await expect(board.getByRole('button', { name: 'H7, boulder, blocked' })).toHaveAttribute(
+      'aria-label',
+      'H7, boulder, blocked',
+    )
+
+    // Each boulder is one image covering all its cells and the gaps between them.
+    const boxes = await cellBoxes(board)
+    const arts = page.locator('.placement__grid .rock-cluster__art')
+    await expect(arts).toHaveCount(3)
+    for (const [i, cells] of [
+      ['A1', 'B2'],
+      ['J2', 'J4'],
+      ['H7', 'H7'],
+    ].entries()) {
+      const art = (await arts.nth(i).boundingBox())!
+      const [l, t] = boxes[cells[0]!]!
+      const [, , r, b] = boxes[cells[1]!]!
+      expect(Math.abs(art.x - l!)).toBeLessThan(1)
+      expect(Math.abs(art.y - t!)).toBeLessThan(1)
+      expect(Math.abs(art.x + art.width - r!)).toBeLessThan(1)
+      expect(Math.abs(art.y + art.height - b!)).toBeLessThan(1)
+      expect(
+        await arts.nth(i).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+      ).toBe(true)
+    }
+  })
+}
+
+test('a shot on one cell of a boulder bursts, scorches and cracks only that cell', async ({
+  page,
+}) => {
+  await page.goto('./?seed=23')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Continue to Deployment' }).click()
+  await page.getByRole('button', { name: 'Shuffle' }).click()
+  await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
+  const board = enemy(page)
+  const artsBefore = await board
+    .locator('.rock-cluster__art')
+    .evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src))
+
+  await board.getByRole('button', { name: 'J3, boulder, blocked' }).click()
+  await expect(board.locator('.rock__burst')).toHaveCount(1)
+  await expect(page.locator('.game__turn')).toContainText('Your turn')
+
+  const shot = board.getByRole('button', { name: 'J3, boulder, blocked' })
+  await expect(shot).toHaveAttribute(
+    'aria-label',
+    'J3, boulder, blocked, shot wasted, cracked, joined with J2 and J4',
+  )
+  await expect(shot).toHaveAttribute('aria-disabled', 'true')
+  await expect(shot.locator('.rock__scorch')).toBeVisible()
+  await expect(shot.locator('.rock__crack')).toBeVisible()
+  for (const name of ['J2', 'J4']) {
+    const cell = board.getByRole('button', { name: `${name}, boulder, blocked` })
+    await expect(cell).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(cell.locator('svg')).toHaveCount(0)
+  }
+  // The boulder art stays whole: same boulders, same art, nothing removed.
+  expect(
+    await board
+      .locator('.rock-cluster__art')
+      .evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src)),
+  ).toEqual(artsBefore)
+  await expect(board.getByRole('button', { name: ROCK })).toHaveCount(8)
 })
