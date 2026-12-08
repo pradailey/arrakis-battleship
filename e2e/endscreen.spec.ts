@@ -203,4 +203,22 @@ test.describe('on a phone', () => {
     await menu.tap()
     await expect(page.getByRole('button', { name: 'Start Match' })).toBeVisible()
   })
+
+  for (const { result, seed, strategy, difficulty, scene } of [
+    { result: 'lose', seed: 5, strategy: 'sweep', difficulty: 'Hard', scene: '.endscene__worm' },
+    { result: 'win', seed: 11, strategy: 'hunt', difficulty: 'Easy', scene: '.endscene__sun' },
+  ] as const) {
+    test(`the ${result} scene stays in view above the panel on a phone`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await start(page, seed, difficulty)
+      await playToEnd(page, strategy)
+      await expect(page.getByRole('dialog')).toHaveAttribute('data-result', result)
+      const panel = await page.locator('.endscreen__panel').boundingBox()
+      const art = await page.locator(scene).boundingBox()
+      expect(panel).not.toBeNull()
+      expect(art).not.toBeNull()
+      const shown = panel!.y - Math.max(0, art!.y)
+      expect(shown, `${scene} visible above the panel`).toBeGreaterThanOrEqual(60)
+    })
+  }
 })
