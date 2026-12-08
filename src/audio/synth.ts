@@ -258,26 +258,81 @@ export const wormWarning: Synth = (ctx, out, when = ctx.currentTime) => {
   over.stop(when + duration)
 }
 
-/** Worm attack: a deep rumble with a long tail. */
-export const wormAttack: Synth = (ctx, out, when = ctx.currentTime) => {
-  const duration = 3
-  const src = noise(ctx)
-  const lp = filter(ctx, 'lowpass', 220, 1.2)
-  lp.frequency.setValueAtTime(500, when)
-  lp.frequency.exponentialRampToValueAtTime(90, when + duration)
-  const env = envelope(ctx, when, 0.9, 0.15, duration - 0.15)
-  src.connect(lp).connect(env).connect(out)
-  src.start(when, Math.random() * 1)
+/** Seconds the worm approach rumble lasts: it swells under the ripples and cuts off at the strike. */
+export const WORM_APPROACH_SECONDS = 1.1
+
+/** Worm approach: low filtered sand rumble and a sub tone that swell as the worm closes in. */
+export const wormApproach: Synth = (ctx, out, when = ctx.currentTime) => {
+  const duration = WORM_APPROACH_SECONDS
+  const src = noise(ctx, true)
+  const lp = filter(ctx, 'lowpass', 120, 0.9)
+  lp.frequency.setValueAtTime(90, when)
+  lp.frequency.exponentialRampToValueAtTime(260, when + duration * 0.9)
+  const swell = ctx.createGain()
+  swell.gain.setValueAtTime(0.0001, when)
+  swell.gain.exponentialRampToValueAtTime(0.8, when + duration * 0.85)
+  swell.gain.exponentialRampToValueAtTime(0.0001, when + duration)
+  src.connect(lp).connect(swell).connect(out)
+  src.start(when, Math.random() * 2)
   src.stop(when + duration + 0.05)
 
   const sub = ctx.createOscillator()
   sub.type = 'sine'
-  sub.frequency.setValueAtTime(60, when)
-  sub.frequency.exponentialRampToValueAtTime(28, when + duration)
-  const subEnv = envelope(ctx, when, 0.7, 0.1, duration - 0.1)
-  sub.connect(subEnv).connect(out)
+  sub.frequency.setValueAtTime(34, when)
+  sub.frequency.linearRampToValueAtTime(52, when + duration)
+  const subGain = ctx.createGain()
+  subGain.gain.setValueAtTime(0.0001, when)
+  subGain.gain.exponentialRampToValueAtTime(0.6, when + duration * 0.8)
+  subGain.gain.exponentialRampToValueAtTime(0.0001, when + duration)
+  sub.connect(subGain).connect(out)
   sub.start(when)
   sub.stop(when + duration + 0.05)
+}
+
+/**
+ * Worm attack: a sharp crash of bursting sand, then a growling roar (detuned saws through a
+ * sweeping band-pass) over a falling sub-bass tail.
+ */
+export const wormAttack: Synth = (ctx, out, when = ctx.currentTime) => {
+  const crash = noise(ctx)
+  const crashHp = filter(ctx, 'highpass', 400, 0.7)
+  const crashEnv = envelope(ctx, when, 1, 0.005, 0.5)
+  crash.connect(crashHp).connect(crashEnv).connect(out)
+  crash.start(when, Math.random() * 2)
+  crash.stop(when + 0.6)
+
+  const roarAt = when + 0.06
+  const roarLength = 1.4
+  const bp = filter(ctx, 'bandpass', 300, 2.5)
+  bp.frequency.setValueAtTime(220, roarAt)
+  bp.frequency.exponentialRampToValueAtTime(700, roarAt + 0.35)
+  bp.frequency.exponentialRampToValueAtTime(160, roarAt + roarLength)
+  const roarEnv = envelope(ctx, roarAt, 0.55, 0.12, roarLength - 0.12)
+  bp.connect(roarEnv).connect(out)
+  for (const [freq, detune] of [
+    [74, -14],
+    [74, 13],
+    [111, 6],
+  ] as const) {
+    const saw = ctx.createOscillator()
+    saw.type = 'sawtooth'
+    saw.frequency.setValueAtTime(freq, roarAt)
+    saw.frequency.exponentialRampToValueAtTime(freq * 0.55, roarAt + roarLength)
+    saw.detune.value = detune
+    saw.connect(bp)
+    saw.start(roarAt)
+    saw.stop(roarAt + roarLength + 0.05)
+  }
+
+  const tail = 2.4
+  const sub = ctx.createOscillator()
+  sub.type = 'sine'
+  sub.frequency.setValueAtTime(62, when)
+  sub.frequency.exponentialRampToValueAtTime(26, when + tail)
+  const subEnv = envelope(ctx, when, 0.75, 0.02, tail - 0.02)
+  sub.connect(subEnv).connect(out)
+  sub.start(when)
+  sub.stop(when + tail + 0.05)
 }
 
 function arpeggio(notes: readonly number[], step: number, type: OscillatorType): Synth {

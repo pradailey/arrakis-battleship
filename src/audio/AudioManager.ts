@@ -12,6 +12,8 @@ import {
   WIND_GUST_SECONDS,
   windGust,
   winJingle,
+  WORM_APPROACH_SECONDS,
+  wormApproach,
   wormAttack,
   wormWarning,
 } from './synth'
@@ -28,6 +30,7 @@ export type SoundId =
   | 'rock'
   | 'sink'
   | 'wormWarning'
+  | 'wormApproach'
   | 'wormAttack'
   | 'win'
   | 'lose'
@@ -83,7 +86,8 @@ export const RECIPES: Readonly<Record<SoundId, Recipe>> = {
   rock: { synth: rockCrack },
   sink: { synth: sandSink, gain: 1.6, choke: SAND_SINK_SECONDS },
   wormWarning: { synth: wormWarning },
-  wormAttack: { synth: wormAttack },
+  wormApproach: { synth: wormApproach, choke: WORM_APPROACH_SECONDS },
+  wormAttack: { synth: wormAttack, gain: 0.9 },
   win: { synth: winJingle },
   lose: { synth: loseJingle },
 }

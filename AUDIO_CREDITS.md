@@ -31,8 +31,9 @@ These are not files. They are generated at runtime with the Web Audio API in `sr
 | `heavyExplosion`  | Hit: thump, low crunch and debris tail over both explosion files |
 | `sandSink`        | Ship sunk: low rumble and sub-bass, played after the explosion   |
 | `sandPour`        | Pouring sand inside `sandSink`                                   |
-| `wormWarning`     | Worm sign warning rumble                                         |
-| `wormAttack`      | Sandworm strike                                                  |
+| `wormWarning`     | Worm sign warning: pulsing tremor under the banner               |
+| `wormApproach`    | Worm approach: low sand rumble swelling as the ripples close in  |
+| `wormAttack`      | Worm strike: sand crash, growling roar and falling sub-bass      |
 | `winJingle`       | Victory end screen                                               |
 | `loseJingle`      | Defeat end screen                                                |
 
