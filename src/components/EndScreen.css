@@ -346,11 +346,36 @@
 }
 
 @media (max-width: 520px) {
+  /* The panel fills a phone, so leave a strip at the top where the worm or sun stays in view. */
   .endscreen {
-    padding: 0.6rem;
+    padding: 8.5rem 0.6rem max(0.6rem, env(safe-area-inset-bottom));
+  }
+  .endscene__worm {
+    left: calc(50% - 80px);
+    top: 0.4rem;
+    bottom: auto;
+    width: 160px;
+  }
+  .endscene__sun {
+    left: 50%;
+    top: 1rem;
+    bottom: auto;
+    width: 110px;
+    box-shadow: 0 0 60px 30px rgb(255 190 90 / 45%);
+    transform: translate(-50%, 0);
   }
   .endscreen__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .endscreen__stat {
+    padding: 0.45rem 0.15rem;
+  }
+  .endscreen__stat dt {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+  }
+  .endscreen__stat dd {
+    font-size: 1.25rem;
   }
   .endscreen__subline {
     font-size: 0.98rem;
