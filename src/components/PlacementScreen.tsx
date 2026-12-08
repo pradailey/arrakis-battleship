@@ -3,7 +3,16 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { shipTypeOf } from '../assets/ships'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
-import { BOARD_SIZE, cellsOf, coordLabel, createRng, FLEET, isRock, randomSeed } from '../game'
+import {
+  BOARD_SIZE,
+  boulderState,
+  cellsOf,
+  coordLabel,
+  createRng,
+  FLEET,
+  isRock,
+  randomSeed,
+} from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels } from '../game/faction'
 import {
@@ -29,7 +38,7 @@ import {
 import { factionCssVars } from '../theme'
 import { ControlsHint } from './ControlsHint'
 import type { CellInfo } from './Grid'
-import { Grid, RockMarker } from './Grid'
+import { Grid } from './Grid'
 import { PlacementGuide } from './PlacementGuide'
 import { ShipArt } from './ShipArt'
 import { ShipTray } from './ShipTray'
@@ -441,8 +450,8 @@ export function PlacementScreen({
     if (isRock(rocks, coord)) {
       return {
         className: `cell--rock${inPreview ? ' cell--preview-bad' : ''}`,
-        label: `${coordLabel(coord)}, boulder, blocked`,
-        content: <RockMarker />,
+        label: `${coordLabel(coord)}, ${boulderState(rocks, coord)}`,
+        rock: true,
       }
     }
     const classes = [

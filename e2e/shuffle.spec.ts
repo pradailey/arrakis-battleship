@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 import { audioCounters, instrumentAudio } from './helpers.ts'
 
 const SHIP_CELL = /Activate to rotate$/
-const ROCK = /, boulder, blocked$/
+// Joined boulder cells add "joined with ..." after the base label.
+const ROCK = /, boulder, blocked/
 
 const grid = (page: Page) => page.getByRole('grid', { name: /Place your ships/ })
 const shuffleButton = (page: Page) => page.getByRole('button', { name: 'Shuffle fleet' })

@@ -1,4 +1,4 @@
-import { MAX_ROCKS, MIN_ROCKS } from '../game'
+import { MAX_CLUSTER, ROCK_COUNT } from '../game'
 
 /**
  * Placement wording shared by the placement guide, the controls hint, the How to Play
@@ -57,7 +57,8 @@ export const HELP_PLACEMENT = [
 ] as const
 
 export const BOULDER_RULES = [
-  `Every match scatters ${MIN_ROCKS} to ${MAX_ROCKS} boulders, in the same cells on both boards.`,
+  `Every match scatters ${ROCK_COUNT} rocks as boulders, in the same cells on both boards.`,
+  `Rocks that touch side by side merge into one big boulder of up to ${MAX_CLUSTER} cells. Each cell is still its own target.`,
   'Ships cannot sit on a boulder.',
   'A shot that lands on a boulder is wasted, and your turn passes.',
 ] as const
