@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { PlacedShip } from '../game'
-import { SunkShipLayer } from './Grid'
+import { HitMarker, MissMarker, SunkShipLayer } from './Grid'
 
 const ship = (id: string, size: number, r: number, c: number, o: 'h' | 'v'): PlacedShip => ({
   id,
@@ -48,5 +48,27 @@ describe('SunkShipLayer', () => {
 
   it('renders an empty layer when nothing is sunk', () => {
     expect(render([], 'fremen')).toBe('<div class="sunk-layer" aria-hidden="true"></div>')
+  })
+})
+
+describe('hit and miss markers', () => {
+  const hit = renderToStaticMarkup(createElement(HitMarker))
+  const miss = renderToStaticMarkup(createElement(MissMarker))
+
+  it('draws a hit as a filled X and a miss as a hollow ring, so shape alone tells them apart', () => {
+    expect(hit).toContain('class="marker marker--hit"')
+    expect(hit).toContain('data-marker="hit"')
+    expect(hit).toMatch(/<path d="M[^"]+z"/)
+    expect(hit).not.toContain('<circle')
+
+    expect(miss).toContain('class="marker marker--miss"')
+    expect(miss).toContain('data-marker="miss"')
+    expect(miss).toMatch(/<circle [^>]*r="4"/)
+    expect(miss).not.toContain('<path')
+  })
+
+  it('hides both markers from assistive tech, since the cell label already says hit or miss', () => {
+    expect(hit).toContain('aria-hidden="true"')
+    expect(miss).toContain('aria-hidden="true"')
   })
 })
