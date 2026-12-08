@@ -6,7 +6,7 @@ import { coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../gam
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
 import { isCoordInFlight } from '../game/shotQueue'
-import { endHoldMs, revealedSunkShips } from '../game/sunkReveal'
+import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
@@ -114,8 +114,9 @@ export function GameScreen(props: Props) {
     return () => clearTimeout(id)
   }, [settled, reducedMotion])
 
-  const revealedAi = revealedSunkShips(state.ai, 'ai', queue)
-  const revealedPlayer = revealedSunkShips(state.player, 'player', queue)
+  const unplayed = unplayedEvents(state.events, queue)
+  const revealedAi = revealedSunkShips(state.ai, 'ai', unplayed)
+  const revealedPlayer = revealedSunkShips(state.player, 'player', unplayed)
   const revealedAiIds = new Set(revealedAi.map((s) => s.id))
   const revealedPlayerIds = new Set(revealedPlayer.map((s) => s.id))
 
