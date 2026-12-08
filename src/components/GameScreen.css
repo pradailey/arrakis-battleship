@@ -404,7 +404,7 @@
   transform: translateX(-50%);
   z-index: 8;
   width: max-content;
-  max-width: min(260px, 80vw);
+  max-width: min(260px, calc(100vw - 2rem));
   padding: 0.35rem 0.6rem;
   border-radius: 8px;
   background: #1a0e06;
@@ -416,6 +416,14 @@
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.12s ease;
+}
+
+/* The special sits on the right of the bar: anchor its tooltip to that edge so it never
+   overhangs the screen. */
+.weapon__wrap--special .weapon__tip {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 .weapon__wrap:hover .weapon__tip,

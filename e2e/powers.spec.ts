@@ -161,6 +161,13 @@ test.describe('phone', () => {
     await expect(logItems(page)).toHaveCount(0)
 
     for (let move = 1; move <= 10; move++) await shoot(page, true)
+    // The unlocked tooltip is longer than the countdown; it must not push the page sideways.
+    await expect(tooltip(page)).not.toHaveText(/Available/)
+    const sideways = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+    expect(await sideways(), 'page scrolls sideways').toBeLessThanOrEqual(0)
     await special(page).tap()
     await expect(special(page)).toHaveAttribute('aria-pressed', 'true')
     const target = page.locator(`${ENEMY} .cell`).nth(55)

@@ -171,7 +171,7 @@ export function WeaponBar(props: Props) {
         <span className="weapon__name">{normal.name}</span>
         <kbd className="keycap">1</kbd>
       </button>
-      <span className="weapon__wrap">
+      <span className="weapon__wrap weapon__wrap--special">
         <button
           ref={(el) => {
             buttons.current[1] = el
