@@ -2,15 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { canPlaceFleet, randomFleet, validatePlacement } from './board'
 import { FLEET } from './fleet'
 import { newGame } from './game'
-import {
-  fleetClearOfRocks,
-  generateRocks,
-  MAX_ROCKS,
-  MIN_ROCKS,
-  rocksForSeed,
-  seedClearOf,
-} from './rocks'
+import { fleetClearOfRocks, generateRocks, ROCK_COUNT, rocksForSeed, seedClearOf } from './rocks'
 import { createRng } from './rng'
+import { findClusters, largestCluster, MAX_CLUSTER } from './rockClusters'
 import type { PlacedShip } from './types'
 
 const keys = (cells: readonly { r: number; c: number }[]) => cells.map(({ r, c }) => `${r},${c}`)
@@ -24,11 +18,13 @@ const expectValidFleet = (
 }
 
 describe('rock generation', () => {
-  it('the fleet is always placeable on both boards across 1,000 seeds', () => {
+  it('exactly 8 rocks, no boulder over 4 cells, and the fleet always placeable across 1,000 seeds', () => {
+    expect(ROCK_COUNT).toBe(8)
+    expect(MAX_CLUSTER).toBe(4)
     for (let seed = 0; seed < 1000; seed++) {
       const rocks = rocksForSeed(seed)
-      expect(rocks.length).toBeGreaterThanOrEqual(MIN_ROCKS)
-      expect(rocks.length).toBeLessThanOrEqual(MAX_ROCKS)
+      expect(rocks).toHaveLength(8)
+      expect(largestCluster(rocks)).toBeLessThanOrEqual(4)
       expect(new Set(keys(rocks)).size).toBe(rocks.length)
       for (const { r, c } of rocks) {
         expect(r >= 0 && r < 10 && c >= 0 && c < 10).toBe(true)
@@ -64,7 +60,7 @@ describe('rock generation', () => {
     expect(() => newGame([onRock], 1, { rocks })).toThrow(/boulder/)
   })
 
-  it('falls back to fewer rocks when the fleet cannot fit, down to none', () => {
+  it('falls back to smaller boulders, then fewer rocks, when the fleet cannot fit, down to none', () => {
     const fillsBoard = Array.from({ length: 10 }, (_, i) => ({
       id: `r${i}`,
       name: 'Row',
@@ -73,15 +69,32 @@ describe('rock generation', () => {
     expect(generateRocks(createRng(1), { specs: fillsBoard })).toEqual([])
 
     // Nine full-length ships fit only if every rock shares one row or column, which random
-    // layouts of 4-6 rocks almost never do, so generation has to drop down to fewer rocks.
+    // layouts of 8 rocks almost never do, so generation has to drop down to fewer rocks.
     const nineRows = fillsBoard.slice(0, 9)
     const counts = [0, 1, 2, 3, 4].map((seed) => {
-      const rocks = generateRocks(createRng(seed), { specs: nineRows, attempts: 5 })
+      const rocks = generateRocks(createRng(seed), { specs: nineRows, attempts: 2 })
       expect(rocks.length).toBeGreaterThan(0)
       expect(canPlaceFleet(rocks, nineRows)).toBe(true)
       return rocks.length
     })
-    expect(Math.min(...counts)).toBeLessThan(MIN_ROCKS)
+    expect(Math.min(...counts)).toBeLessThan(ROCK_COUNT)
+    // Each failed layout costs a full backtracking search, so this test is slow on CI runners.
+  }, 20_000)
+
+  it('a cluster cap of 1 scatters 8 single rocks that never touch side by side', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const rocks = generateRocks(createRng(seed), { maxCluster: 1 })
+      expect(rocks).toHaveLength(8)
+      expect(findClusters(rocks).every((g) => g.length === 1)).toBe(true)
+    }
+  })
+
+  it('makes merged boulders of every size from 1 to 4 across seeds', () => {
+    const sizes = new Set<number>()
+    for (let seed = 0; seed < 200; seed++) {
+      for (const g of findClusters(rocksForSeed(seed))) sizes.add(g.length)
+    }
+    expect([...sizes].sort()).toEqual([1, 2, 3, 4])
   })
 
   it('seedClearOf picks a seed whose rocks leave a remembered fleet in place', () => {

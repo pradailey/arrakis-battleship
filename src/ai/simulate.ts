@@ -4,6 +4,7 @@ import {
   createRng,
   FLEET,
   isRock,
+  largestCluster,
   newGame,
   playerFire,
   randomFleet,
@@ -20,6 +21,8 @@ export type SimResult = {
   /** AI shots aimed at a visible rock. The AI must never do this. */
   rockShots: number
   rocks: number
+  /** Cells in the biggest merged boulder. */
+  largestCluster: number
   hung: boolean
 }
 
@@ -44,6 +47,7 @@ export function simulateGame(
     illegalMoves,
     rockShots,
     rocks: rocks.length,
+    largestCluster: largestCluster(rocks),
     hung,
   })
   for (let step = 0; step < MAX_STEPS; step++) {

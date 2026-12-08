@@ -1,45 +1,89 @@
-import { canPlaceFleet, cellsOf, isRock } from './board'
+import { canPlaceFleet, cellsOf, inBounds, isRock } from './board'
 import { FLEET } from './fleet'
 import type { Rng } from './rng'
 import { createRng } from './rng'
+import { largestCluster, MAX_CLUSTER } from './rockClusters'
 import type { Coord, PlacedShip, ShipSpec } from './types'
 import { BOARD_SIZE } from './types'
 
-export const MIN_ROCKS = 4
-export const MAX_ROCKS = 6
-/** Random layouts tried at each rock count before falling back to one rock fewer. */
+/** Rocks on each board. Both boards share one layout. */
+export const ROCK_COUNT = 8
+/** Random layouts tried per rock count and cluster cap before the next fallback. */
 export const ROCK_ATTEMPTS = 50
 
 /** Rocks use their own stream derived from the match seed, so they never shift the AI fleet. */
 const ROCK_SALT = 0x9e3779b9
 
 export type RockOptions = {
-  readonly min?: number
-  readonly max?: number
+  readonly count?: number
+  /** Largest boulder allowed, in cells. */
+  readonly maxCluster?: number
   readonly specs?: readonly ShipSpec[]
   readonly attempts?: number
 }
 
-function scatter(rng: Rng, count: number): Coord[] {
+const ORTHOGONAL = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
+
+/** Splits `count` into boulder sizes of 1..cap, largest first chance at the start. */
+function clusterSizes(rng: Rng, count: number, cap: number): number[] {
+  const sizes: number[] = []
+  for (let left = count; left > 0;) {
+    const size = 1 + rng.int(Math.min(cap, left))
+    sizes.push(size)
+    left -= size
+  }
+  return sizes
+}
+
+/** Grows one boulder of `size` cells from a random free cell. Null if it gets boxed in. */
+function growCluster(rng: Rng, size: number, taken: readonly Coord[]): Coord[] | null {
+  const start = { r: rng.int(BOARD_SIZE), c: rng.int(BOARD_SIZE) }
+  if (isRock(taken, start)) return null
+  const cluster = [start]
+  while (cluster.length < size) {
+    const options = cluster
+      .flatMap(({ r, c }) => ORTHOGONAL.map(([dr, dc]) => ({ r: r + dr, c: c + dc })))
+      .filter((p) => inBounds(p) && !isRock(taken, p) && !isRock(cluster, p))
+    if (options.length === 0) return null
+    cluster.push(options[rng.int(options.length)]!)
+  }
+  return cluster
+}
+
+/** One random layout: boulders grown one by one. Boulders that land touching merge. */
+function scatter(rng: Rng, count: number, cap: number): Coord[] | null {
   const rocks: Coord[] = []
-  while (rocks.length < count) {
-    const coord = { r: rng.int(BOARD_SIZE), c: rng.int(BOARD_SIZE) }
-    if (!isRock(rocks, coord)) rocks.push(coord)
+  for (const size of clusterSizes(rng, count, cap)) {
+    const cluster = growCluster(rng, size, rocks)
+    if (!cluster) return null
+    rocks.push(...cluster)
   }
   return rocks
 }
 
 /**
- * Scatters min..max rocks so that the fleet still fits. If no layout fits after
- * `attempts` tries (default ROCK_ATTEMPTS), it tries again with one rock fewer, down to no rocks at all.
+ * Places `count` rocks (default ROCK_COUNT) in boulders of at most `maxCluster` cells so the
+ * fleet still fits. Each step gets `attempts` random layouts. If none works, it falls back to
+ * smaller boulders (down to single rocks), then to one rock fewer, down to no rocks at all.
  */
 export function generateRocks(rng: Rng, options: RockOptions = {}): Coord[] {
-  const { min = MIN_ROCKS, max = MAX_ROCKS, specs = FLEET, attempts = ROCK_ATTEMPTS } = options
-  const wanted = min + rng.int(max - min + 1)
-  for (let count = wanted; count > 0; count--) {
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      const rocks = scatter(rng, count)
-      if (canPlaceFleet(rocks, specs)) return rocks
+  const {
+    count = ROCK_COUNT,
+    maxCluster = MAX_CLUSTER,
+    specs = FLEET,
+    attempts = ROCK_ATTEMPTS,
+  } = options
+  for (let n = count; n > 0; n--) {
+    for (let cap = Math.min(maxCluster, n); cap > 0; cap--) {
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const rocks = scatter(rng, n, cap)
+        if (rocks && largestCluster(rocks) <= cap && canPlaceFleet(rocks, specs)) return rocks
+      }
     }
   }
   return []

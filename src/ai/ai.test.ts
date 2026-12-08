@@ -132,7 +132,7 @@ describe('AI and rocks', () => {
   it('no AI fires at a rock across 200 simulated games with rocks', () => {
     for (let seed = 0; seed < 200; seed++) {
       const res = simulateGame(seed, seed % 2 ? 'hard' : 'easy', seed % 3 ? 'easy' : 'hard')
-      expect(res.rocks).toBeGreaterThanOrEqual(4)
+      expect(res.rocks).toBe(8)
       expect(res.rockShots).toBe(0)
       expect(res.illegalMoves).toBe(0)
     }
