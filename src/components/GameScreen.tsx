@@ -11,6 +11,7 @@ import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
 import { factionCssVars } from '../theme'
+import { BattleLog } from './BattleLog'
 import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
@@ -195,8 +196,12 @@ export function GameScreen(props: Props) {
         </div>
       </header>
 
-      <p className="game__turn" role="status" aria-live="polite">
-        <strong>{turnLabel}</strong> {latest}
+      {/* The battle log announces each shot, so the live status here only carries the turn. */}
+      <p className="game__turn">
+        <strong role="status" aria-live="polite">
+          {turnLabel}
+        </strong>{' '}
+        {latest}
       </p>
 
       <div className="game__boards" ref={boardsRef}>
@@ -262,14 +267,7 @@ export function GameScreen(props: Props) {
             }
           />
         </section>
-        <section className="log" aria-label="Battle log">
-          <h3>Battle log</h3>
-          <ol className="log__list" role="log" aria-live="off">
-            {log.map((line, i) => (
-              <li key={log.length - i}>{line}</li>
-            ))}
-          </ol>
-        </section>
+        <BattleLog entries={log} />
         <ProjectileLayer
           active={queue.active}
           factions={factions}

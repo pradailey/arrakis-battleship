@@ -68,6 +68,7 @@
 }
 
 .log {
+  position: relative;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 12px;
@@ -93,6 +94,72 @@
 
 .log__list li:first-child {
   color: var(--gold);
+}
+
+.log__list:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.log__empty {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.log__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  margin: -0.35rem 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.log__toggle span {
+  flex: 1;
+}
+
+.log__toggle small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.log__toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.log__chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s ease;
+}
+
+.log__toggle[aria-expanded='true'] .log__chevron {
+  transform: rotate(180deg);
+}
+
+.log--collapsed h3 {
+  margin-bottom: 0;
+}
+
+/* Hidden from view but still in the accessibility tree, so the live region keeps announcing. */
+.log--collapsed .log__list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (max-width: 1100px) {
