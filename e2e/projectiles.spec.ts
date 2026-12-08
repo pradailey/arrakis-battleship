@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { audioCounters, instrumentAudio, startBattle } from './helpers.ts'
+import { audioCounters, ENEMY_SHOT, instrumentAudio, MY_SHOT, startBattle } from './helpers.ts'
 
 type ObservedAnim = {
   testId: string
@@ -89,8 +89,8 @@ test('player and AI shots animate sequentially, lock input in flight, and trigge
   expect(anims.every((a) => a.concurrentProjectiles <= 1)).toBe(true)
 
   const logs = await page.locator('.log__list li').allInnerTexts()
-  expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
-  expect(logs.filter((l) => l.startsWith('Enemy fires'))).toHaveLength(1)
+  expect(logs.filter((l) => MY_SHOT.test(l))).toHaveLength(1)
+  expect(logs.filter((l) => ENEMY_SHOT.test(l))).toHaveLength(1)
   expect((await audioCounters(page)).starts).toBeGreaterThan(beforeAudio)
 })
 

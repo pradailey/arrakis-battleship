@@ -35,6 +35,15 @@ export const audioCounters = (page: Page) =>
         .__audio,
   )
 
+/** A normal shot's log line names the shooter's weapon: Maula dart (Fremen) or Artillery shell (Harkonnen). */
+export const MY_SHOT = /^Your (?:Maula dart strikes|Artillery shell lands on) /
+export const ENEMY_SHOT =
+  /^Enemy (?:Maula dart strikes|Artillery shell lands on) ([A-J](?:10|[1-9]))\b/
+
+/** Matches the log line of the player's normal shot at `cell`, e.g. "B2". */
+export const myShotAt = (cell: string) =>
+  new RegExp(`^Your (?:Maula dart strikes|Artillery shell lands on) ${cell}\\b`)
+
 export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
   await page.getByRole('button', { name: 'Start Match' }).click()
   if (faction) {

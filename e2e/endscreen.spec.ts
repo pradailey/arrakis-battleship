@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { MY_SHOT, startBattle } from './helpers.ts'
 
 type Strategy = 'hunt' | 'sweep'
 
@@ -95,7 +95,7 @@ test('winning shows the sunrise screen with stats, focus on the headline and an 
   await expect(page.locator('.endscene__worm')).toHaveCount(0)
 
   const log = await page.locator('.log__list li').allInnerTexts()
-  const mine = log.filter((l) => l.startsWith('You fire at'))
+  const mine = log.filter((l) => MY_SHOT.test(l))
   const hits = mine.filter((l) => l.includes('Spice spilled')).length
   const stat = (name: string) => page.locator('.endscreen__stat', { hasText: name }).locator('dd')
   await expect(stat('Shots')).toHaveText(String(mine.length))

@@ -96,6 +96,8 @@ async function measure(page: Page, png: Buffer): Promise<Sample> {
 }
 
 async function expectVisibleHit(page: Page, cell: Locator, what: string) {
+  // On phones the weapon bar sticks to the bottom of the screen; keep the cell clear of it.
+  await cell.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const sample = await measure(page, await cell.screenshot({ animations: 'disabled' }))
   expect(sample.red, `${what}: share of red pixels`).toBeGreaterThan(0.08)
   expect(sample.minContrast, `${what}: red X against its backdrop`).toBeGreaterThanOrEqual(3)
