@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 /** Counts Web Audio contexts and started sources so tests can assert on sound without hearing it. */
 export async function instrumentAudio(page: Page) {
@@ -42,4 +43,10 @@ export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkon
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
+  await waitForBattle(page)
+}
+
+/** Start Battle locks placement briefly before the battle screen opens; wait for it. */
+export async function waitForBattle(page: Page) {
+  await expect(page.locator('.game__status')).toBeVisible()
 }

@@ -1,5 +1,5 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { shipTypeOf } from '../assets/ships'
 import { audio } from '../audio'
 import type { Coord, Orientation, PlacedShip } from '../game'
@@ -19,6 +19,7 @@ import {
   selectShip,
   shuffleFleet,
 } from '../game/placement'
+import { canStartBattle, shipsRemaining, startBattleHint } from '../game/startBattle'
 import { factionCssVars } from '../theme'
 import { ControlsHint } from './ControlsHint'
 import type { CellInfo } from './Grid'
@@ -52,6 +53,8 @@ type DragSession = {
 }
 
 const DRAG_THRESHOLD_PX = 6
+/** Placement stays locked this long before the battle screen opens, so a double-click can't reach it. */
+export const START_BATTLE_DELAY_MS = 450
 const key = ({ r, c }: Coord) => `${r},${c}`
 
 function coordFromPoint(
@@ -125,7 +128,18 @@ export function PlacementScreen({
   const suppressClickRef = useRef(false)
   const lastDragErrorKeyRef = useRef<string | null>(null)
 
-  useEffect(() => () => dragCleanupRef.current?.(), [])
+  const startedRef = useRef(false)
+  const startTimerRef = useRef<number | null>(null)
+  const [starting, setStarting] = useState(false)
+  const startHintId = useId()
+
+  useEffect(
+    () => () => {
+      dragCleanupRef.current?.()
+      if (startTimerRef.current !== null) window.clearTimeout(startTimerRef.current)
+    },
+    [],
+  )
 
   const fail = useCallback((text: string) => {
     audio.play('error')
@@ -193,6 +207,7 @@ export function PlacementScreen({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (startedRef.current) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault()
@@ -476,12 +491,45 @@ export function PlacementScreen({
   )
 
   const allPlaced = isFleetComplete(placement.ships)
+  const remaining = shipsRemaining(placement.ships)
+
+  const handleStartBattle = () => {
+    const ships = placementRef.current.ships
+    if (!canStartBattle(ships, startedRef.current)) {
+      if (startedRef.current) return
+      const left = shipsRemaining(ships)
+      fail(`Place ${left} more ${left === 1 ? 'ship' : 'ships'} first.`)
+      return
+    }
+    startedRef.current = true
+    dragCleanupRef.current?.()
+    dragRef.current = null
+    setDragVisual(null)
+    setStarting(true)
+    audio.play('confirm')
+    setMessage('Fleet locked. The battle begins.')
+    const fleet = [...ships]
+    startTimerRef.current = window.setTimeout(() => onConfirm(fleet), START_BATTLE_DELAY_MS)
+  }
+
+  // Once the battle is starting, swallow every input on the screen so placement is locked.
+  const blockWhileStarting = (e: { stopPropagation: () => void; preventDefault?: () => void }) => {
+    if (!startedRef.current) return
+    e.stopPropagation()
+    e.preventDefault?.()
+  }
 
   return (
     <div
-      className="screen placement"
+      className={`screen placement${starting ? ' is-starting' : ''}`}
       data-faction={faction}
       style={factionCssVars(faction) as CSSProperties}
+      aria-busy={starting}
+      onClickCapture={blockWhileStarting}
+      onPointerDownCapture={blockWhileStarting}
+      onKeyDownCapture={(e) => {
+        if (startedRef.current) e.stopPropagation()
+      }}
     >
       <header className="screen__header placement__header">
         <SoundButton sound="back" className="btn btn--small" onClick={onBack}>
@@ -551,16 +599,17 @@ export function PlacementScreen({
 
           <div className="dock__start">
             <SoundButton
-              sound={allPlaced ? 'confirm' : 'error'}
+              sound={null}
               className="btn btn--primary"
-              aria-disabled={!allPlaced}
-              onClick={() => {
-                if (allPlaced) onConfirm([...placement.ships])
-                else setMessage('Place all five ships first.')
-              }}
+              aria-disabled={!allPlaced || starting}
+              aria-describedby={startHintId}
+              onClick={handleStartBattle}
             >
               Start Battle
             </SoundButton>
+            <p id={startHintId} className="dock__start-hint" data-remaining={remaining}>
+              {startBattleHint(remaining, starting)}
+            </p>
           </div>
 
           <ControlsHint />
