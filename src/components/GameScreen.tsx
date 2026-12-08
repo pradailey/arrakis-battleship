@@ -2,17 +2,18 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
 import type { Board, Coord, PlacedShip } from '../game'
-import { coordLabel, describeEvent, isRock, isSunk, shipAt, WORM_INTERVAL } from '../game'
+import { coordLabel, describeEvent, isRock, shipAt, WORM_INTERVAL } from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
 import { isCoordInFlight } from '../game/shotQueue'
+import { endHoldMs, revealedSunkShips } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
 import { factionCssVars } from '../theme'
 import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
-import { Grid, HitMarker, MissMarker, RockMarker, SunkMarker } from './Grid'
+import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
 import { ProjectileLayer } from './Projectile'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
@@ -38,11 +39,12 @@ function cellInfo(
   own: boolean,
   worm: Set<string>,
   lastShot: string | null,
-  inFlight = false,
+  inFlight: boolean,
+  revealed: ReadonlySet<string>,
 ): CellInfo {
   const struck = !inFlight && board.struck[coord.r]?.[coord.c] === true
   const ship = shipAt(board, coord)
-  const sunk = ship ? !inFlight && isSunk(board, ship) : false
+  const sunk = ship ? revealed.has(ship.id) : false
   const classes: string[] = []
   let content = null
   let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
@@ -52,8 +54,8 @@ function cellInfo(
     content = <RockMarker wasted={struck} />
     state = struck ? 'boulder, blocked, shot wasted' : 'boulder, blocked'
   } else if (struck && ship) {
-    classes.push(sunk ? 'cell--sunk' : 'cell--hit')
-    content = sunk ? <SunkMarker /> : <HitMarker />
+    classes.push(sunk ? 'cell--sunk cell--revealed' : 'cell--hit')
+    content = sunk ? null : <HitMarker />
     state = sunk
       ? `${ship.name}, lost to the desert`
       : own
@@ -64,7 +66,7 @@ function cellInfo(
     content = <MissMarker />
     state = 'shifting sands'
   }
-  if (ship && (own || sunk)) classes.push('cell--ship', shipClass(ship))
+  if (ship && own && !sunk) classes.push('cell--ship', shipClass(ship))
   if (worm.has(keyOf(coord))) {
     classes.push('cell--worm')
     state += ', worm sign'
@@ -87,6 +89,7 @@ export function GameScreen(props: Props) {
     props.faction,
   )
   const [showVolume, setShowVolume] = useState(false)
+  const [endReady, setEndReady] = useState(false)
   const recordedRef = useRef(false)
   const boardsRef = useRef<HTMLDivElement | null>(null)
   const enemyBoardRef = useRef<HTMLElement | null>(null)
@@ -103,6 +106,19 @@ export function GameScreen(props: Props) {
     }
   }, [state.phase, state.winner, onGameOver])
 
+  // Hold the end screen briefly once every animation is done, so the final wreck can settle.
+  const settled = state.phase === 'over' && !busy
+  useEffect(() => {
+    if (!settled) return
+    const id = setTimeout(() => setEndReady(true), endHoldMs(reducedMotion))
+    return () => clearTimeout(id)
+  }, [settled, reducedMotion])
+
+  const revealedAi = revealedSunkShips(state.ai, 'ai', queue)
+  const revealedPlayer = revealedSunkShips(state.player, 'player', queue)
+  const revealedAiIds = new Set(revealedAi.map((s) => s.id))
+  const revealedPlayerIds = new Set(revealedPlayer.map((s) => s.id))
+
   const lastShotBy = (side: 'player' | 'ai') => {
     for (let i = state.events.length - 1; i >= 0; i--) {
       const e = state.events[i]
@@ -117,7 +133,8 @@ export function GameScreen(props: Props) {
   const latest = state.events.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
   const strikeRound = Math.ceil(state.round / WORM_INTERVAL) * WORM_INTERVAL
   const roundsToWorm = strikeRound - state.round
-  const remaining = (board: Board) => board.ships.filter((s) => !isSunk(board, s)).length
+  const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
+    board.ships.length - revealed.length
   const canFire = !inputLocked
   const turnLabel = canFire
     ? 'Your turn.'
@@ -189,13 +206,22 @@ export function GameScreen(props: Props) {
           style={factionCssVars(factions.ai) as CSSProperties}
         >
           <h3>
-            <span>{labels.ai}</span> <small>{remaining(state.ai)} ships left</small>
+            <span>{labels.ai}</span> <small>{remaining(state.ai, revealedAi)} ships left</small>
           </h3>
           <Grid
             label="Enemy dunes. Choose a cell to fire."
             disabled={!canFire}
+            shipLayer={<SunkShipLayer ships={revealedAi} faction={factions.ai} />}
             cell={(c) =>
-              cellInfo(state.ai, c, false, worm, lastPlayerShot, isCoordInFlight(queue, 'ai', c))
+              cellInfo(
+                state.ai,
+                c,
+                false,
+                worm,
+                lastPlayerShot,
+                isCoordInFlight(queue, 'ai', c),
+                revealedAiIds,
+              )
             }
             onCellClick={fire}
           />
@@ -208,13 +234,23 @@ export function GameScreen(props: Props) {
           style={factionCssVars(factions.player) as CSSProperties}
         >
           <h3>
-            <span>{labels.player}</span> <small>{remaining(state.player)} ships left</small>
+            <span>{labels.player}</span>{' '}
+            <small>{remaining(state.player, revealedPlayer)} ships left</small>
           </h3>
           <Grid
             label="Your dunes"
             className="grid-wrap--own"
+            shipLayer={<SunkShipLayer ships={revealedPlayer} faction={factions.player} />}
             cell={(c) =>
-              cellInfo(state.player, c, true, worm, lastAiShot, isCoordInFlight(queue, 'player', c))
+              cellInfo(
+                state.player,
+                c,
+                true,
+                worm,
+                lastAiShot,
+                isCoordInFlight(queue, 'player', c),
+                revealedPlayerIds,
+              )
             }
           />
         </section>
@@ -236,7 +272,7 @@ export function GameScreen(props: Props) {
         />
       </div>
 
-      {state.phase === 'over' && !busy && state.winner && (
+      {settled && endReady && state.winner && (
         <EndScreen
           winner={state.winner}
           record={state.match}
