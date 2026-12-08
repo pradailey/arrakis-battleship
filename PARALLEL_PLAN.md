@@ -50,3 +50,46 @@ For each branch: rebase on `main` (or ask its agent to), run `npm run lint`, `np
 - The game has only Easy and Hard AIs, and no turn timer. "Medium probing" and "turn timer" in F1/F6 apply only to what exists.
 - "Replay data" means a match record: seed, factions, rocks, and the ordered list of shot/worm events, kept in game state. F1 adds it and F9 adds the factions to it.
 - "Stats" means per-match stats (shots, accuracy, ships lost, turns) plus per-faction win/loss counts in localStorage.
+
+---
+
+# Round 2 addendum (F11–F14, amended F1 and F6)
+
+The addendum's rules win where they conflict with the plan above. Amended items get new branches, because `feat/rocks` and `feat/projectiles` are already merged and reusing them would need a force-push.
+
+| Agent                  | Branch                | Owns (files it may change)                                                                                                                                                                                    |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1a rocks, amended     | `feat/rocks-v2`       | `src/game/rocks.ts` + new cluster module and tests, `src/assets/rocks/`, `RockMarker` and the rock tile in `Grid.tsx`, rock CSS, rock e2e tests                                                               |
+| F12 battle layout      | `feat/battle-layout`  | `GameScreen.tsx` layout JSX, battle-screen CSS, battle log component, an empty weapon-bar slot under the human's board, layout e2e tests                                                                      |
+| F14 hit visibility     | `feat/hit-visibility` | `HitMarker`/`MissMarker` in `Grid.tsx`, marker CSS, contrast fields in `src/theme/`, screenshot e2e tests                                                                                                     |
+| F6a hit and sink audio | `feat/projectiles-v2` | `src/audio/*` (only writer this wave), shot-sound mapping in `shotQueue.ts`/`useShotQueue.ts`, sink-sound timing in `sunkReveal.ts`, `AUDIO_CREDITS.md`                                                       |
+| F13 worm strike        | `feat/worm-strike`    | `src/game/worm.ts`, worm turn flow in `game.ts`, match events, worm animation component, worm sounds, HUD worm text, `scripts/simulate.ts`                                                                    |
+| F11 faction powers     | `feat/faction-powers` | new `src/game/powers.ts`, power flow in `game.ts`, AI power targeting in `src/ai/`, `WeaponBar` in F12's slot, power animations and sounds, How to Play and tutorial copy, `DESIGN.md`, `scripts/simulate.ts` |
+| B1 triage              | `fix/triage-2`        | `BUGS.md`, regression tests, handoff fixes                                                                                                                                                                    |
+
+## Waves
+
+1. **Wave D** (parallel, from current main): F1a, F12, F14, F6a.
+2. **Wave E** (from main with Wave D merged): F13.
+3. **Wave F** (from main with F13 merged): F11.
+4. **B1:** triage, handoff fixes, addendum smoke test, final BUGS.md.
+
+## Merge order and why it differs from the spec
+
+F1a → F12 → F14 → F6a → F13 → F11 → B1. Then redeploy.
+
+F1, F9, F2, F3, F5, F10, F4, F7 and F8 are already on `main`. The spec puts F14 after F11. F14 merges in Wave D instead, because it touches only the hit/miss markers and theme contrast, not F11's files, and F11's targeting previews should be built against the final markers. F13 and F11 run one after the other, not in parallel, because both rewrite the turn flow in `game.ts`: F11's special attacks count as worm-counter moves, and a worm strike resolves before a power on the same turn.
+
+## Known conflicts
+
+- `Grid.tsx`: F1a (rock tile) and F14 (hit/miss markers) edit different components. F1a merges first and F14 rebases.
+- `GameScreen.tsx`: F12 owns the layout. F13 and F11 add their layers later and keep F6's board refs.
+- `src/audio/*`: F6a, then F13, then F11, one writer per wave.
+- `game.ts` / `worm.ts`: F13, then F11.
+- `scripts/simulate.ts`: F1a (8 rocks), F13 (per-team worm), F11 (powers, per difficulty and faction, balance).
+
+## Assumptions
+
+- The game has only Easy and Hard AIs. The Medium power rule does not apply. Hard picks power targets from a probability heatmap that F11 builds.
+- Balance means the Fremen-vs-Harkonnen win rate in AI-vs-AI simulation at equal difficulty. F11 records it in `DESIGN.md`.
+- The worm counter replaces the global every-5-rounds worm. A team's 5th, 10th, … move calls a strike on the board that team attacks.
