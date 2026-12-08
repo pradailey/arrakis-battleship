@@ -134,12 +134,14 @@ test('ship tray shows faction ShipArt, selection state, drag to place, and movin
 async function expectEdgeRulesHold(page: Page, url: string) {
   await gotoPlacement(page, undefined, url)
 
-  // Hovering near right edge with 5-cell Sandcrawler shows invalid preview
-  await cellAt(page, 0, 8).hover()
+  // Hovering near right edge with 5-cell Sandcrawler shows invalid preview. Boulders are checked
+  // before the edge, so use a row whose last two cells are open sand.
+  const edgeRow = await findClearRow(page, 2, 8)
+  await cellAt(page, edgeRow, 8).hover()
   await expect(grid(page).locator('.cell--preview-bad').first()).toBeVisible()
 
   const beforeStarts = (await audioCounters(page)).starts
-  await cellAt(page, 0, 8).click()
+  await cellAt(page, edgeRow, 8).click()
   await expect(page.locator('.dock__message')).toContainText('edge of the dunes')
   expect((await audioCounters(page)).starts).toBeGreaterThan(beforeStarts)
   await expect(page.locator('.dock__check')).toHaveCount(0)
@@ -147,18 +149,18 @@ async function expectEdgeRulesHold(page: Page, url: string) {
   // Press R to orient vertically, then place Ornithopter vertically on the right edge (col 9)
   await page.locator('.dock__ship[data-ship-id="ornithopter"]').click()
   await page.keyboard.press('r')
-  const edgeRow = await findClearCol(page, 2, 9)
-  await cellAt(page, edgeRow, 9).hover()
+  const colRow = await findClearCol(page, 2, 9)
+  await cellAt(page, colRow, 9).hover()
   await expect(grid(page).locator('.cell--preview')).toHaveCount(2)
-  await cellAt(page, edgeRow, 9).click()
+  await cellAt(page, colRow, 9).click()
   await expect(page.locator('.dock__ship[data-ship-id="ornithopter"] .dock__check')).toBeVisible()
 
-  // Check if col 8 on edgeRow is clear so clamping rotation near right edge succeeds
-  const leftLabel = await cellAt(page, edgeRow, 8).getAttribute('aria-label')
+  // Check if col 8 on colRow is clear so clamping rotation near right edge succeeds
+  const leftLabel = await cellAt(page, colRow, 8).getAttribute('aria-label')
   if (leftLabel?.includes('empty sand')) {
-    await cellAt(page, edgeRow, 9).click()
-    await expect(cellAt(page, edgeRow, 8)).toHaveAttribute('aria-label', /Ornithopter/)
-    await expect(cellAt(page, edgeRow, 9)).toHaveAttribute('aria-label', /Ornithopter/)
+    await cellAt(page, colRow, 9).click()
+    await expect(cellAt(page, colRow, 8)).toHaveAttribute('aria-label', /Ornithopter/)
+    await expect(cellAt(page, colRow, 9)).toHaveAttribute('aria-label', /Ornithopter/)
   }
 }
 
