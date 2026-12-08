@@ -127,12 +127,33 @@ function shipGridArea({ origin, orientation, size }: PlacedShip): CSSProperties 
 export function SunkShipLayer({
   ships,
   faction,
+  afloat = [],
 }: {
   ships: readonly PlacedShip[]
   faction: Faction
+  /** Your own ships still afloat, drawn so each type reads by shape, not colour alone. */
+  afloat?: readonly PlacedShip[]
 }) {
   return (
     <div className="sunk-layer" aria-hidden="true">
+      {afloat.map((ship) => (
+        <div
+          key={ship.id}
+          className={`afloat-ship afloat-ship--${ship.orientation}`}
+          data-ship-id={ship.id}
+          style={shipGridArea(ship)}
+        >
+          <ShipArt
+            type={shipTypeOf(ship)}
+            length={ship.size}
+            orientation={ship.orientation}
+            state="normal"
+            faction={faction}
+            decorative
+            className="afloat-ship__art"
+          />
+        </div>
+      ))}
       {ships.map((ship) => (
         <div
           key={ship.id}

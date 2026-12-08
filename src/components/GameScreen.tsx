@@ -241,7 +241,13 @@ export function GameScreen(props: Props) {
           <Grid
             label="Your dunes"
             className="grid-wrap--own"
-            shipLayer={<SunkShipLayer ships={revealedPlayer} faction={factions.player} />}
+            shipLayer={
+              <SunkShipLayer
+                ships={revealedPlayer}
+                faction={factions.player}
+                afloat={state.player.ships.filter((s) => !revealedPlayerIds.has(s.id))}
+              />
+            }
             cell={(c) =>
               cellInfo(
                 state.player,
