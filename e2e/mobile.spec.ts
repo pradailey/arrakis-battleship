@@ -29,7 +29,7 @@ for (const viewport of VIEWPORTS) {
     await expectInsideViewport(page, '.faction-select__footer')
     await page.getByRole('button', { name: 'Continue to Deployment' }).click()
     await expectInsideViewport(page, '.grid-wrap')
-    await page.getByRole('button', { name: 'Randomize' }).click()
+    await page.getByRole('button', { name: 'Shuffle' }).click()
     await page.getByRole('button', { name: 'Start Battle' }).click()
     await expectInsideViewport(page, '.grid-wrap')
     await expectInsideViewport(page, '.game__header > *')

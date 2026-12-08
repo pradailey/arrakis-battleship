@@ -1,7 +1,8 @@
 import type { PlacementError } from './board'
-import { cellsOf, inBounds, validatePlacement } from './board'
+import { cellsOf, inBounds, randomFleet, validatePlacement } from './board'
 import { FLEET } from './fleet'
 import { fleetClearOfRocks } from './rocks'
+import type { Rng } from './rng'
 import type { Coord, Orientation, PlacedShip, ShipSpec } from './types'
 import { BOARD_SIZE } from './types'
 
@@ -272,4 +273,30 @@ export function applyFleet(
     ships: [...ships],
     selectedId: firstUnplacedId(ships, specs),
   }
+}
+
+const SHUFFLE_ATTEMPTS = 20
+
+const layoutKey = (ships: readonly PlacedShip[]): string =>
+  ships
+    .map((s) => `${s.id}:${s.origin.r},${s.origin.c},${s.orientation}`)
+    .sort()
+    .join('|')
+
+/**
+ * Re-places the whole fleet at random, avoiding the state's rocks. Any ships already
+ * placed are discarded. The new layout differs from the current one whenever another
+ * legal layout exists.
+ */
+export function shuffleFleet(
+  state: PlacementState,
+  rng: Rng,
+  specs: readonly ShipSpec[] = FLEET,
+): PlacementState {
+  const current = layoutKey(state.ships)
+  let ships = randomFleet(rng, specs, state.rocks)
+  for (let i = 1; i < SHUFFLE_ATTEMPTS && layoutKey(ships) === current; i++) {
+    ships = randomFleet(rng, specs, state.rocks)
+  }
+  return applyFleet(state, ships, specs)
 }
