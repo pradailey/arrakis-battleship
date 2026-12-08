@@ -1,11 +1,29 @@
 import type { CSSProperties } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
-import type { Board, Coord, PlacedShip } from '../game'
-import { boulderState, coordLabel, describeEvent, isRock, movesUntilStrike, shipAt } from '../game'
+import { audio } from '../audio'
+import type { Board, Coord, Orientation, PlacedShip, PowerTarget } from '../game'
+import {
+  boulderState,
+  coordLabel,
+  describeEvent,
+  isRock,
+  movesUntilPower,
+  movesUntilStrike,
+  powerArea,
+  powerOf,
+  POWERS,
+  shipAt,
+} from '../game'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
-import { isCoordInFlight, isWormHitPending, shownWormSign } from '../game/shotQueue'
+import {
+  activePower,
+  isCoordInFlight,
+  isPowerCellPending,
+  isWormHitPending,
+  shownWormSign,
+} from '../game/shotQueue'
 import { endHoldMs, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
@@ -16,9 +34,12 @@ import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
 import './GameScreen.css'
+import { PowerLayer } from './PowerLayer'
 import { ProjectileLayer } from './Projectile'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
+import type { WeaponSlot } from './WeaponBar'
+import { WeaponBar } from './WeaponBar'
 import { WormLayer } from './WormLayer'
 
 type Props = {
@@ -36,6 +57,9 @@ type Props = {
 const keyOf = ({ r, c }: Coord) => `${r},${c}`
 const shipClass = (ship: PlacedShip) => `ship--${ship.id.replace(/-[ab]$/, '')}`
 
+/** The special's preview over a cell: its name, or null when the cell is outside the area. */
+type Aim = { readonly area: ReadonlySet<string>; readonly name: string } | null
+
 function cellInfo(
   board: Board,
   coord: Coord,
@@ -44,6 +68,7 @@ function cellInfo(
   lastShot: string | null,
   inFlight: boolean,
   revealed: ReadonlySet<string>,
+  aim: Aim = null,
 ): CellInfo {
   const struck = !inFlight && board.struck[coord.r]?.[coord.c] === true
   const ship = shipAt(board, coord)
@@ -78,17 +103,22 @@ function cellInfo(
   }
   if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
   if (!own && !struck) classes.push('cell--target')
+  if (aim?.area.has(keyOf(coord))) {
+    classes.push('cell--aim')
+    state += `, in the ${aim.name} area`
+  }
   return {
     className: classes.join(' '),
     label: `${coordLabel(coord)}, ${state}`,
     content,
-    disabled: !own && struck,
+    // Any cell can centre a special, even one already fired on.
+    disabled: !own && struck && !aim,
     rock,
   }
 }
 
 export function GameScreen(props: Props) {
-  const { state, fire, queue, busy, inputLocked, reducedMotion } = useGame(
+  const { state, fire, firePower, queue, busy, inputLocked, reducedMotion } = useGame(
     props.ships,
     props.difficulty,
     props.seed,
@@ -140,7 +170,7 @@ export function GameScreen(props: Props) {
   const lastAiShot = lastShotBy('ai')
 
   // A worm strike stays out of the log until the worm has swept its line, so it can't spoil it.
-  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike')
+  const firstUnswept = unplayed.findIndex((e) => e.type === 'worm-strike' || e.type === 'power')
   const logged =
     firstUnswept < 0 ? state.events.length : state.events.length - unplayed.length + firstUnswept
   const log = useMemo(
@@ -164,19 +194,108 @@ export function GameScreen(props: Props) {
   const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
     board.ships.length - revealed.length
   const canFire = !inputLocked
+
+  // Weapon choice and aim belong to one turn: a new turn (any new event) starts on the normal weapon.
+  const turn = state.events.length
+  const [choice, setChoice] = useState<{ turn: number; slot: WeaponSlot }>({ turn, slot: 'normal' })
+  const [armed, setArmed] = useState<{ turn: number; coord: Coord } | null>(null)
+  const [hover, setHover] = useState<Coord | null>(null)
+  const [orientation, setOrientation] = useState<Orientation>('h')
+  const [tipPing, setTipPing] = useState(0)
+  const pointerType = useRef('mouse')
+  const power = powerOf(state, 'player')
+  const powerName = POWERS[power].name
+  const movesLeft = movesUntilPower(state.moves.player)
+  const spent = state.powers.player !== null
+  const special = canFire && choice.turn === turn && choice.slot === 'special'
+  const armedAt = special && armed?.turn === turn ? armed.coord : null
+  const aimAt = special ? (armedAt ?? hover) : null
+  const targetAt = (coord: Coord): PowerTarget =>
+    power === 'lasgun' ? { coord, orientation } : { coord }
+  const aimArea = useMemo(
+    () => (aimAt ? new Set(powerArea(power, targetAt(aimAt)).map(keyOf)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [aimAt?.r, aimAt?.c, power, orientation],
+  )
+  const enemyAim: Aim = special ? { area: aimArea ?? new Set(), name: powerName } : null
+  const ownAim: Aim =
+    special && power === 'thumper' && aimArea ? { area: aimArea, name: powerName } : null
+
+  const selectWeapon = (slot: WeaponSlot) => {
+    if (!canFire) return
+    if (slot === 'special' && (movesLeft > 0 || spent)) {
+      setTipPing((n) => n + 1)
+      return
+    }
+    setChoice({ turn, slot })
+    setArmed(null)
+  }
+  const confirmPower = (coord: Coord) => {
+    if (firePower(targetAt(coord))) setArmed(null)
+  }
+  const onEnemyCell = (coord: Coord) => {
+    const touch = pointerType.current === 'touch'
+    pointerType.current = 'mouse'
+    if (!special) {
+      fire(coord)
+      return
+    }
+    // Touch aims first and fires from Confirm; a mouse click or Enter fires at once.
+    if (touch) setArmed({ turn, coord })
+    else confirmPower(coord)
+  }
+  const onUnlocked = useCallback(() => audio.play('powerUnlocked'), [])
+
+  // 1 and 2 pick a weapon, R turns the lasgun, Escape cancels the special.
+  const keys = useRef({ selectWeapon, special, power })
+  useEffect(() => {
+    keys.current = { selectWeapon, special, power }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el?.closest('input, textarea, select, [role="dialog"]')) return
+      const k = keys.current
+      if (e.key === '1') k.selectWeapon('normal')
+      else if (e.key === '2') k.selectWeapon('special')
+      else if (e.key === 'Escape' && k.special) k.selectWeapon('normal')
+      else if ((e.key === 'r' || e.key === 'R') && k.special && k.power === 'lasgun')
+        setOrientation((o) => (o === 'h' ? 'v' : 'h'))
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const playing = activePower(queue)
+  const zoomOn = (side: 'player' | 'ai') =>
+    !reducedMotion && playing?.target === side && playing.phase === 'cinematic'
+  const zoomOrigin = playing
+    ? `${(playing.center.c + 0.5) * 10}% ${(playing.center.r + 0.5) * 10}%`
+    : undefined
+  const powerQuake = !reducedMotion && playing?.power === 'thumper' && playing.phase === 'strike'
+  const pendingOn = (side: 'player' | 'ai', c: Coord) =>
+    isCoordInFlight(queue, side, c) ||
+    isWormHitPending(queue, side, c) ||
+    isPowerCellPending(queue, side, c)
+
   const turnLabel = canFire
     ? 'Your turn.'
     : state.phase === 'over' && !busy
       ? ''
-      : wormItem
-        ? wormItem.kind === 'worm-warning'
-          ? 'Worm sign!'
-          : 'The worm rises…'
-        : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
-          ? queue.active.by === 'player'
-            ? 'Shot in flight…'
-            : 'Incoming fire…'
-          : 'Enemy is aiming…'
+      : playing
+        ? `${playing.by === 'player' ? '' : 'Enemy '}${POWERS[playing.power].name}!`
+        : wormItem
+          ? wormItem.kind === 'worm-warning'
+            ? 'Worm sign!'
+            : 'The worm rises…'
+          : queue.active?.kind === 'shot' && queue.active.phase === 'flight'
+            ? queue.active.by === 'player'
+              ? 'Shot in flight…'
+              : 'Incoming fire…'
+            : 'Enemy is aiming…'
 
   return (
     <div
@@ -235,20 +354,30 @@ export function GameScreen(props: Props) {
         </p>
 
         {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
-        <div className={`game__boards${quake ? ' game__boards--quake' : ''}`} ref={boardsRef}>
+        <div
+          className={`game__boards${quake ? ' game__boards--quake' : ''}${powerQuake ? ' game__boards--power-quake' : ''}`}
+          ref={boardsRef}
+        >
           <section
             ref={enemyBoardRef}
-            className={`board board--enemy${tremorOn('ai') ? ' board--tremor' : ''}`}
+            className={`board board--enemy${tremorOn('ai') ? ' board--tremor' : ''}${zoomOn('ai') ? ' board--power-zoom' : ''}`}
             aria-label="Enemy dunes"
             data-faction={factions.ai}
-            style={factionCssVars(factions.ai) as CSSProperties}
+            style={
+              { ...factionCssVars(factions.ai), '--power-origin': zoomOrigin } as CSSProperties
+            }
           >
             <h3>
               <span>{labels.ai}</span> <small>{remaining(state.ai, revealedAi)} ships left</small>
             </h3>
             <Grid
-              label="Enemy dunes. Choose a cell to fire."
+              label={
+                special
+                  ? `Enemy dunes. Choose where to aim the ${powerName}.`
+                  : 'Enemy dunes. Choose a cell to fire.'
+              }
               disabled={!canFire}
+              className={special ? `grid-wrap--aiming grid-wrap--${power}` : ''}
               shipLayer={<SunkShipLayer ships={revealedAi} faction={factions.ai} />}
               cell={(c) =>
                 cellInfo(
@@ -257,21 +386,46 @@ export function GameScreen(props: Props) {
                   false,
                   wormOnAi,
                   lastPlayerShot,
-                  isCoordInFlight(queue, 'ai', c) || isWormHitPending(queue, 'ai', c),
+                  pendingOn('ai', c),
                   revealedAiIds,
+                  enemyAim,
                 )
               }
-              onCellClick={fire}
+              onCellHover={setHover}
+              onCellPointerDown={(_, e) => {
+                pointerType.current = e.pointerType
+              }}
+              onCellClick={onEnemyCell}
             />
           </section>
-          {/* F11's weapon bar goes here: under your board on desktop, a sticky bottom bar on phones. */}
-          <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire} />
+          {/* Under your board on desktop, a sticky bottom bar on phones. */}
+          <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire}>
+            <WeaponBar
+              faction={factions.player}
+              selected={special ? 'special' : 'normal'}
+              movesLeft={movesLeft}
+              spent={spent}
+              disabled={!canFire}
+              orientation={orientation}
+              confirmLabel={armedAt ? `Confirm at ${coordLabel(armedAt)}` : null}
+              onSelect={selectWeapon}
+              onRotate={() => setOrientation((o) => (o === 'h' ? 'v' : 'h'))}
+              onConfirm={() => armedAt && confirmPower(armedAt)}
+              tooltipPing={tipPing}
+              onUnlocked={onUnlocked}
+            />
+          </div>
           <section
             ref={ownBoardRef}
-            className={`board board--own${tremorOn('player') ? ' board--tremor' : ''}`}
+            className={`board board--own${tremorOn('player') ? ' board--tremor' : ''}${zoomOn('player') ? ' board--power-zoom' : ''}`}
             aria-label="Your dunes"
             data-faction={factions.player}
-            style={factionCssVars(factions.player) as CSSProperties}
+            style={
+              {
+                ...factionCssVars(factions.player),
+                '--power-origin': zoomOrigin,
+              } as CSSProperties
+            }
           >
             <h3>
               <span>{labels.player}</span>{' '}
@@ -294,14 +448,22 @@ export function GameScreen(props: Props) {
                   true,
                   wormOnPlayer,
                   lastAiShot,
-                  isCoordInFlight(queue, 'player', c) || isWormHitPending(queue, 'player', c),
+                  pendingOn('player', c),
                   revealedPlayerIds,
+                  ownAim,
                 )
               }
             />
           </section>
           <BattleLog entries={log} />
           <WormLayer
+            active={queue.active}
+            reducedMotion={reducedMotion}
+            containerRef={boardsRef}
+            enemyBoardRef={enemyBoardRef}
+            ownBoardRef={ownBoardRef}
+          />
+          <PowerLayer
             active={queue.active}
             reducedMotion={reducedMotion}
             containerRef={boardsRef}

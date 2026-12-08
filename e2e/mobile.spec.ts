@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { startBattle, waitForBattle } from './helpers.ts'
+import { myShotAt, startBattle, waitForBattle } from './helpers.ts'
 
 const VIEWPORTS = [
   { width: 320, height: 640 },
@@ -44,7 +44,7 @@ test('a tap on an enemy cell fires a shot on a phone', async ({ page }) => {
   await page.goto('./')
   await startBattle(page)
   await page.locator('section[aria-label="Enemy dunes"] button').nth(99).click()
-  await expect(page.locator('.log__list li').last()).toContainText('You fire at J10')
+  await expect(page.locator('.log__list li').last()).toContainText(myShotAt('J10'))
 })
 
 for (const width of [320, 375, 600, 1280]) {

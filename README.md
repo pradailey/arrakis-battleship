@@ -4,7 +4,8 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 
 **Play it live:** https://pradailey.github.io/arrakis-battleship/
 
-- Two AI levels: Easy fires at random legal cells. Hard hunts on a checkerboard and finishes ships off once it finds them.
+- Two AI levels: Easy fires at random legal cells. Hard hunts on a checkerboard and finishes ships off once it finds them, and aims its special attack with a probability heatmap.
+- A weapon bar with each faction's normal weapon and a one-time special attack: the Fremen Thumper Strike (3×3 worm, friendly fire included) or the Harkonnen Lasgun Strike (a 9-cell beam).
 - Click, keyboard (arrows + Enter/Space, click or `R` to rotate) and touch play. Layout works down to 320 px wide.
 - Separate music and effects volume plus mute. Settings and difficulty are saved in your browser.
 - No backend. Static React + Vite + TypeScript (strict) with plain CSS.
@@ -37,6 +38,17 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 - When a ship sinks, its hit markers give way to greyed-out ship art settled into the sand, on both boards. Your own ships afloat show their art on your board too.
 - Reduced motion (from your system setting) swaps the flights for short flashes.
 
+## Weapons and special attacks
+
+- Your weapon bar sits under your board. The normal weapon (key 1) is always ready and is selected at the start of every turn. The Fremen fire the Maula Pistol, House Harkonnen the Harkonnen Artillery.
+- Your faction's special attack (key 2) unlocks after your 10th move, so you can first use it on move 11. Until then it is greyed out and its tooltip counts the moves left. Shots and special attacks both count as moves.
+- Each special attack works once per match and takes your turn. Picking a weapon is free: press Esc or pick the normal weapon again to stop aiming without using it.
+- Thumper Strike (Fremen): a thumper is planted and a worm erupts over the 3×3 area around it. It hits every ship there, yours included, and leaves boulders alone.
+- Lasgun Strike (House Harkonnen): a beam sweeps 9 cells of a row or column through your target. Press R or the Row/Column button to switch. It passes over boulders and only hits the enemy.
+- Aim with the mouse or the arrow keys, then click or press Enter. On a touch screen, tap to aim, then tap Confirm. Cells already fired at are not hit again.
+- The AI gets its own faction’s special attack after its 10th move, under the same rules.
+- Specials have their own short cinematic and sounds; reduced motion keeps the banner and impact flashes but drops the zoom, shake and sweep. See [DESIGN.md](DESIGN.md) for the rules, AI targeting and balance numbers.
+
 ## End screens
 
 - Winning shows a sunrise over the dunes; losing (or a draw, when the worm takes both last ships) shows a sandworm rising.
@@ -68,8 +80,8 @@ CI runs lint, type-check, unit tests, the 500-game simulation and the browser te
 ## Project layout
 
 ```
-src/game        Pure game rules: board, fleet, shots, turns, seeded sandworm (no React/DOM)
-src/ai          Easy and Hard AI, AI-vs-AI simulator
+src/game        Pure game rules: board, fleet, shots, turns, seeded sandworm, faction powers (no React/DOM)
+src/ai          Easy and Hard AI, special-attack heatmap targeting, AI-vs-AI simulator
 src/audio       AudioManager (Web Audio, music/SFX channels) and synthesized sounds
 src/hooks       Settings persistence, game loop, audio unlock, grid keyboard navigation
 src/components  Start screen, placement, battle screen, modals, volume controls
@@ -86,4 +98,5 @@ e2e             Playwright browser tests
 ## More
 
 - [BUGS.md](BUGS.md): bugs found during testing, how each was fixed, and the test that guards it.
+- [DESIGN.md](DESIGN.md): weapon and special-attack rules, AI power targeting, simulation balance.
 - [AUDIO_CREDITS.md](AUDIO_CREDITS.md): every sound file with author, source and license.

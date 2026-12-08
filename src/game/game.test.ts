@@ -379,7 +379,7 @@ describe('rocks in a match', () => {
     if (!res.ok) throw new Error(res.reason)
     expect(res.events[0]).toMatchObject({ type: 'shot', by: 'player', result: 'rock' })
     expect(describeEvent(res.events[0]!)).toBe(
-      'You fire at E4. Shot struck a boulder: shot wasted.',
+      'Your Maula dart strikes E4. Shot struck a boulder: shot wasted.',
     )
     s = res.state
     expect(s.phase).toBe('ai-turn')

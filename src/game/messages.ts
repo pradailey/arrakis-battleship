@@ -1,4 +1,5 @@
 import type { GameEvent } from './game'
+import { NORMAL_WEAPONS } from './powers'
 import type { Coord } from './types'
 import { wormRow } from './worm'
 
@@ -12,8 +13,9 @@ export const coordLabel = ({ r, c }: Coord): string => `${String.fromCharCode(65
 export function describeEvent(event: GameEvent): string {
   switch (event.type) {
     case 'shot': {
-      const who = event.by === 'player' ? 'You fire' : 'Enemy fires'
-      const at = `${who} at ${coordLabel(event.coord)}`
+      const weapon = NORMAL_WEAPONS[event.weapon ?? (event.by === 'player' ? 'maula' : 'artillery')]
+      const who = event.by === 'player' ? 'Your' : 'Enemy'
+      const at = `${who} ${weapon.shot} ${weapon.verb} ${coordLabel(event.coord)}`
       if (event.result === 'miss') return `${at}: ${MISS_TEXT}.`
       if (event.result === 'rock') return `${at}. ${ROCK_TEXT}.`
       if (event.result === 'hit') return `${at}: ${HIT_TEXT}!`
@@ -34,9 +36,43 @@ export function describeEvent(event: GameEvent): string {
       const tally = hits === 0 ? 'no cells hit' : `${hits} cell${hits === 1 ? '' : 's'} hit`
       return [`The worm strikes ${fleet}: ${tally}.`, ...sunk].join(' ')
     }
+    case 'power':
+      return describePower(event)
     case 'game-over':
       if (event.winner === 'player') return 'Victory. The enemy fleet is lost to the desert.'
       if (event.winner === 'ai') return 'Defeat. Your fleet is lost to the desert.'
       return 'The worm takes everyone. No one rules the dunes today.'
   }
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+const cellTally = (n: number) => (n === 0 ? 'no cells hit' : `${n} cell${n === 1 ? '' : 's'} hit`)
+
+function describePower(event: Extract<GameEvent, { type: 'power' }>): string {
+  const mine = event.by === 'player'
+  const { coord, orientation } = event.target
+  const head =
+    event.power === 'thumper'
+      ? `${mine ? 'Thumper' : 'Enemy thumper'} planted at ${coordLabel(coord)}`
+      : `${mine ? 'Lasgun' : 'Enemy lasgun'} beam sweeps ${
+          orientation === 'v' ? `column ${coordLabel(coord).charAt(0)}` : `row ${coord.r + 1}`
+        }`
+  if (!event.landed) return `${head}, but the battle is already decided.`
+  const hits = event.shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
+  const body =
+    event.power === 'thumper'
+      ? `: the worm answers. ${capitalize(cellTally(hits))}.`
+      : `: ${cellTally(hits)}.`
+  const friendly = event.friendly.length
+  const own =
+    friendly === 0
+      ? []
+      : [
+          `It also hits ${friendly} cell${friendly === 1 ? '' : 's'} of ${mine ? 'your' : 'their'} own fleet.`,
+        ]
+  const sunk = event.sunk.map(
+    (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
+  )
+  return [`${head}${body}`, ...own, ...sunk].join(' ')
 }

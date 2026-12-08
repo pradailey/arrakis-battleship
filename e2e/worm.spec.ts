@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { MY_SHOT, startBattle } from './helpers.ts'
 
 const enemy = (page: Page) => page.locator('section[aria-label="Enemy dunes"]')
 const layer = (page: Page) => page.getByTestId('worm-layer')
 const yourTurn = (page: Page) =>
   expect(page.locator('.game__turn')).toContainText('Your turn', { timeout: 15_000 })
 const myShots = async (page: Page) =>
-  (await page.locator('.log__list li').allInnerTexts()).filter((l) => l.startsWith('You fire'))
+  (await page.locator('.log__list li').allInnerTexts()).filter((l) => MY_SHOT.test(l))
 
 /** Records every worm phase the layer shows, as "target:phase", so short phases are not missed. */
 async function recordPhases(page: Page) {

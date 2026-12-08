@@ -1,14 +1,29 @@
 import type { Synth } from './synth'
 import {
+  artilleryThump,
   HEAVY_EXPLOSION_SECONDS,
   heavyExplosion,
+  LASGUN_CHARGE_SECONDS,
+  LASGUN_SWEEP_SECONDS,
+  lasgunCharge,
+  lasgunSizzle,
+  lasgunSweep,
   launchWhoosh,
   loseJingle,
+  maulaClick,
+  POWER_STINGER_SECONDS,
+  powerStinger,
+  powerUnlockedChime,
   rockCrack,
   SAND_SINK_SECONDS,
   sandHiss,
   sandSink,
   startAmbientBed,
+  THUMPER_IMPACT_SECONDS,
+  THUMPER_PULSE_SECONDS,
+  thumperImpact,
+  thumperPulse,
+  thumperRoar,
   WIND_GUST_SECONDS,
   windGust,
   winJingle,
@@ -25,6 +40,16 @@ export type SoundId =
   | 'tick'
   | 'error'
   | 'launch'
+  | 'maulaLaunch'
+  | 'artilleryLaunch'
+  | 'powerUnlocked'
+  | 'powerStinger'
+  | 'thumperPulse'
+  | 'thumperRoar'
+  | 'thumperImpact'
+  | 'lasgunCharge'
+  | 'lasgunSweep'
+  | 'lasgunSizzle'
   | 'hit'
   | 'miss'
   | 'rock'
@@ -73,6 +98,16 @@ export const RECIPES: Readonly<Record<SoundId, Recipe>> = {
   tick: { files: [{ file: 'drop_001' }] },
   error: { files: [{ file: 'error_001' }] },
   launch: { files: [{ file: 'thrusterFire_000', gain: 0.45 }], synth: launchWhoosh },
+  maulaLaunch: { synth: maulaClick },
+  artilleryLaunch: { files: [{ file: 'thrusterFire_000', gain: 0.3 }], synth: artilleryThump },
+  powerUnlocked: { synth: powerUnlockedChime },
+  powerStinger: { synth: powerStinger, choke: POWER_STINGER_SECONDS },
+  thumperPulse: { synth: thumperPulse, choke: THUMPER_PULSE_SECONDS + 0.3 },
+  thumperRoar: { synth: thumperRoar, gain: 0.9 },
+  thumperImpact: { synth: thumperImpact, choke: THUMPER_IMPACT_SECONDS },
+  lasgunCharge: { synth: lasgunCharge, choke: LASGUN_CHARGE_SECONDS + 0.1 },
+  lasgunSweep: { synth: lasgunSweep, choke: LASGUN_SWEEP_SECONDS + 0.05 },
+  lasgunSizzle: { synth: lasgunSizzle },
   hit: {
     files: [
       { file: 'lowFrequency_explosion_001', gain: 0.5, fadeOut: [0.6, 0.88] },

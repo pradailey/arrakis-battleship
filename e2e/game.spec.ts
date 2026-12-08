@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { audioCounters, instrumentAudio, startBattle } from './helpers.ts'
+import {
+  audioCounters,
+  ENEMY_SHOT,
+  instrumentAudio,
+  MY_SHOT,
+  myShotAt,
+  startBattle,
+} from './helpers.ts'
 
 const KEY = 'arrakis-battleship:settings'
 
@@ -33,8 +40,8 @@ test('clicks during the AI turn and repeat clicks are ignored', async ({ page })
   await enemy.nth(0).click({ force: true })
   await expect(page.locator('.game__turn')).toContainText('Your turn')
   const logs = await page.locator('.log__list li').allInnerTexts()
-  expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
-  expect(logs.filter((l) => l.startsWith('Enemy fires'))).toHaveLength(1)
+  expect(logs.filter((l) => MY_SHOT.test(l))).toHaveLength(1)
+  expect(logs.filter((l) => ENEMY_SHOT.test(l))).toHaveLength(1)
 })
 
 test('keyboard only: arrows move and Enter fires', async ({ page }) => {
@@ -57,7 +64,7 @@ test('keyboard only: arrows move and Enter fires', async ({ page }) => {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.log__list li').last()).toContainText('You fire at B2')
+  await expect(page.locator('.log__list li').last()).toContainText(myShotAt('B2'))
 })
 
 test('settings survive reload and corrupted storage falls back to defaults', async ({ page }) => {

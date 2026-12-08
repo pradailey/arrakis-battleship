@@ -1,18 +1,19 @@
 import type { GameState } from '../game'
+import type { FactionId } from '../game/faction'
 import {
-  aiFire,
   createRng,
   FLEET,
   isRock,
   largestCluster,
   newGame,
-  playerFire,
+  playMove,
+  powerMove,
   randomFleet,
   rocksForSeed,
-  viewOf,
+  shotMove,
 } from '../game'
 import type { Difficulty } from './ai'
-import { chooseShot } from './ai'
+import { chooseAiMove } from './powers'
 
 export type SimResult = {
   winner: GameState['winner']
@@ -31,16 +32,21 @@ export type SimResult = {
 /** Upper bound on shots: each side can only fire at 100 cells. */
 const MAX_STEPS = 400
 
+/**
+ * Plays one AI-vs-AI match. `first` plays the 'player' side (moving first) with `playerFaction`;
+ * `second` plays the 'ai' side with the other faction. Both use their special as the AI would.
+ */
 export function simulateGame(
   seed: number,
   first: Difficulty = 'hard',
   second: Difficulty = 'easy',
+  playerFaction: FactionId = 'fremen',
 ): SimResult {
   const rng = createRng(seed)
   const matchSeed = rng.int(2 ** 31)
   const rocks = rocksForSeed(matchSeed)
   const fleet = randomFleet(rng, FLEET, rocks)
-  let state = newGame(fleet, matchSeed)
+  let state = newGame(fleet, matchSeed, { playerFaction })
   let illegalMoves = 0
   let rockShots = 0
   const done = (hung: boolean): SimResult => ({
@@ -55,11 +61,15 @@ export function simulateGame(
   })
   for (let step = 0; step < MAX_STEPS; step++) {
     if (state.phase === 'over') return done(false)
-    const playerTurn = state.phase === 'player-turn'
-    const target = playerTurn ? state.ai : state.player
-    const shot = chooseShot(viewOf(target), playerTurn ? first : second, rng)
-    if (isRock(target.rocks, shot)) rockShots++
-    const result = playerTurn ? playerFire(state, shot) : aiFire(state, shot)
+    const side = state.phase === 'player-turn' ? 'player' : 'ai'
+    const target = side === 'player' ? state.ai : state.player
+    const move = chooseAiMove(state, side, side === 'player' ? first : second, rng)
+    if (move.kind === 'shot' && isRock(target.rocks, move.coord)) rockShots++
+    const result = playMove(
+      state,
+      side,
+      move.kind === 'shot' ? shotMove(move.coord) : powerMove(move.target),
+    )
     if (!result.ok) {
       illegalMoves++
       break

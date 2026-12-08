@@ -29,17 +29,11 @@ const OWN = 'section[aria-label="Your dunes"]'
 const LOG = 'section[aria-label="Battle log"]'
 const SLOT = '[data-slot="weapon-bar"]'
 
-/** Stands in for F11's weapon bar: one focusable control, the height of a toolbar. */
-async function fillWeaponSlot(page: Page) {
-  await page.locator(SLOT).evaluate((slot) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'btn'
-    button.textContent = 'Placeholder weapon'
-    button.style.cssText = 'display:block;width:100%;height:56px'
-    slot.append(button)
-  })
-  return page.getByRole('button', { name: 'Placeholder weapon' })
+/** The weapon bar in its slot; returns its first button (the normal weapon). */
+async function weaponBar(page: Page) {
+  const bar = page.locator(SLOT).getByRole('toolbar', { name: 'Weapons' })
+  await expect(bar).toBeVisible()
+  return bar.getByRole('button').first()
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -81,7 +75,8 @@ const focusedRegion = (page: Page) =>
 async function tabThroughBattle(page: Page) {
   await page.locator(ENEMY).getByRole('button').first().focus()
   const order = [await focusedRegion(page)]
-  for (let i = 0; i < 3; i++) {
+  // The weapon bar holds two tab stops: the normal weapon and the special.
+  for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Tab')
     order.push(await focusedRegion(page))
   }
@@ -128,9 +123,7 @@ test.describe('desktop', () => {
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.goto('./')
     await startBattle(page)
-    await expect(page.locator(SLOT)).toBeEmpty()
-    const placeholder = await fillWeaponSlot(page)
-    await expect(placeholder).toBeVisible()
+    await expect(await weaponBar(page)).toBeVisible()
     const own = await box(page, OWN)
     const bar = await box(page, SLOT)
     expect(bar.top).toBeGreaterThanOrEqual(own.bottom)
@@ -145,14 +138,10 @@ test.describe('desktop', () => {
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.goto('./')
     await startBattle(page)
-    // An empty slot holds no tab stop.
-    await page.locator(ENEMY).getByRole('button').first().focus()
-    await page.keyboard.press('Tab')
-    expect(await focusedRegion(page)).toBe('Your dunes')
-
-    await fillWeaponSlot(page)
+    await weaponBar(page)
     expect(await tabThroughBattle(page)).toEqual([
       'Enemy dunes',
+      'weapon bar',
       'weapon bar',
       'Your dunes',
       'Battle log',
@@ -227,7 +216,7 @@ test.describe('phone', () => {
   test('the weapon bar sticks to the bottom of the screen while aiming', async ({ page }) => {
     await page.goto('./')
     await startBattle(page)
-    const placeholder = await fillWeaponSlot(page)
+    const placeholder = await weaponBar(page)
     // Aiming at the enemy board, the bar is pinned to the bottom edge of the screen.
     await page.locator(ENEMY).evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await expect(placeholder).toBeInViewport({ ratio: 1 })
@@ -249,9 +238,10 @@ test.describe('phone', () => {
   test('Tab goes enemy board, weapon bar, your board, then the log toggle', async ({ page }) => {
     await page.goto('./')
     await startBattle(page)
-    await fillWeaponSlot(page)
+    await weaponBar(page)
     expect(await tabThroughBattle(page)).toEqual([
       'Enemy dunes',
+      'weapon bar',
       'weapon bar',
       'Your dunes',
       'Battle log',
@@ -271,7 +261,7 @@ for (const width of [320, 390, 600, 768, 844, 959, 960, 1280]) {
     await page.goto('./')
     await startBattle(page, 'House Harkonnen')
     await expectNoHorizontalScroll(page)
-    await fillWeaponSlot(page)
+    await weaponBar(page)
     const toggle = page.getByRole('button', { name: /^Battle log/ })
     if (await toggle.count()) await toggle.click()
     await page.getByRole('button', { name: 'Volume settings' }).click()

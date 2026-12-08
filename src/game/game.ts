@@ -1,8 +1,17 @@
-import { allSunk, emptyBoard, fire, randomFleet } from './board'
+import { allSunk, emptyBoard, fire, isRock, isStruck, isSunk, randomFleet } from './board'
 import { FLEET } from './fleet'
 import { DEFAULT_FACTION, matchFactions } from './faction'
 import type { FactionId } from './faction'
 import type { MatchEvent, MatchRecord } from './match'
+import type { NormalWeaponId, PowerId, PowerTarget, PowerUsages } from './powers'
+import {
+  FACTION_POWER,
+  FACTION_WEAPON,
+  hitsOwnFleet,
+  powerArea,
+  powerUnlocked,
+  validPowerTarget,
+} from './powers'
 import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import type { Board, Coord, InvalidReason, PlacedShip, ShotResult, Side } from './types'
@@ -13,7 +22,31 @@ export type Phase = 'player-turn' | 'ai-turn' | 'over'
 export type Winner = Side | 'draw'
 
 export type GameEvent =
-  | { type: 'shot'; by: Side; coord: Coord; result: ShotResult; ship?: PlacedShip }
+  | {
+      type: 'shot'
+      by: Side
+      coord: Coord
+      result: ShotResult
+      ship?: PlacedShip
+      /** The shooter's normal weapon. Older events without it read as the default faction's. */
+      weapon?: NormalWeaponId
+    }
+  /**
+   * Team `by`'s one-time special. `shots` are the new cells it fired on the board it attacks
+   * (rocks and already-struck cells are skipped); `friendly` are its own ship cells the thumper's
+   * worm took. `landed` is false when the worm strike earned by the same move ended the match first.
+   */
+  | {
+      type: 'power'
+      by: Side
+      power: PowerId
+      target: PowerTarget
+      area: Coord[]
+      shots: { coord: Coord; result: ShotResult; ship?: PlacedShip }[]
+      friendly: { coord: Coord; ship: PlacedShip }[]
+      sunk: { side: Side; ship: PlacedShip }[]
+      landed: boolean
+    }
   /** Team `by` has one move left before its worm strikes `line` on the `target` board. */
   | { type: 'worm-warning'; by: Side; target: Side; line: Coord[] }
   | {
@@ -39,6 +72,8 @@ export type GameState = {
   readonly moves: MoveCounts
   /** Worm sign on each board: the line the next strike on that board will hit, or null. */
   readonly wormSign: Readonly<Record<Side, readonly Coord[] | null>>
+  /** Each team's one-time special, once used. */
+  readonly powers: PowerUsages
   readonly winner: Winner | null
   readonly events: readonly GameEvent[]
   /** Replay data: seed, rocks, fleets and the ordered shot/worm log. */
@@ -68,6 +103,11 @@ export type Move = {
   readonly check: (state: GameState, by: Side) => InvalidReason | null
   readonly resolve: (state: GameState, by: Side, events: GameEvent[]) => GameState
   readonly order: 'before-worm' | 'after-worm'
+  /**
+   * 'after-worm' moves only: records the move when the strike ended the match before it could
+   * resolve, so the record still shows what was played.
+   */
+  readonly skip?: (state: GameState, by: Side, events: GameEvent[]) => GameState
 }
 
 /** Starts a match. Rocks come from the seed, and both boards get the same layout. */
@@ -89,6 +129,7 @@ export function newGame(
     rngState: rng.state,
     moves: { player: 0, ai: 0 },
     wormSign: { player: null, ai: null },
+    powers: { player: null, ai: null },
     winner: null,
     events: [],
     match: {
@@ -102,10 +143,22 @@ export function newGame(
   }
 }
 
-function toMatchEvent(event: GameEvent, round: number): MatchEvent | null {
+function toMatchEvent(event: GameEvent, round: number, state: GameState): MatchEvent | null {
   switch (event.type) {
     case 'shot':
       return { type: 'shot', round, by: event.by, coord: event.coord, result: event.result }
+    case 'power':
+      return {
+        type: 'power',
+        round,
+        by: event.by,
+        power: event.power,
+        target: event.target,
+        move: state.powers[event.by]?.move ?? state.moves[event.by],
+        shots: event.shots.map(({ coord, result }) => ({ coord, result })),
+        friendly: event.friendly.map(({ coord }) => ({ coord })),
+        landed: event.landed,
+      }
     case 'worm-warning':
       return { type: 'worm-warning', round, by: event.by, target: event.target, line: event.line }
     case 'worm-strike':
@@ -206,12 +259,19 @@ export function playMove(state: GameState, by: Side, move: Move): StepResult {
   const events: GameEvent[] = []
   let next = recordMove(state, by)
   if (move.order === 'after-worm') next = resolveWormStrike(next, by, events)
-  if (next.phase !== 'over') next = finishIfOver(move.resolve(next, by, events), events)
+  if (next.phase !== 'over') {
+    next = finishIfOver(move.resolve(next, by, events), events)
+  } else if (move.skip) {
+    // Log the skipped move before the game-over event the strike pushed.
+    const over = events.pop()
+    next = move.skip(next, by, events)
+    if (over) events.push(over)
+  }
   if (next.phase !== 'over' && move.order === 'before-worm') {
     next = resolveWormStrike(next, by, events)
   }
   if (next.phase !== 'over') next = passTurn(callWormSign(next, by, events), by)
-  const logged = events.flatMap((e) => toMatchEvent(e, state.round) ?? [])
+  const logged = events.flatMap((e) => toMatchEvent(e, state.round, next) ?? [])
   const match = { ...next.match, events: [...next.match.events, ...logged] }
   return { ok: true, state: { ...next, events: [...state.events, ...events], match }, events }
 }
@@ -228,7 +288,8 @@ export function shotMove(coord: Coord): Move {
       const target = opponent(by)
       const outcome = fire(boardOf(state, target), coord)
       if (!outcome.ok) throw new Error(`shot became illegal: ${outcome.reason}`)
-      events.push({ type: 'shot', by, coord, result: outcome.result, ship: outcome.ship })
+      const weapon = FACTION_WEAPON[state.match.factions[by]]
+      events.push({ type: 'shot', by, coord, result: outcome.result, ship: outcome.ship, weapon })
       return withBoard(state, target, outcome.board)
     },
   }
@@ -239,3 +300,96 @@ export const playerFire = (state: GameState, coord: Coord): StepResult =>
 
 export const aiFire = (state: GameState, coord: Coord): StepResult =>
   playMove(state, 'ai', shotMove(coord))
+
+/** The special attack `side`'s faction fields. */
+export const powerOf = (state: GameState, side: Side): PowerId =>
+  FACTION_POWER[state.match.factions[side]]
+
+/** Why `side` cannot use its special now, or null if it can (turn order aside). */
+export function powerBlocked(state: GameState, side: Side): InvalidReason | null {
+  if (state.powers[side]) return 'power-spent'
+  if (!powerUnlocked(state.moves[side])) return 'power-locked'
+  return null
+}
+
+/**
+ * A team's one-time special attack, aimed at `target` on the board it attacks. It counts as a
+ * move and resolves after any worm strike the same move earns. Rocks and cells already fired on
+ * are skipped; every other cell in the area is fired on like a shot. The thumper's worm also takes
+ * the attacker's own ship cells under the same area of its own board.
+ */
+export function powerMove(target: PowerTarget): Move {
+  const used = (state: GameState, by: Side, hits: number, friendlyHits: number): GameState => ({
+    ...state,
+    powers: {
+      ...state.powers,
+      [by]: {
+        power: powerOf(state, by),
+        move: state.moves[by],
+        round: state.round,
+        target,
+        hits,
+        friendlyHits,
+      },
+    },
+  })
+  return {
+    order: 'after-worm',
+    check: (state, by) => {
+      if (!validPowerTarget(powerOf(state, by), target)) return 'out-of-bounds'
+      // `state` has not counted this move yet, so the 11th move sees 10 made.
+      return powerBlocked(state, by)
+    },
+    resolve: (state, by, events) => {
+      const power = powerOf(state, by)
+      const area = powerArea(power, target)
+      const enemySide = opponent(by)
+      const before = boardOf(state, enemySide)
+      let enemy = before
+      const shots: Extract<GameEvent, { type: 'power' }>['shots'] = []
+      for (const cell of area) {
+        if (isRock(enemy.rocks, cell) || isStruck(enemy, cell)) continue
+        const outcome = fire(enemy, cell)
+        if (!outcome.ok) continue
+        enemy = outcome.board
+        shots.push({ coord: cell, result: outcome.result, ship: outcome.ship })
+      }
+      const sunk = before.ships
+        .filter((s) => !isSunk(before, s) && isSunk(enemy, s))
+        .map((ship) => ({ side: enemySide, ship }))
+      let next = withBoard(state, enemySide, enemy)
+      let friendly: Extract<GameEvent, { type: 'power' }>['friendly'] = []
+      if (hitsOwnFleet(power)) {
+        const own = applyWorm(boardOf(next, by), area)
+        friendly = own.hits
+        sunk.push(...own.sunk.map((ship) => ({ side: by, ship })))
+        next = withBoard(next, by, own.board)
+      }
+      const hits = shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
+      events.push({ type: 'power', by, power, target, area, shots, friendly, sunk, landed: true })
+      return used(next, by, hits, friendly.length)
+    },
+    skip: (state, by, events) => {
+      const power = powerOf(state, by)
+      const area = powerArea(power, target)
+      events.push({
+        type: 'power',
+        by,
+        power,
+        target,
+        area,
+        shots: [],
+        friendly: [],
+        sunk: [],
+        landed: false,
+      })
+      return used(state, by, 0, 0)
+    },
+  }
+}
+
+export const playerPower = (state: GameState, target: PowerTarget): StepResult =>
+  playMove(state, 'player', powerMove(target))
+
+export const aiPower = (state: GameState, target: PowerTarget): StepResult =>
+  playMove(state, 'ai', powerMove(target))

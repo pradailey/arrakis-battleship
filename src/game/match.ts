@@ -1,5 +1,6 @@
 import { isMissResult } from './board'
 import type { MatchFactions } from './faction'
+import type { PowerId, PowerTarget } from './powers'
 import type { Coord, PlacedShip, ShotResult, Side } from './types'
 
 /** One entry in the ordered replay log. `round` is the round the event happened in. */
@@ -15,6 +16,21 @@ export type MatchEvent =
       target: Side
       line: readonly Coord[]
       hits: readonly { side: Side; coord: Coord }[]
+    }
+  /**
+   * Team `by`'s special on its `move`-th move. `shots` are the new cells fired on the attacked
+   * board, `friendly` the user's own ship cells hit. It follows the worm strike the move earned.
+   */
+  | {
+      type: 'power'
+      round: number
+      by: Side
+      power: PowerId
+      target: PowerTarget
+      move: number
+      shots: readonly { coord: Coord; result: ShotResult }[]
+      friendly: readonly { coord: Coord }[]
+      landed: boolean
     }
 
 /**
@@ -33,15 +49,22 @@ export type MatchRecord = {
 
 export type ShotTally = { shots: number; hits: number; misses: number; rocks: number }
 
-/** Shot counts for one side. A shot at a rock is wasted and counts as a miss. */
+/**
+ * Shot counts for one side. A shot at a rock is wasted and counts as a miss. Every new cell a
+ * special attack fires on counts as one shot; the cells it skips (rocks, already fired) do not.
+ */
 export function shotTally(record: MatchRecord, by: Side): ShotTally {
   const tally: ShotTally = { shots: 0, hits: 0, misses: 0, rocks: 0 }
-  for (const e of record.events) {
-    if (e.type !== 'shot' || e.by !== by) continue
+  const count = (result: ShotResult) => {
     tally.shots++
-    if (isMissResult(e.result)) tally.misses++
+    if (isMissResult(result)) tally.misses++
     else tally.hits++
-    if (e.result === 'rock') tally.rocks++
+    if (result === 'rock') tally.rocks++
+  }
+  for (const e of record.events) {
+    if (e.by !== by) continue
+    if (e.type === 'shot') count(e.result)
+    else if (e.type === 'power') for (const shot of e.shots) count(shot.result)
   }
   return tally
 }

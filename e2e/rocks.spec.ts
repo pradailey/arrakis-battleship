@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { waitForBattle } from './helpers.ts'
+import { ENEMY_SHOT, MY_SHOT, myShotAt, waitForBattle } from './helpers.ts'
 
 const ROCK = /, boulder, blocked/
 
@@ -55,7 +55,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   const target = enemy(page).getByRole('button', { name: `${placed[0]}, boulder, blocked` })
   await target.click()
   await expect(page.locator('.log__list li').last()).toHaveText(
-    `You fire at ${placed[0]}. Shot struck a boulder: shot wasted.`,
+    new RegExp(`${myShotAt(placed[0]!).source}\\. Shot struck a boulder: shot wasted\\.$`),
   )
   await expect(page.locator('.game__turn')).toContainText('Your turn')
   const wasted = enemy(page).getByRole('button', {
@@ -65,7 +65,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
   await wasted.click({ force: true })
   await page.waitForTimeout(300)
   const logs = await page.locator('.log__list li').allInnerTexts()
-  expect(logs.filter((l) => l.startsWith('You fire'))).toHaveLength(1)
+  expect(logs.filter((l) => MY_SHOT.test(l))).toHaveLength(1)
 })
 
 async function expectAiAvoidsBoulders(page: Page, url: string) {
@@ -87,10 +87,11 @@ async function expectAiAvoidsBoulders(page: Page, url: string) {
     await untouched.nth((i * 7) % (await untouched.count())).click()
   }
   await yourTurn()
-  const aiShots = (await page.locator('.log__list li').allInnerTexts())
-    .filter((l) => l.startsWith('Enemy fires at '))
-    .map((l) => l.slice('Enemy fires at '.length).split(/[:.]/)[0])
-  expect(aiShots.length).toBeGreaterThanOrEqual(12)
+  const log = await page.locator('.log__list li').allInnerTexts()
+  const aiShots = log.map((l) => ENEMY_SHOT.exec(l)?.[1]).filter((c) => c !== undefined)
+  // The AI's 11th move may be its special, which passes over boulders by rule.
+  const aiSpecials = log.filter((l) => /^Enemy (thumper|lasgun) /.test(l)).length
+  expect(aiShots.length + aiSpecials).toBeGreaterThanOrEqual(12)
   expect(aiShots.filter((c) => rocks.has(c))).toEqual([])
   expect(await labels(own(page).getByRole('button', { name: ROCK }))).not.toContainEqual(
     expect.stringContaining('wasted'),

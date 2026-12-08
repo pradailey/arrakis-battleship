@@ -403,3 +403,244 @@ export function startAmbientBed(ctx: BaseAudioContext, out: AudioNode): () => vo
     sources.forEach((s) => s.stop(now + 1.5))
   }
 }
+
+/** A sine "drum" hit: a pitch drop from `from` to `to` Hz with a fast attack. */
+function thump(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  t: number,
+  from: number,
+  to: number,
+  peak: number,
+  length: number,
+) {
+  const osc = ctx.createOscillator()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(from, t)
+  osc.frequency.exponentialRampToValueAtTime(to, t + length * 0.7)
+  const env = envelope(ctx, t, peak, 0.006, length)
+  osc.connect(env).connect(out)
+  osc.start(t)
+  osc.stop(t + length + 0.05)
+}
+
+/** Maula Pistol launch: a sharp spring click, a quick metallic twang and a thin air streak. */
+export const maulaClick: Synth = (ctx, out, when = ctx.currentTime) => {
+  const click = noise(ctx)
+  const clickBp = filter(ctx, 'bandpass', 4200, 3)
+  const clickEnv = envelope(ctx, when, 0.6, 0.002, 0.03)
+  click.connect(clickBp).connect(clickEnv).connect(out)
+  click.start(when, Math.random() * 3)
+  click.stop(when + 0.05)
+
+  const twang = ctx.createOscillator()
+  twang.type = 'triangle'
+  twang.frequency.setValueAtTime(1500, when + 0.005)
+  twang.frequency.exponentialRampToValueAtTime(620, when + 0.09)
+  const twangEnv = envelope(ctx, when + 0.005, 0.22, 0.003, 0.1)
+  twang.connect(twangEnv).connect(out)
+  twang.start(when)
+  twang.stop(when + 0.14)
+
+  const streak = noise(ctx)
+  const streakBp = filter(ctx, 'bandpass', 2600, 2)
+  streakBp.frequency.setValueAtTime(3400, when + 0.02)
+  streakBp.frequency.exponentialRampToValueAtTime(1800, when + 0.22)
+  const streakEnv = envelope(ctx, when + 0.02, 0.2, 0.02, 0.2)
+  streak.connect(streakBp).connect(streakEnv).connect(out)
+  streak.start(when + 0.02, Math.random() * 3)
+  streak.stop(when + 0.28)
+}
+
+/** Harkonnen Artillery launch: a heavy low thump with a muffled blast of filtered noise. */
+export const artilleryThump: Synth = (ctx, out, when = ctx.currentTime) => {
+  thump(ctx, out, when, 110, 38, 0.85, 0.45)
+  const blast = noise(ctx)
+  const lp = filter(ctx, 'lowpass', 900, 0.8)
+  lp.frequency.setValueAtTime(1400, when)
+  lp.frequency.exponentialRampToValueAtTime(260, when + 0.35)
+  const env = envelope(ctx, when, 0.5, 0.008, 0.4)
+  blast.connect(lp).connect(env).connect(out)
+  blast.start(when, Math.random() * 3)
+  blast.stop(when + 0.5)
+}
+
+/** Special-move stinger: a swelling low brass-like chord with a rising shimmer of noise. */
+export const POWER_STINGER_SECONDS = 0.9
+export const powerStinger: Synth = (ctx, out, when = ctx.currentTime) => {
+  const lp = filter(ctx, 'lowpass', 500, 1.2)
+  lp.frequency.setValueAtTime(400, when)
+  lp.frequency.exponentialRampToValueAtTime(2400, when + 0.35)
+  lp.frequency.exponentialRampToValueAtTime(700, when + POWER_STINGER_SECONDS)
+  const env = envelope(ctx, when, 0.32, 0.08, POWER_STINGER_SECONDS - 0.08)
+  lp.connect(env).connect(out)
+  for (const [freq, detune] of [
+    [146.83, -8],
+    [220, 6],
+    [293.66, -4],
+    [146.83, 9],
+  ] as const) {
+    const saw = ctx.createOscillator()
+    saw.type = 'sawtooth'
+    saw.frequency.value = freq
+    saw.detune.value = detune
+    saw.connect(lp)
+    saw.start(when)
+    saw.stop(when + POWER_STINGER_SECONDS + 0.05)
+  }
+  const shimmer = noise(ctx)
+  const hp = filter(ctx, 'highpass', 5000, 0.7)
+  const sEnv = envelope(ctx, when, 0.12, 0.3, 0.5)
+  shimmer.connect(hp).connect(sEnv).connect(out)
+  shimmer.start(when, Math.random() * 3)
+  shimmer.stop(when + POWER_STINGER_SECONDS)
+}
+
+/** Special unlocked: a short bright rising chime. */
+export const powerUnlockedChime = arpeggio([523.25, 783.99, 1046.5], 0.08, 'triangle')
+
+/** Thumper rhythm: a repeating deep thump over a low rumble that grows as the worm comes. */
+export const THUMPER_PULSE_SECONDS = 1.3
+export const thumperPulse: Synth = (ctx, out, when = ctx.currentTime) => {
+  for (let i = 0; i < 4; i++) thump(ctx, out, when + i * 0.3, 78, 40, 0.75, 0.22)
+  const rumble = noise(ctx)
+  const lp = filter(ctx, 'lowpass', 160, 0.9)
+  lp.frequency.setValueAtTime(110, when)
+  lp.frequency.exponentialRampToValueAtTime(320, when + THUMPER_PULSE_SECONDS)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, when)
+  g.gain.exponentialRampToValueAtTime(0.7, when + THUMPER_PULSE_SECONDS)
+  g.gain.exponentialRampToValueAtTime(0.0001, when + THUMPER_PULSE_SECONDS + 0.25)
+  rumble.connect(lp).connect(g).connect(out)
+  rumble.start(when, Math.random() * 2)
+  rumble.stop(when + THUMPER_PULSE_SECONDS + 0.3)
+}
+
+/** Thumper worm roar: a deep throaty bellow, lower and longer than the worm-strike growl. */
+export const thumperRoar: Synth = (ctx, out, when = ctx.currentTime) => {
+  const length = 1.1
+  const bp = filter(ctx, 'bandpass', 240, 1.8)
+  bp.frequency.setValueAtTime(180, when)
+  bp.frequency.exponentialRampToValueAtTime(520, when + 0.3)
+  bp.frequency.exponentialRampToValueAtTime(130, when + length)
+  const env = envelope(ctx, when, 0.6, 0.15, length - 0.15)
+  bp.connect(env).connect(out)
+  const vibrato = ctx.createOscillator()
+  vibrato.frequency.value = 7
+  const depth = ctx.createGain()
+  depth.gain.value = 9
+  vibrato.connect(depth)
+  for (const [freq, detune] of [
+    [58, -10],
+    [58, 12],
+    [87, 0],
+  ] as const) {
+    const saw = ctx.createOscillator()
+    saw.type = 'sawtooth'
+    saw.frequency.setValueAtTime(freq, when)
+    saw.frequency.exponentialRampToValueAtTime(freq * 0.7, when + length)
+    saw.detune.value = detune
+    depth.connect(saw.frequency)
+    saw.connect(bp)
+    saw.start(when)
+    saw.stop(when + length + 0.05)
+  }
+  vibrato.start(when)
+  vibrato.stop(when + length + 0.05)
+}
+
+/** Thumper impact: a huge sub-bass drop and a wall of falling sand. */
+export const THUMPER_IMPACT_SECONDS = 0.85
+export const thumperImpact: Synth = (ctx, out, when = ctx.currentTime) => {
+  thump(ctx, out, when, 90, 24, 1, THUMPER_IMPACT_SECONDS)
+  const sand = noise(ctx)
+  const lp = filter(ctx, 'lowpass', 700, 0.7)
+  lp.frequency.setValueAtTime(1800, when)
+  lp.frequency.exponentialRampToValueAtTime(240, when + THUMPER_IMPACT_SECONDS)
+  const env = envelope(ctx, when, 0.7, 0.01, THUMPER_IMPACT_SECONDS - 0.05)
+  sand.connect(lp).connect(env).connect(out)
+  sand.start(when, Math.random() * 2)
+  sand.stop(when + THUMPER_IMPACT_SECONDS)
+}
+
+/** Lasgun charge: a hum that rises in pitch and brightness with a quickening flutter. */
+export const LASGUN_CHARGE_SECONDS = 1.25
+export const lasgunCharge: Synth = (ctx, out, when = ctx.currentTime) => {
+  const end = when + LASGUN_CHARGE_SECONDS
+  const lp = filter(ctx, 'lowpass', 400, 4)
+  lp.frequency.setValueAtTime(300, when)
+  lp.frequency.exponentialRampToValueAtTime(3200, end)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, when)
+  g.gain.exponentialRampToValueAtTime(0.3, end - 0.05)
+  g.gain.exponentialRampToValueAtTime(0.0001, end + 0.08)
+  lp.connect(g).connect(out)
+  const flutter = ctx.createOscillator()
+  flutter.frequency.setValueAtTime(6, when)
+  flutter.frequency.exponentialRampToValueAtTime(28, end)
+  const depth = ctx.createGain()
+  depth.gain.value = 0.12
+  flutter.connect(depth).connect(g.gain)
+  for (const [type, ratio] of [
+    ['sawtooth', 1],
+    ['sine', 2.01],
+  ] as const) {
+    const osc = ctx.createOscillator()
+    osc.type = type
+    osc.frequency.setValueAtTime(110 * ratio, when)
+    osc.frequency.exponentialRampToValueAtTime(660 * ratio, end)
+    osc.connect(lp)
+    osc.start(when)
+    osc.stop(end + 0.1)
+  }
+  flutter.start(when)
+  flutter.stop(end + 0.1)
+}
+
+/** Lasgun sweep: a sustained bright beam tone with a fast shimmer, sweeping its filter across. */
+export const LASGUN_SWEEP_SECONDS = 0.95
+export const lasgunSweep: Synth = (ctx, out, when = ctx.currentTime) => {
+  const end = when + LASGUN_SWEEP_SECONDS
+  const bp = filter(ctx, 'bandpass', 1800, 2.5)
+  bp.frequency.setValueAtTime(900, when)
+  bp.frequency.exponentialRampToValueAtTime(3600, when + LASGUN_SWEEP_SECONDS * 0.6)
+  bp.frequency.exponentialRampToValueAtTime(1400, end)
+  const env = envelope(ctx, when, 0.34, 0.04, LASGUN_SWEEP_SECONDS - 0.04)
+  bp.connect(env).connect(out)
+  const fm = ctx.createOscillator()
+  fm.frequency.value = 45
+  const fmDepth = ctx.createGain()
+  fmDepth.gain.value = 60
+  fm.connect(fmDepth)
+  for (const detune of [-12, 12]) {
+    const osc = ctx.createOscillator()
+    osc.type = 'square'
+    osc.frequency.value = 880
+    osc.detune.value = detune
+    fmDepth.connect(osc.frequency)
+    osc.connect(bp)
+    osc.start(when)
+    osc.stop(end + 0.05)
+  }
+  fm.start(when)
+  fm.stop(end + 0.05)
+}
+
+/** Lasgun impact: a crackling high sizzle that fizzles out. */
+export const LASGUN_SIZZLE_SECONDS = 0.6
+export const lasgunSizzle: Synth = (ctx, out, when = ctx.currentTime) => {
+  const sizzle = noise(ctx)
+  const hp = filter(ctx, 'highpass', 3000, 0.9)
+  const env = envelope(ctx, when, 0.45, 0.01, LASGUN_SIZZLE_SECONDS - 0.01)
+  const crackle = ctx.createOscillator()
+  crackle.type = 'square'
+  crackle.frequency.value = 33
+  const depth = ctx.createGain()
+  depth.gain.value = 0.2
+  crackle.connect(depth).connect(env.gain)
+  sizzle.connect(hp).connect(env).connect(out)
+  sizzle.start(when, Math.random() * 3)
+  sizzle.stop(when + LASGUN_SIZZLE_SECONDS)
+  crackle.start(when)
+  crackle.stop(when + LASGUN_SIZZLE_SECONDS)
+}

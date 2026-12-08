@@ -1,33 +1,26 @@
 import type { Difficulty } from '../src/ai'
 import { simulateGame } from '../src/ai'
-import type { MatchRecord } from '../src/game'
+import type { Side } from '../src/game'
+import type { FactionId } from '../src/game/faction'
+import { FACTIONS, oppositeFaction } from '../src/game/faction'
 import {
-  aiFire,
   MAX_CLUSTER,
-  newGame,
-  playerFire,
+  POWER_UNLOCK_MOVES,
+  powerRecordErrors,
+  replayMatches,
   ROCK_COUNT,
   WORM_INTERVAL,
   wormRecordErrors,
 } from '../src/game'
 
-/** Replays the shots of a record from its seed and returns true if the same match comes out. */
-function replays(record: MatchRecord): boolean {
-  let state = newGame(record.fleets.player, record.seed, {
-    rocks: record.rocks,
-    playerFaction: record.factions.player,
-  })
-  for (const e of record.events) {
-    if (e.type !== 'shot') continue
-    const res = e.by === 'player' ? playerFire(state, e.coord) : aiFire(state, e.coord)
-    if (!res.ok) return false
-    state = res.state
-  }
-  return JSON.stringify(state.match) === JSON.stringify(record)
-}
+/** The largest win rate either faction may have against the other at equal difficulty. */
+const BALANCE_LIMIT = 0.55
+/** Allowed sampling noise on top of the limit (about two standard errors at 1000 games). */
+const BALANCE_SLACK = 0.02
 
 const games = Number(process.argv[2] ?? 500)
 const tally = { player: 0, ai: 0, draw: 0 }
+let played = 0
 let illegal = 0
 let rockShots = 0
 let totalRocks = 0
@@ -36,10 +29,20 @@ let biggest = 0
 let hung = 0
 let totalRounds = 0
 let wormErrors = 0
+let powerErrors = 0
 let badReplays = 0
 const strikes = { player: 0, ai: 0 }
 let wormHits = 0
 let wormFinishes = 0
+const powersUsed: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
+const powerHits: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
+const friendlyHits: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
+let earliestPower = Infinity
+/** Fremen-AI vs Harkonnen-AI at equal difficulty, both seatings: wins per faction. */
+const balance: Record<Difficulty, Record<FactionId | 'draw', number>> = {
+  easy: { fremen: 0, harkonnen: 0, draw: 0 },
+  hard: { fremen: 0, harkonnen: 0, draw: 0 },
+}
 const pairs: [Difficulty, Difficulty][] = [
   ['easy', 'easy'],
   ['hard', 'easy'],
@@ -48,42 +51,84 @@ const pairs: [Difficulty, Difficulty][] = [
 ]
 const started = performance.now()
 
-for (let i = 0; i < games; i++) {
-  const [a, b] = pairs[i % pairs.length]!
-  const res = simulateGame(1000 + i, a, b)
-  illegal += res.illegalMoves
-  rockShots += res.rockShots
-  totalRocks += res.rocks
-  if (res.rocks !== ROCK_COUNT || res.largestCluster > MAX_CLUSTER) badLayouts++
-  biggest = Math.max(biggest, res.largestCluster)
-  if (res.hung) hung++
-  if (res.winner) tally[res.winner]++
-  totalRounds += res.rounds
-  const errors = wormRecordErrors(res.match)
-  if (errors.length > 0) {
-    wormErrors++
-    if (wormErrors <= 3) console.error(`Seed ${1000 + i}: ${errors.join('; ')}`)
+// `games` games for every pairing of difficulties and every faction seating.
+for (const [a, b] of pairs) {
+  for (const faction of FACTIONS) {
+    for (let i = 0; i < games; i++) {
+      const seed = 1000 + i
+      const res = simulateGame(seed, a, b, faction)
+      played++
+      illegal += res.illegalMoves
+      rockShots += res.rockShots
+      totalRocks += res.rocks
+      if (res.rocks !== ROCK_COUNT || res.largestCluster > MAX_CLUSTER) badLayouts++
+      biggest = Math.max(biggest, res.largestCluster)
+      if (res.hung) hung++
+      if (res.winner) tally[res.winner]++
+      totalRounds += res.rounds
+      const factionOf = (side: Side): FactionId =>
+        side === 'player' ? faction : oppositeFaction(faction)
+      if (a === b && res.winner) {
+        balance[a][res.winner === 'draw' ? 'draw' : factionOf(res.winner)]++
+      }
+      const errors = wormRecordErrors(res.match)
+      if (errors.length > 0) {
+        wormErrors++
+        if (wormErrors <= 3) console.error(`Seed ${seed}: ${errors.join('; ')}`)
+      }
+      const misuse = powerRecordErrors(res.match)
+      if (misuse.length > 0) {
+        powerErrors++
+        if (powerErrors <= 3) console.error(`Seed ${seed}: ${misuse.join('; ')}`)
+      }
+      if (!replayMatches(res.match)) badReplays++
+      for (const e of res.match.events) {
+        if (e.type === 'worm-strike') {
+          strikes[e.by]++
+          wormHits += e.hits.length
+        } else if (e.type === 'power') {
+          const f = factionOf(e.by)
+          powersUsed[f]++
+          powerHits[f] += e.shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
+          friendlyHits[f] += e.friendly.length
+          earliestPower = Math.min(earliestPower, e.move)
+        }
+      }
+      if (res.winner && res.match.events.at(-1)?.type === 'worm-strike') wormFinishes++
+    }
   }
-  if (!replays(res.match)) badReplays++
-  for (const e of res.match.events) {
-    if (e.type !== 'worm-strike') continue
-    strikes[e.by]++
-    wormHits += e.hits.length
-  }
-  if (res.winner && res.match.events.at(-1)?.type === 'worm-strike') wormFinishes++
 }
 
+const pct = (n: number, d: number) => (d === 0 ? 0 : (100 * n) / d)
 const ms = Math.round(performance.now() - started)
-console.log(`Games: ${games} in ${ms} ms, average ${(totalRounds / games).toFixed(1)} rounds`)
+console.log(`Games: ${played} in ${ms} ms, average ${(totalRounds / played).toFixed(1)} rounds`)
 console.log(`Results: first AI ${tally.player}, second AI ${tally.ai}, draws ${tally.draw}`)
-console.log(`Rocks per game: ${(totalRocks / games).toFixed(1)}, AI shots at rocks: ${rockShots}`)
+console.log(`Rocks per game: ${(totalRocks / played).toFixed(1)}, AI shots at rocks: ${rockShots}`)
 console.log(
   `Largest boulder: ${biggest} cells, layouts not ${ROCK_COUNT} rocks in boulders of up to ${MAX_CLUSTER}: ${badLayouts}`,
 )
 console.log(
   `Worm strikes (one per ${WORM_INTERVAL} moves per team): first AI ${strikes.player}, second AI ${strikes.ai}, ${wormHits} ship cells hit, ${wormFinishes} games ended by a worm`,
 )
-console.log(`Bad worm records: ${wormErrors}, replays that differ: ${badReplays}`)
+for (const f of FACTIONS) {
+  console.log(
+    `Specials (${f}): used ${powersUsed[f]} times, ${(powerHits[f] / Math.max(1, powersUsed[f])).toFixed(2)} hits per use, ${friendlyHits[f]} own cells hit`,
+  )
+}
+console.log(`Earliest special: move ${earliestPower} (allowed from ${POWER_UNLOCK_MOVES + 1})`)
+let unbalanced = false
+for (const d of ['easy', 'hard'] as const) {
+  const { fremen, harkonnen, draw } = balance[d]
+  const decided = fremen + harkonnen
+  const top = Math.max(pct(fremen, decided), pct(harkonnen, decided))
+  if (top > 100 * (BALANCE_LIMIT + BALANCE_SLACK)) unbalanced = true
+  console.log(
+    `Balance (${d} vs ${d}): Fremen ${pct(fremen, decided).toFixed(1)}%, Harkonnen ${pct(harkonnen, decided).toFixed(1)}% of ${decided} decided games, ${draw} draws`,
+  )
+}
+console.log(
+  `Bad worm records: ${wormErrors}, bad special records: ${powerErrors}, replays that differ: ${badReplays}`,
+)
 console.log(`Illegal moves: ${illegal}, hung games: ${hung}`)
 if (
   illegal > 0 ||
@@ -91,7 +136,12 @@ if (
   rockShots > 0 ||
   badLayouts > 0 ||
   wormErrors > 0 ||
+  powerErrors > 0 ||
   badReplays > 0 ||
+  unbalanced ||
+  earliestPower <= POWER_UNLOCK_MOVES ||
+  powersUsed.fremen === 0 ||
+  powersUsed.harkonnen === 0 ||
   strikes.player === 0 ||
   strikes.ai === 0
 ) {

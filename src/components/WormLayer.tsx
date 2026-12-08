@@ -80,7 +80,7 @@ function measure(
 }
 
 /** An original drawing: a ridged, tapering body ending in a round maw ringed with teeth. */
-function WormBody() {
+export function WormBody() {
   const teeth = Array.from({ length: 12 }, (_, i) => (i * 360) / 12)
   return (
     <svg className="worm__svg" viewBox="0 0 160 48" aria-hidden="true">

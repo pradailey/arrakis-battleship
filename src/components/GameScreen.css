@@ -292,3 +292,195 @@
     width: auto;
   }
 }
+
+/* ---------- Weapon bar ---------- */
+.weapon-bar {
+  /* The bar takes its width from the board column and never widens it. */
+  contain: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.45rem;
+  border-radius: var(--theme-panel-radius, 12px);
+  background: var(--panel);
+  border: 1px solid var(--theme-border, var(--panel-border));
+  backdrop-filter: blur(6px);
+}
+
+.weapon,
+.weapon__wrap {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.weapon__wrap {
+  position: relative;
+  display: flex;
+}
+
+.weapon {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0.35rem 0.55rem;
+  border: 2px solid var(--theme-border, var(--panel-border));
+  border-radius: 10px;
+  background: var(--theme-surface, rgb(0 0 0 / 30%));
+  color: var(--theme-heading, var(--gold));
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.weapon:hover,
+.weapon:focus-visible {
+  border-color: var(--theme-accent, var(--amber));
+}
+
+.weapon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.weapon[aria-pressed='true'] {
+  border-color: var(--theme-accent-strong, var(--amber));
+  background: color-mix(in srgb, var(--theme-accent, #c87a2a) 28%, transparent);
+  box-shadow: 0 0 14px var(--theme-accent-glow, rgb(255 160 70 / 55%));
+}
+
+.weapon__name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.weapon__icon {
+  flex: none;
+  color: var(--theme-accent-strong, var(--amber));
+  --weapon-icon-cut: var(--theme-surface, #1a0e06);
+}
+
+.weapon .keycap {
+  flex: none;
+  font-size: 0.75rem;
+}
+
+/* Locked or spent: reduced contrast and no glow, but still focusable for the tooltip. */
+.weapon--locked {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+  box-shadow: none;
+  cursor: help;
+}
+
+.weapon--locked:hover,
+.weapon--locked:focus-visible {
+  border-color: var(--theme-border, var(--panel-border));
+}
+
+/* The special has just unlocked. */
+.weapon--fresh {
+  animation: weapon-unlocked 0.8s ease-in-out 2;
+}
+
+@keyframes weapon-unlocked {
+  50% {
+    box-shadow: 0 0 22px var(--theme-accent-glow, rgb(255 160 70 / 90%));
+    border-color: var(--theme-accent-strong, var(--gold));
+  }
+}
+
+.weapon__tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 2rem));
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: #1a0e06;
+  border: 1px solid var(--theme-accent, var(--amber));
+  color: #f6e7c8;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+}
+
+/* The special sits on the right of the bar: anchor its tooltip to that edge so it never
+   overhangs the screen. */
+.weapon__wrap--special .weapon__tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.weapon__wrap:hover .weapon__tip,
+.weapon--special:focus-visible + .weapon__tip,
+.weapon__tip--shown {
+  opacity: 1;
+  visibility: visible;
+}
+
+.weapon-bar--disabled .weapon {
+  opacity: 0.55;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.weapon-bar__aim {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.weapon-bar__hint {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.weapon-bar__confirm {
+  flex: 1;
+}
+
+/* Targeting preview: the special's area under the cursor or keyboard focus. */
+.grid-wrap--aiming .cell {
+  cursor: crosshair;
+}
+
+.cell.cell--aim {
+  box-shadow:
+    inset 0 0 0 2px var(--theme-accent-strong, #ffb35a),
+    inset 0 0 12px var(--theme-accent-glow, rgb(255 160 70 / 70%));
+  background-color: color-mix(in srgb, var(--theme-accent, #c87a2a) 30%, transparent);
+}
+
+.grid-wrap--own .cell.cell--aim {
+  box-shadow: inset 0 0 0 2px #f2c879;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(242 200 121 / 35%) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weapon--fresh {
+    animation: none;
+    box-shadow: 0 0 12px var(--theme-accent-glow, rgb(255 160 70 / 80%));
+  }
+}

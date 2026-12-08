@@ -1,3 +1,4 @@
+import { BATTLE_TIP } from '../content/battleCopy'
 import { GUIDE_STEPS_POINTER, GUIDE_STEPS_TOUCH, SHUFFLE_TIP } from '../content/placementCopy'
 import { useTouchInput } from '../hooks/useTouchInput'
 import { Keycaps } from './Keycaps'
@@ -38,6 +39,7 @@ export function PlacementGuide({ open, onDismiss, isTouch: touchOverride }: Prop
         ))}
       </ol>
       <p className="placement-guide__tip">{SHUFFLE_TIP}</p>
+      <p className="placement-guide__tip">{BATTLE_TIP}</p>
     </section>
   )
 }

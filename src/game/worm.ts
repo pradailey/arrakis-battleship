@@ -63,8 +63,8 @@ export const wormTouches = (ship: PlacedShip, line: readonly Coord[]): boolean =
   cellsOf(ship).some((a) => line.some((b) => a.r === b.r && a.c === b.c))
 
 /** Match-record events that count as a move for the worm counter. New move types belong here. */
-export const isMoveEvent = (e: MatchEvent): e is Extract<MatchEvent, { type: 'shot' }> =>
-  e.type === 'shot'
+export const isMoveEvent = (e: MatchEvent): e is Extract<MatchEvent, { type: 'shot' | 'power' }> =>
+  e.type === 'shot' || e.type === 'power'
 
 const sameLine = (a: readonly Coord[], b: readonly Coord[]) =>
   a.length === b.length && a.every((p, i) => p.r === b[i]?.r && p.c === b[i]?.c)
@@ -81,6 +81,8 @@ export function wormRecordErrors(record: MatchRecord): string[] {
   let lastMover: Side | null = null
   let expectSign: Side | null = null
   let expectStrike: Side | null = null
+  /** A strike that landed ahead of the special attack that earned it (specials resolve after). */
+  let earlyStrike: Side | null = null
   let index = -1
   const fail = (msg: string) => errors.push(`${msg} (event ${index})`)
   for (const e of record.events) {
@@ -90,7 +92,14 @@ export function wormRecordErrors(record: MatchRecord): string[] {
       if (expectSign) fail(`${expectSign} never called worm sign`)
       lastMover = e.by
       moves[e.by]++
-      expectStrike = strikeEarned(moves[e.by]) ? e.by : null
+      const earned = strikeEarned(moves[e.by])
+      if (e.type === 'power') {
+        if (earned && earlyStrike !== e.by) fail(`${e.by}'s special did not follow its worm strike`)
+        expectStrike = null
+      } else {
+        expectStrike = earned ? e.by : null
+      }
+      earlyStrike = null
       expectSign = warningDue(moves[e.by]) ? e.by : null
       continue
     }
@@ -101,7 +110,14 @@ export function wormRecordErrors(record: MatchRecord): string[] {
       sign[e.target] = e.line
       expectSign = null
     } else if (e.type === 'worm-strike') {
-      if (expectStrike !== e.by || e.target !== opponent(e.by)) {
+      const following = record.events[index + 1]
+      const beforeSpecial =
+        expectStrike === null &&
+        following?.type === 'power' &&
+        following.by === e.by &&
+        strikeEarned(moves[e.by] + 1)
+      if (beforeSpecial) earlyStrike = e.by
+      if ((!beforeSpecial && expectStrike !== e.by) || e.target !== opponent(e.by)) {
         fail(`unexpected worm strike by ${e.by} on ${e.target}`)
       }
       const called = sign[e.target]
