@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest'
+import { chooseShot } from '../ai'
+import { isSunk, randomFleet, viewOf } from './board'
+import { FLEET } from './fleet'
+import type { GameState } from './game'
+import { aiFire, newGame, playerFire } from './game'
+import type { MatchEvent, MatchRecord } from './match'
+import { rocksForSeed } from './rocks'
+import { createRng } from './rng'
+import { accuracyPercent, matchStats, roundsPlayed, shipsSunkOn } from './stats'
+import type { PlacedShip } from './types'
+
+const ship = (id: string, size: number, r: number, c: number, o: 'h' | 'v' = 'h'): PlacedShip => ({
+  id,
+  name: id,
+  size,
+  origin: { r, c },
+  orientation: o,
+})
+
+const record = (events: MatchEvent[]): MatchRecord => ({
+  version: 1,
+  seed: 1,
+  factions: { player: 'fremen', ai: 'harkonnen' },
+  rocks: [{ r: 9, c: 9 }],
+  fleets: {
+    player: [ship('p1', 2, 0, 0), ship('p2', 3, 5, 5, 'v')],
+    ai: [ship('a1', 2, 2, 2), ship('a2', 3, 7, 0)],
+  },
+  events,
+})
+
+const shot = (
+  round: number,
+  by: 'player' | 'ai',
+  r: number,
+  c: number,
+  result: 'miss' | 'hit' | 'sunk' | 'rock',
+): MatchEvent => ({ type: 'shot', round, by, coord: { r, c }, result })
+
+describe('match stats', () => {
+  it('starts at zero for a match with no events', () => {
+    expect(matchStats(record([]))).toEqual({
+      shots: 0,
+      hits: 0,
+      misses: 0,
+      accuracy: 0,
+      shipsLost: 0,
+      enemyShipsSunk: 0,
+      fleetSize: 2,
+      enemyFleetSize: 2,
+      turns: 0,
+    })
+  })
+
+  it('counts rock shots as misses in shots and accuracy', () => {
+    const stats = matchStats(
+      record([
+        shot(1, 'player', 2, 2, 'hit'),
+        shot(1, 'ai', 4, 4, 'miss'),
+        shot(2, 'player', 9, 9, 'rock'),
+        shot(2, 'ai', 4, 5, 'miss'),
+        shot(3, 'player', 2, 3, 'sunk'),
+        shot(3, 'ai', 4, 6, 'miss'),
+        shot(4, 'player', 0, 9, 'miss'),
+      ]),
+    )
+    expect(stats.shots).toBe(4)
+    expect(stats.hits).toBe(2)
+    expect(stats.misses).toBe(2)
+    expect(stats.accuracy).toBe(50)
+    expect(stats.enemyShipsSunk).toBe(1)
+    expect(stats.turns).toBe(4)
+  })
+
+  it('only counts the player shots, not the enemy ones', () => {
+    const stats = matchStats(record([shot(1, 'ai', 0, 0, 'hit'), shot(1, 'ai', 0, 1, 'sunk')]))
+    expect(stats.shots).toBe(0)
+    expect(stats.accuracy).toBe(0)
+    expect(stats.shipsLost).toBe(1)
+  })
+
+  it('counts ships the worm finished off as lost, on either side', () => {
+    const events: MatchEvent[] = [
+      shot(1, 'ai', 5, 5, 'hit'),
+      {
+        type: 'worm-strike',
+        round: 5,
+        line: [
+          { r: 6, c: 5 },
+          { r: 7, c: 5 },
+          { r: 8, c: 5 },
+        ],
+        hits: [
+          { side: 'player', coord: { r: 6, c: 5 } },
+          { side: 'player', coord: { r: 7, c: 5 } },
+          { side: 'ai', coord: { r: 7, c: 0 } },
+        ],
+      },
+    ]
+    const rec = record(events)
+    expect(shipsSunkOn(rec, 'player')).toBe(1)
+    expect(shipsSunkOn(rec, 'ai')).toBe(0)
+    expect(roundsPlayed(rec)).toBe(5)
+  })
+
+  it('ignores a player hit on the enemy board when counting the player losses', () => {
+    const rec = record([shot(1, 'player', 0, 0, 'hit'), shot(2, 'player', 0, 1, 'hit')])
+    expect(shipsSunkOn(rec, 'player')).toBe(0)
+  })
+
+  it('rounds accuracy down and guards bad input', () => {
+    expect(accuracyPercent(1, 3)).toBe(33)
+    expect(accuracyPercent(199, 200)).toBe(99)
+    expect(accuracyPercent(5, 5)).toBe(100)
+    expect(accuracyPercent(0, 0)).toBe(0)
+    expect(accuracyPercent(3, 0)).toBe(0)
+    expect(accuracyPercent(Number.NaN, 4)).toBe(0)
+    expect(accuracyPercent(9, 4)).toBe(100)
+  })
+
+  it('agrees with the final boards across full AI-vs-AI matches', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rocks = rocksForSeed(seed)
+      let s: GameState = newGame(randomFleet(createRng(seed + 1000), FLEET, rocks), seed)
+      const playerRng = createRng(seed * 7)
+      const aiRng = createRng(seed * 13)
+      let playerShots = 0
+      let playerHits = 0
+      while (s.phase !== 'over') {
+        const isPlayer = s.phase === 'player-turn'
+        const target = isPlayer ? s.ai : s.player
+        const coord = chooseShot(
+          viewOf(target),
+          isPlayer ? 'easy' : 'hard',
+          isPlayer ? playerRng : aiRng,
+        )
+        const res = isPlayer ? playerFire(s, coord) : aiFire(s, coord)
+        if (!res.ok) throw new Error(res.reason)
+        if (isPlayer) {
+          playerShots++
+          const result = res.events[0]?.type === 'shot' ? res.events[0].result : 'miss'
+          if (result === 'hit' || result === 'sunk') playerHits++
+        }
+        s = res.state
+      }
+      const stats = matchStats(s.match)
+      expect(stats.shots).toBe(playerShots)
+      expect(stats.hits).toBe(playerHits)
+      expect(stats.misses).toBe(playerShots - playerHits)
+      expect(stats.turns).toBe(s.round)
+      expect(stats.shipsLost).toBe(s.player.ships.filter((p) => isSunk(s.player, p)).length)
+      expect(stats.enemyShipsSunk).toBe(s.ai.ships.filter((a) => isSunk(s.ai, a)).length)
+    }
+  })
+})

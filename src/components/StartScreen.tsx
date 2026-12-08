@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Settings } from '../hooks/settingsStore'
+import { CarvedLine, CarvedText } from './CarvedText'
 import { HowToPlay } from './HowToPlay'
 import { SoundButton } from './SoundButton'
 import { VolumeControls } from './VolumeControls'
@@ -18,14 +19,14 @@ export function StartScreen({ settings, onSettings, onStart }: Props) {
   return (
     <div className="start">
       <main className="start__content">
-        <h1 className="logo" aria-label="Arrakis Battleship">
-          <span className="logo__line logo__line--top" aria-hidden="true">
+        <CarvedText as="h1" className="logo" aria-label="Arrakis Battleship">
+          <CarvedLine className="logo__line logo__line--top" aria-hidden="true">
             ARRAKIS
-          </span>
-          <span className="logo__line logo__line--bottom" aria-hidden="true">
+          </CarvedLine>
+          <CarvedLine className="logo__line logo__line--bottom" aria-hidden="true">
             BATTLESHIP
-          </span>
-        </h1>
+          </CarvedLine>
+        </CarvedText>
         <nav className="menu" aria-label="Main menu">
           <SoundButton sound="confirm" className="btn btn--primary" onClick={onStart}>
             Start Match

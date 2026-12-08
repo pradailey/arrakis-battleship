@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { FACTIONS } from '../game/faction'
-import type { MatchOutcome } from './endMessages'
-import { DRAW_END_MESSAGE, END_MESSAGES, getEndMessagePool, pickEndMessage } from './endMessages'
+import type { FactionId } from '../game/faction'
+import { DEFAULT_FACTION, FACTIONS } from '../game/faction'
+import type { EndResult, MatchOutcome } from './endMessages'
+import {
+  DEFAULT_END_MESSAGES,
+  DRAW_END_MESSAGE,
+  DRAW_END_MESSAGES,
+  END_MESSAGES,
+  getEndMessagePool,
+  pickEndMessage,
+} from './endMessages'
 
 const OUTCOMES: readonly MatchOutcome[] = ['win', 'lose']
 
@@ -52,6 +60,72 @@ describe('endMessages', () => {
     for (const h of harkWin) {
       expect(harkLose.has(h)).toBe(false)
       expect(fremenLose.has(h)).toBe(false)
+    }
+  })
+})
+
+describe('pickEndMessage without repeats and with fallbacks', () => {
+  const RESULTS: readonly EndResult[] = ['win', 'lose', 'draw']
+
+  it('never returns the previous headline, whatever the rng says', () => {
+    for (const faction of FACTIONS) {
+      for (const outcome of RESULTS) {
+        for (const roll of [0, 0.2, 0.5, 0.8, 0.999, 1, -1, Number.NaN]) {
+          let previous: string | null = null
+          for (let i = 0; i < 20; i++) {
+            const next = pickEndMessage(faction, outcome, () => roll, { previous })
+            expect(next.headline).not.toBe(previous)
+            previous = next.headline
+          }
+        }
+      }
+    }
+  })
+
+  it('still reaches every other message in the pool when avoiding the previous one', () => {
+    const pool = getEndMessagePool('harkonnen', 'lose')
+    const previous = pool[2]!.headline
+    const seen = new Set<string>()
+    for (let i = 0; i < pool.length; i++) {
+      const roll = (i + 0.5) / (pool.length - 1)
+      seen.add(
+        pickEndMessage('harkonnen', 'lose', () => Math.min(roll, 0.99), { previous }).headline,
+      )
+    }
+    expect(seen).toEqual(
+      new Set(pool.filter((m) => m.headline !== previous).map((m) => m.headline)),
+    )
+  })
+
+  it('returns the only message of a one-entry pool even if it was shown last', () => {
+    const only = { headline: 'ONLY ONE', subline: 'Single entry.' }
+    const pools = { fremen: { win: [only] } }
+    expect(pickEndMessage('fremen', 'win', () => 0.5, { previous: 'ONLY ONE', pools })).toBe(only)
+  })
+
+  it('falls back to the default pool when a pool is missing or empty', () => {
+    const pools = { fremen: { win: [] } }
+    expect(DEFAULT_END_MESSAGES.win).toContain(pickEndMessage('fremen', 'win', () => 0, { pools }))
+    expect(DEFAULT_END_MESSAGES.lose).toContain(
+      pickEndMessage('harkonnen', 'lose', () => 0, { pools }),
+    )
+    expect(DEFAULT_END_MESSAGES.win).toContain(
+      pickEndMessage('nope' as FactionId, 'win', () => 0, { pools: {} }),
+    )
+  })
+
+  it('treats an unknown faction as the default faction', () => {
+    expect(pickEndMessage('nope' as FactionId, 'lose', () => 0)).toBe(
+      getEndMessagePool(DEFAULT_FACTION, 'lose')[0],
+    )
+  })
+
+  it('has a draw pool with several original entries, led by the original draw message', () => {
+    expect(DRAW_END_MESSAGES[0]).toBe(DRAW_END_MESSAGE)
+    expect(DRAW_END_MESSAGES.length).toBeGreaterThanOrEqual(3)
+    expect(DEFAULT_END_MESSAGES.draw).toBe(DRAW_END_MESSAGES)
+    for (const faction of FACTIONS) {
+      expect(DRAW_END_MESSAGES).toContain(pickEndMessage(faction, 'draw', () => 0.6))
     }
   })
 })

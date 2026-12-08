@@ -127,23 +127,96 @@ export const END_MESSAGES: Readonly<
   },
 }
 
+export type EndResult = MatchOutcome | 'draw'
+
+/** Pools keyed by faction and result. Partial so callers and tests can pass incomplete data. */
+export type EndMessagePools = Readonly<
+  Partial<Record<FactionId, Readonly<Partial<Record<MatchOutcome, readonly EndMessage[]>>>>>
+>
+
 export const DRAW_END_MESSAGE: EndMessage = {
   headline: 'SWALLOWED BY SAND',
   subline: 'Both fleets vanished beneath the rising worm, leaving only shifting dunes.',
+}
+
+/** A draw only happens when the worm sinks both last ships, so it has one shared pool. */
+export const DRAW_END_MESSAGES: EndMessagePool = [
+  DRAW_END_MESSAGE,
+  {
+    headline: 'THE DESERT TAKES ALL',
+    subline: 'No banner flies over the basin tonight; the worm claimed both fleets in one pass.',
+  },
+  {
+    headline: 'NO VICTOR BUT THE WORM',
+    subline: 'Steel and sail alike sank into the deep sand, and the wind smoothed the scars away.',
+  },
+  {
+    headline: 'EMPTY HORIZON',
+    subline: 'Both commanders watched their last craft vanish beneath the same churning dune.',
+  },
+]
+
+/** Used when a faction or result has no pool, or its pool is empty. */
+export const DEFAULT_END_MESSAGES: Readonly<Record<EndResult, EndMessagePool>> = {
+  win: [
+    {
+      headline: 'VICTORY ON THE DUNES',
+      subline: 'The enemy fleet lies broken beneath the sand, and the spice fields are yours.',
+    },
+    {
+      headline: 'THE SANDS ARE YOURS',
+      subline: 'Every hostile craft has gone quiet; only your fleet still crosses the open erg.',
+    },
+  ],
+  lose: [
+    {
+      headline: 'LOST TO THE DESERT',
+      subline: 'Your last craft sinks into the dunes, and the enemy holds the basin.',
+    },
+    {
+      headline: 'THE DUNES FALL SILENT',
+      subline: 'Your fleet is gone, and the wind is already burying the wreckage.',
+    },
+  ],
+  draw: DRAW_END_MESSAGES,
+}
+
+function poolFor(
+  pools: EndMessagePools,
+  faction: FactionId,
+  outcome: EndResult,
+): readonly EndMessage[] {
+  if (outcome === 'draw') return DRAW_END_MESSAGES
+  const pool = pools[sanitizeFaction(faction)]?.[outcome]
+  return pool && pool.length > 0 ? pool : DEFAULT_END_MESSAGES[outcome]
 }
 
 export function getEndMessagePool(faction: FactionId, outcome: MatchOutcome): EndMessagePool {
   return END_MESSAGES[sanitizeFaction(faction)][outcome]
 }
 
+export type PickEndMessageOptions = {
+  /** Headline shown at the end of the previous match. It is never picked twice in a row. */
+  previous?: string | null
+  /** Overrides the built-in pools (tests). Missing or empty pools fall back to the defaults. */
+  pools?: EndMessagePools
+}
+
+/**
+ * Picks a random end message for the faction and result, never repeating `previous` while
+ * the pool has another option. A missing or empty pool falls back to `DEFAULT_END_MESSAGES`.
+ */
 export function pickEndMessage(
   faction: FactionId,
-  outcome: MatchOutcome,
+  outcome: EndResult,
   rng: () => number = Math.random,
+  { previous = null, pools = END_MESSAGES }: PickEndMessageOptions = {},
 ): EndMessage {
-  const pool = getEndMessagePool(faction, outcome)
+  const pool = poolFor(pools, faction, outcome)
+  const fresh = pool.filter((m) => m.headline !== previous)
+  const choices = fresh.length > 0 ? fresh : pool
   const raw = rng()
   const safe = Number.isFinite(raw) ? Math.min(0.999999, Math.max(0, raw)) : 0
-  const index = Math.floor(safe * pool.length)
-  return pool[index] ?? pool[0]
+  const index = Math.floor(safe * choices.length)
+  return choices[index] ?? choices[0] ?? DRAW_END_MESSAGE
 }
