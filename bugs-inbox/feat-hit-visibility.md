@@ -6,7 +6,7 @@
 - Symptom: A hit on a Fremen ship was a pale cream star that nearly vanished on the sand-and-blue ship art, and it looked different from the Harkonnen hit (which sat on an orange disc). Hits were easy to miss on your own fleet.
 - Root cause: `.marker--hit` used a fixed light fill (`#fff1cf`) with a 1 px brown stroke. Its luminance was close to the light ship art and sand, and the shape was a thin star rather than a bold mark.
 - Fix: 0a4ac42 (shared `HIT_MARKER` red fill, dark outline, glow and scorch in the theme, plus contrast helpers), 7b3e18c (bold filled X), 508be76 (CSS: red X with dark outline and glow on a dark scorch disc, the same on both factions).
-- Test: `src/theme/factionTheme.test.ts` "every faction keeps the red hit at least 3:1 against its sand and ship art" (plus the checks that every SVG colour is listed and both factions share one hit style); `e2e/hit-visibility.spec.ts` samples screenshot pixels of a hit on each ship and on the sand, per faction, desktop and 390 px.
+- Test: `src/theme/factionTheme.test.ts` "keeps the %s hit marker at 3:1 or more against all sand and ship art" (run for each faction), plus "lists every colour of each faction ship art among its contrast backdrops" and "uses one hit style, a strong red, on both factions"; `e2e/hit-visibility.spec.ts` samples screenshot pixels of a hit on each ship and on the sand, per faction, desktop and 390 px.
 - Severity: major. Status: fixed.
 
 ### F14-2 Fremen miss ring too faint after the marker change
@@ -15,7 +15,7 @@
 - Symptom: The first muted brown miss ring (`#6b5038`) measured about 1.73:1 against Fremen sand, so on a phone it was barely visible.
 - Root cause: The colour was picked by eye to look "muted" and was too close to the sand's luminance.
 - Fix: 0a4ac42. Darker neutral `#574230` (about 2.19:1 on Fremen sand; the Harkonnen ring is about 3.6:1). It stays low-saturation so it never reads as a hit.
-- Test: `src/theme/factionTheme.test.ts` "misses stay a neutral, muted mark that is still visible".
+- Test: `src/theme/factionTheme.test.ts` "keeps misses a muted, neutral ring that is still visible on its tile".
 - Severity: minor. Status: fixed.
 
 ### F14-3 Hit screenshot e2e failed on mobile when a sandworm sank a ship
