@@ -1,3 +1,4 @@
+import { BOULDER_RULES, HELP_PLACEMENT } from '../content/placementCopy'
 import { HIT_TEXT, MISS_TEXT, SUNK_TEXT, WORM_INTERVAL } from '../game'
 import { Modal } from './Modal'
 import { SoundButton } from './SoundButton'
@@ -22,6 +23,14 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
             </li>
           </ul>
         </section>
+        <section className="help__boulders">
+          <h3>Boulders</h3>
+          <ul>
+            {BOULDER_RULES.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
         <section className="help__worm">
           <h3>Beware the sandworm</h3>
           <p>
@@ -34,8 +43,12 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <h3>Controls</h3>
           <ul>
             <li>
-              Placement: pick a ship, then click a cell to place it. Click a placed ship to rotate
-              it. Press R to turn the ship you are placing.
+              Placement:
+              <ul>
+                {HELP_PLACEMENT.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
             </li>
             <li>Battle: click an enemy cell to fire.</li>
             <li>Keyboard: Tab to a board, arrow keys to move, Enter or Space to place or fire.</li>
