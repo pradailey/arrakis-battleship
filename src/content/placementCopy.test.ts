@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ControlsHint } from '../components/ControlsHint'
 import { HowToPlay } from '../components/HowToPlay'
 import { PlacementGuide } from '../components/PlacementGuide'
-import { MAX_ROCKS, MIN_ROCKS } from '../game'
+import { MAX_CLUSTER, ROCK_COUNT } from '../game'
 import {
   BOULDER_RULES,
   GUIDE_STEPS_POINTER,
@@ -107,7 +107,8 @@ describe('placement copy', () => {
     const text = surfaces['How to Play modal']()
     for (const line of [...HELP_PLACEMENT, ...BOULDER_RULES]) expect(text).toContain(line)
     expect(text).toContain('Boulders')
-    expect(BOULDER_RULES[0]).toContain(`${MIN_ROCKS} to ${MAX_ROCKS} boulders`)
+    expect(BOULDER_RULES[0]).toContain(`${ROCK_COUNT} rocks as boulders`)
+    expect(BOULDER_RULES[1]).toContain(`up to ${MAX_CLUSTER} cells`)
   })
 
   it('README placement section matches the in-game copy', () => {

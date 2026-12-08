@@ -21,7 +21,8 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 
 ### Boulders
 
-- Every match scatters 4 to 6 boulders, in the same cells on both boards.
+- Every match scatters 8 rocks as boulders, in the same cells on both boards.
+- Rocks that touch side by side merge into one big boulder of up to 4 cells. Each cell is still its own target.
 - Ships cannot sit on a boulder.
 - A shot that lands on a boulder is wasted, and your turn passes.
 
