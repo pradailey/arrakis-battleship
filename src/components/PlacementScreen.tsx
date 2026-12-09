@@ -65,6 +65,7 @@ type DragSession = {
   startY: number
   active: boolean
   origin: Coord | null
+  lastCell: Coord | null
 }
 
 const DRAG_THRESHOLD_PX = 6
@@ -169,6 +170,14 @@ export function PlacementScreen({
     return map
   }, [placement.ships])
 
+  const selectedPlacedShip = useMemo(
+    () =>
+      placement.selectedId
+        ? (placement.ships.find((s) => s.id === placement.selectedId) ?? null)
+        : null,
+    [placement.selectedId, placement.ships],
+  )
+
   const activePreview = useMemo(() => {
     if (dragVisual) {
       if (!dragVisual.origin) return null
@@ -178,8 +187,11 @@ export function PlacementScreen({
       })
     }
     if (!hover || !placement.selectedId) return null
+    if (selectedPlacedShip && occupied.get(key(hover))?.id === selectedPlacedShip.id) {
+      return null
+    }
     return previewPlacement(placement, hover)
-  }, [dragVisual, hover, placement])
+  }, [dragVisual, hover, occupied, placement, selectedPlacedShip])
 
   const previewCells = useMemo(
     () => new Set(activePreview ? activePreview.inBoundsCells.map(key) : []),
@@ -191,7 +203,13 @@ export function PlacementScreen({
     if (drag && drag.active) {
       const nextOrientation: Orientation = drag.orientation === 'h' ? 'v' : 'h'
       drag.orientation = nextOrientation
-      setDragVisual((prev) => (prev ? { ...prev, orientation: nextOrientation } : prev))
+      const nextOrigin = drag.lastCell
+        ? dragOriginFromCell(drag.lastCell, drag.grabOffset, nextOrientation)
+        : drag.origin
+      drag.origin = nextOrigin
+      setDragVisual((prev) =>
+        prev ? { ...prev, orientation: nextOrientation, origin: nextOrigin } : prev,
+      )
       audio.play('tick')
       return
     }
@@ -210,6 +228,7 @@ export function PlacementScreen({
     setPlacement(result.state)
     audio.play('tick')
     if ('ship' in result) {
+      setHover(null)
       setMessage(`${result.ship.name} rotated.`)
     }
   }, [fail])
@@ -255,6 +274,7 @@ export function PlacementScreen({
           setPlacement((prev) => selectShip(prev, active.shipId))
         }
         const cell = coordFromPoint(gridRef.current, e.clientX, e.clientY)
+        active.lastCell = cell
         const origin = cell ? dragOriginFromCell(cell, active.grabOffset, active.orientation) : null
         active.origin = origin
         setDragVisual({
@@ -354,6 +374,7 @@ export function PlacementScreen({
         startY: e.clientY,
         active: false,
         origin: null,
+        lastCell: null,
       })
     },
     [startDrag],
@@ -378,6 +399,7 @@ export function PlacementScreen({
         startY: e.clientY,
         active: false,
         origin: existing.origin,
+        lastCell: coord,
       })
     },
     [occupied, startDrag],
@@ -412,12 +434,15 @@ export function PlacementScreen({
         }
         const rotated = rotatePlacedShip(current, existing.id)
         if (!rotated.ok) {
+          setPlacement(selectShip(current, existing.id))
+          setHover(null)
           if (rotated.error !== 'not-placed') {
             fail(`Can't rotate the ${existing.name}: ${PLACEMENT_ERROR_TEXT[rotated.error]}`)
           }
           return
         }
         setPlacement(rotated.state)
+        setHover(null)
         audio.play('tick')
         setMessage(`${rotated.ship.name} rotated.`)
         return
@@ -475,6 +500,7 @@ export function PlacementScreen({
             key={ship.id}
             className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
             data-ship-id={ship.id}
+            data-orientation={ship.orientation}
             style={shipGridArea(ship)}
           >
             <ShipArt
@@ -489,6 +515,14 @@ export function PlacementScreen({
           </div>
         )
       })}
+      {selectedPlacedShip && !dragVisual && (
+        <div
+          className="placement__selection-outline"
+          data-ship-id={selectedPlacedShip.id}
+          data-orientation={selectedPlacedShip.orientation}
+          style={shipGridArea(selectedPlacedShip)}
+        />
+      )}
       {activePreview && !activePreview.error && (
         <div
           className="placement__ship placement__ship--ghost"
