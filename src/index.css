@@ -332,6 +332,90 @@ input[type='range'] {
   grid-template-columns: 3.8rem 1fr 2.2rem;
 }
 
+.setting-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.setting-switch__label {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.setting-switch__control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.setting-switch__control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.setting-switch__track {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  border: 2px solid var(--panel-border);
+  background: rgb(0 0 0 / 35%);
+  box-sizing: border-box;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.setting-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.setting-switch__control[aria-checked='true'] {
+  color: var(--gold);
+}
+
+.setting-switch__control[aria-checked='true'] .setting-switch__track {
+  background: color-mix(in srgb, var(--amber) 45%, transparent);
+  border-color: var(--amber);
+}
+
+.setting-switch__control[aria-checked='true'] .setting-switch__thumb {
+  background: var(--gold);
+  transform: translateX(20px);
+}
+
+.setting-switch__state {
+  min-width: 1.8em;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-switch__track,
+  .setting-switch__thumb {
+    transition: none;
+  }
+}
+
 /* ---------- Modal ---------- */
 .modal-backdrop {
   position: fixed;
