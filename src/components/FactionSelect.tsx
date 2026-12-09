@@ -140,7 +140,7 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
-                aria-label={`${info.name}. ${info.description} ${info.shipNote}`}
+                aria-label={`${info.name}. ${info.description}`}
                 aria-describedby={`faction-weapons-${id}`}
                 tabIndex={isSelected ? 0 : -1}
                 data-faction={id}
@@ -157,9 +157,6 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
                   </div>
                 </div>
                 <p className="faction-card__desc">{info.description}</p>
-                <p className="faction-card__ships">
-                  <strong>Ships:</strong> {info.shipNote}
-                </p>
                 <FactionWeapons faction={id} id={`faction-weapons-${id}`} />
                 {played > 0 && (
                   <p className="faction-card__record">
