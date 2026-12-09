@@ -20,8 +20,6 @@ type Geometry = {
   readonly center: Box
   /** Each new cell fired, for the impact flashes. */
   readonly cells: readonly Box[]
-  /** The same area on the attacker's own board, if the thumper's worm reaches it. */
-  readonly own: Box | null
   readonly cell: number
 }
 
@@ -57,8 +55,7 @@ function measure(
   ownBoard: HTMLElement | null,
 ): Geometry | null {
   const target = item.target === 'ai' ? enemyBoard : ownBoard
-  const own = item.target === 'ai' ? ownBoard : enemyBoard
-  if (!container || !target || !own) return null
+  if (!container || !target) return null
   const box = container.getBoundingClientRect()
   const area = areaBox(target, box, item.area)
   const center = cellBox(target, box, item.center)
@@ -68,7 +65,6 @@ function measure(
     area,
     center,
     cells: item.shots.map((c) => cellBox(target, box, c)).filter((b): b is Box => b !== null),
-    own: item.power === 'thumper' ? areaBox(own, box, item.area) : null,
     cell: center.w,
   }
 }
@@ -215,13 +211,6 @@ export function PowerLayer({
             style={boxVars('flash', b) as CSSProperties}
           />
         ))}
-      {phase === 'impact' && geometry.own && (
-        <span
-          key={`own-${item.id}`}
-          className="power-own"
-          style={boxVars('own', geometry.own) as CSSProperties}
-        />
-      )}
     </div>
   )
 }

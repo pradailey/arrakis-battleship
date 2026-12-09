@@ -70,15 +70,8 @@ function describePower(event: Extract<GameEvent, { type: 'power' }>): string {
     event.power === 'thumper'
       ? `: the worm answers. ${capitalize(cellTally(hits))}.`
       : `: ${cellTally(hits)}.`
-  const friendly = event.friendly.length
-  const own =
-    friendly === 0
-      ? []
-      : [
-          `It also hits ${friendly} cell${friendly === 1 ? '' : 's'} of ${mine ? 'your' : 'their'} own fleet.`,
-        ]
   const sunk = event.sunk.map(
     (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
   )
-  return [`${head}${body}`, ...own, ...sunk].join(' ')
+  return [`${head}${body}`, ...sunk].join(' ')
 }

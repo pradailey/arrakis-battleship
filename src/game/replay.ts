@@ -2,8 +2,7 @@ import { isRock, isStruck, sameCoord } from './board'
 import type { GameState, Move } from './game'
 import { newGame, playMove, powerMove, powerOf, shotMove } from './game'
 import type { MatchRecord } from './match'
-import { powerArea, powerUnlocked } from './powers'
-import type { Side } from './types'
+import { powerArea } from './powers'
 import { isMoveEvent } from './worm'
 
 /**
@@ -39,8 +38,8 @@ export function replayMatches(record: MatchRecord): boolean {
 
 /**
  * Checks every special attack in a record against the rules, replaying the match to see the board
- * each one met: at most one per team, only after the team's 10th move, and every cell it fired a
- * new, in-area, non-rock cell. Returns one message per violation.
+ * each one met: only with a stored charge (one per POWER_RECHARGE_MOVES moves), and every cell it
+ * fired a new, in-area, non-rock cell. Returns one message per violation.
  */
 export function powerRecordErrors(record: MatchRecord): string[] {
   const errors: string[] = []
@@ -48,14 +47,11 @@ export function powerRecordErrors(record: MatchRecord): string[] {
     rocks: record.rocks,
     playerFaction: record.factions.player,
   })
-  const used: Record<Side, number> = { player: 0, ai: 0 }
   record.events.forEach((e, index) => {
     if (!isMoveEvent(e)) return
     const fail = (msg: string) => errors.push(`${e.by} ${msg} (event ${index})`)
     if (e.type === 'power') {
-      used[e.by]++
-      if (used[e.by] > 1) fail('used its special twice')
-      if (!powerUnlocked(state.moves[e.by])) fail(`used its special on move ${e.move}`)
+      if (state.charges[e.by] === 0) fail(`used its special with no charge on move ${e.move}`)
       if (e.move !== state.moves[e.by] + 1) fail(`special logged as move ${e.move}`)
       if (e.power !== powerOf(state, e.by)) fail(`used the other faction's special`)
       const area = powerArea(e.power, e.target)

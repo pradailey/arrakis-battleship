@@ -1,15 +1,17 @@
-import { inBounds } from './board'
+import { cellsOf, inBounds, isSunk } from './board'
 import type { FactionId } from './faction'
-import type { Coord, Orientation, Side } from './types'
+import type { Board, Coord, Orientation, Side } from './types'
 import { BOARD_SIZE } from './types'
 
-/** Each faction's one-time special attack. */
+/** Each faction's rechargeable special attack. */
 export type PowerId = 'thumper' | 'lasgun'
 /** Each faction's always-available weapon. */
 export type NormalWeaponId = 'maula' | 'artillery'
 
-/** A team's special unlocks once it has made this many moves (first usable on the next one). */
-export const POWER_UNLOCK_MOVES = 10
+/** A team earns one special charge on every this-many-th move it makes (7, 14, 21...). */
+export const POWER_RECHARGE_MOVES = 7
+/** The most special charges a team can store. A charge earned at the cap is lost. */
+export const POWER_MAX_CHARGES = 2
 export const THUMPER_RADIUS = 1
 export const LASGUN_LENGTH = 9
 
@@ -20,20 +22,37 @@ export type WeaponInfo = {
   readonly shot: string
   /** Log verb for a shot landing, e.g. "strikes". */
   readonly verb: string
+  /** One-line description for the weapon tooltip. */
+  readonly summary: string
 }
 
 export const NORMAL_WEAPONS: Readonly<Record<NormalWeaponId, WeaponInfo>> = {
-  maula: { name: 'Maula Pistol', shot: 'Maula dart', verb: 'strikes' },
-  artillery: { name: 'Harkonnen Artillery', shot: 'Artillery shell', verb: 'lands on' },
+  maula: {
+    name: 'Maula Pistol',
+    shot: 'Maula dart',
+    verb: 'strikes',
+    summary: 'A spring-fired dart at one cell of the enemy dunes.',
+  },
+  artillery: {
+    name: 'Harkonnen Artillery',
+    shot: 'Artillery shell',
+    verb: 'lands on',
+    summary: 'A heavy shell lobbed at one cell of the enemy dunes.',
+  },
 }
+
+/** The normal weapons' area, in the tooltip's words. */
+export const NORMAL_AREA = 'Single cell'
 
 export type PowerInfo = {
   readonly id: PowerId
   readonly name: string
   /** Banner text for the cinematic beat. */
   readonly banner: string
-  /** One-line rules summary for the weapon bar and How to Play. */
+  /** One-line rules summary for the weapon tooltip. */
   readonly summary: string
+  /** The area it strikes, in the tooltip's words. */
+  readonly area: string
 }
 
 export const POWERS: Readonly<Record<PowerId, PowerInfo>> = {
@@ -41,15 +60,15 @@ export const POWERS: Readonly<Record<PowerId, PowerInfo>> = {
     id: 'thumper',
     name: 'Thumper Strike',
     banner: 'THUMPER STRIKE',
-    summary:
-      'A worm erupts over a 3x3 area. It hits every ship there, on both boards, including yours.',
+    summary: 'A worm erupts under the enemy dunes and hits every enemy ship in the area.',
+    area: '3x3, clipped at the board edge',
   },
   lasgun: {
     id: 'lasgun',
     name: 'Lasgun Strike',
     banner: 'LASGUN STRIKE',
-    summary:
-      'A beam sweeps 9 cells of one row or column. It passes over boulders and only hits the enemy.',
+    summary: 'A beam sweeps one row or column and hits every enemy ship it crosses.',
+    area: '9x1 row or column, kept on the board',
   },
 }
 
@@ -66,15 +85,24 @@ export const FACTION_WEAPON: Readonly<Record<FactionId, NormalWeaponId>> = {
 /** Where a special attack is aimed. `orientation` only matters for the lasgun ('h' = row). */
 export type PowerTarget = { readonly coord: Coord; readonly orientation?: Orientation }
 
-/** Moves left before a team that has made `moves` moves can use its special (never below 0). */
-export const movesUntilPower = (moves: number): number => Math.max(0, POWER_UNLOCK_MOVES - moves)
+/** True if a team's `moves`-th move earns a charge (when that move is not itself a special). */
+export const chargeEarned = (moves: number): boolean =>
+  moves > 0 && moves % POWER_RECHARGE_MOVES === 0
 
-/** The locked special's tooltip. */
+/** Charges after earning one: capped at POWER_MAX_CHARGES. */
+export const addCharge = (charges: number): number => Math.min(POWER_MAX_CHARGES, charges + 1)
+
+/** Moves until a team that has made `moves` moves earns its next charge: 1 to POWER_RECHARGE_MOVES. */
+export const movesUntilCharge = (moves: number): number =>
+  POWER_RECHARGE_MOVES - (moves % POWER_RECHARGE_MOVES)
+
+/** The empty special's tooltip line, e.g. "Available in 3 moves". */
 export const lockTooltip = (movesLeft: number): string =>
   `Available in ${movesLeft} move${movesLeft === 1 ? '' : 's'}`
 
-/** True if a team that has made `moves` moves may use its special on its next move. */
-export const powerUnlocked = (moves: number): boolean => moves >= POWER_UNLOCK_MOVES
+/** The charged special's tooltip line, e.g. "2 charges ready (max 2)". */
+export const chargeTooltip = (charges: number): string =>
+  `${charges} charge${charges === 1 ? '' : 's'} ready (max ${POWER_MAX_CHARGES})`
 
 /** The 3x3 area centred on `center`, clipped at the board edge. Row-major order. */
 export function thumperArea(center: Coord): Coord[] {
@@ -108,8 +136,36 @@ export function powerArea(power: PowerId, target: PowerTarget): Coord[] {
     : lasgunLine(target.coord, target.orientation ?? 'h')
 }
 
-/** True if the power also damages the attacker's own fleet (the same cells on its own board). */
-export const hitsOwnFleet = (power: PowerId): boolean => power === 'thumper'
+/** Log, preview and tooltip text for a Thumper aimed so its area touches a sunken wreck. */
+export const WRECK_BLOCKED_TEXT = 'A sunken wreck blocks the worm'
+
+/** Cells of `board`'s sunk ships, as "r,c" keys. */
+function wreckKeys(board: Board): Set<string> {
+  const keys = new Set<string>()
+  for (const ship of board.ships) {
+    if (isSunk(board, ship)) for (const { r, c } of cellsOf(ship)) keys.add(`${r},${c}`)
+  }
+  return keys
+}
+
+const touchesWreck = (wrecks: ReadonlySet<string>, center: Coord): boolean =>
+  thumperArea(center).some(({ r, c }) => wrecks.has(`${r},${c}`))
+
+/**
+ * True if a Thumper centred on `center` may not be aimed there: its 3x3 area overlaps a cell of a
+ * ship already sunk on the attacked `board`, and some other centre on the board is clear of
+ * wrecks. When every centre touches a wreck, any centre is allowed (the wreck cells are already
+ * struck, so the strike skips them). The Lasgun is never blocked.
+ */
+export function wreckBlocks(power: PowerId, board: Board, target: PowerTarget): boolean {
+  if (power !== 'thumper') return false
+  const wrecks = wreckKeys(board)
+  if (wrecks.size === 0 || !touchesWreck(wrecks, target.coord)) return false
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) if (!touchesWreck(wrecks, { r, c })) return true
+  }
+  return false
+}
 
 /** True if `target` is shaped right for `power`: on the board, with a valid lasgun orientation. */
 export function validPowerTarget(power: PowerId, target: PowerTarget): boolean {
@@ -120,7 +176,7 @@ export function validPowerTarget(power: PowerId, target: PowerTarget): boolean {
   )
 }
 
-/** What a team's special did, kept in game state and the match record for stats and replay. */
+/** One use of a team's special, kept in game state and the match record for stats and replay. */
 export type PowerUsage = {
   readonly power: PowerId
   /** The team's move number (1-based) the special was used on. */
@@ -129,8 +185,25 @@ export type PowerUsage = {
   readonly target: PowerTarget
   /** New hits on the enemy fleet. */
   readonly hits: number
-  /** Hits on the user's own fleet (thumper only). */
-  readonly friendlyHits: number
 }
 
-export type PowerUsages = Readonly<Record<Side, PowerUsage | null>>
+/** Every use of each team's special, in order. */
+export type PowerUsages = Readonly<Record<Side, readonly PowerUsage[]>>
+/** Special charges each team has stored (0 to POWER_MAX_CHARGES). */
+export type PowerCharges = Readonly<Record<Side, number>>
+
+/** The tooltip lines for one weapon: name, one-line description, area and availability. */
+export function weaponTipLines(
+  faction: FactionId,
+  slot: 'normal' | 'special',
+  charges: number,
+  movesLeft: number,
+): { name: string; summary: string; area: string; status: string } {
+  if (slot === 'normal') {
+    const w = NORMAL_WEAPONS[FACTION_WEAPON[faction]]
+    return { name: w.name, summary: w.summary, area: NORMAL_AREA, status: 'Always ready' }
+  }
+  const p = POWERS[FACTION_POWER[faction]]
+  const status = charges > 0 ? chargeTooltip(charges) : lockTooltip(movesLeft)
+  return { name: p.name, summary: p.summary, area: p.area, status }
+}

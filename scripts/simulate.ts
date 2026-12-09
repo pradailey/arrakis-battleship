@@ -5,7 +5,8 @@ import type { FactionId } from '../src/game/faction'
 import { FACTIONS, oppositeFaction } from '../src/game/faction'
 import {
   MAX_CLUSTER,
-  POWER_UNLOCK_MOVES,
+  POWER_MAX_CHARGES,
+  POWER_RECHARGE_MOVES,
   powerRecordErrors,
   replayMatches,
   ROCK_COUNT,
@@ -39,7 +40,9 @@ let wormSkips = 0
 let wormFinishes = 0
 const powersUsed: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
 const powerHits: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
-const friendlyHits: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
+/** Matches in which a team fired its special more than once, i.e. used a recharged charge. */
+let recharged = 0
+let mostUses = 0
 let earliestPower = Infinity
 /** Fremen-AI vs Harkonnen-AI at equal difficulty, both seatings: wins per faction. */
 const balance: Record<Difficulty, Record<FactionId | 'draw', number>> = {
@@ -85,6 +88,7 @@ for (const [a, b] of pairs) {
         if (powerErrors <= 3) console.error(`Seed ${seed}: ${misuse.join('; ')}`)
       }
       if (!replayMatches(res.match)) badReplays++
+      const uses: Record<Side, number> = { player: 0, ai: 0 }
       for (const e of res.match.events) {
         if (e.type === 'worm-strike') {
           strikes[e.by]++
@@ -96,10 +100,12 @@ for (const [a, b] of pairs) {
           const f = factionOf(e.by)
           powersUsed[f]++
           powerHits[f] += e.shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
-          friendlyHits[f] += e.friendly.length
+          uses[e.by]++
           earliestPower = Math.min(earliestPower, e.move)
         }
       }
+      if (uses.player > 1 || uses.ai > 1) recharged++
+      mostUses = Math.max(mostUses, uses.player, uses.ai)
       if (res.winner && res.match.events.at(-1)?.type === 'worm-strike') wormFinishes++
     }
   }
@@ -121,10 +127,12 @@ console.log(
 )
 for (const f of FACTIONS) {
   console.log(
-    `Specials (${f}): used ${powersUsed[f]} times, ${(powerHits[f] / Math.max(1, powersUsed[f])).toFixed(2)} hits per use, ${friendlyHits[f]} own cells hit`,
+    `Specials (${f}): used ${powersUsed[f]} times, ${(powerHits[f] / Math.max(1, powersUsed[f])).toFixed(2)} hits per use`,
   )
 }
-console.log(`Earliest special: move ${earliestPower} (allowed from ${POWER_UNLOCK_MOVES + 1})`)
+console.log(
+  `Earliest special: move ${earliestPower} (allowed from ${POWER_RECHARGE_MOVES + 1}), recharged specials used in ${recharged} games, at most ${mostUses} uses by one team (one charge per ${POWER_RECHARGE_MOVES} moves, up to ${POWER_MAX_CHARGES} stored)`,
+)
 let unbalanced = false
 for (const d of ['easy', 'hard'] as const) {
   const { fremen, harkonnen, draw } = balance[d]
@@ -148,7 +156,8 @@ if (
   powerErrors > 0 ||
   badReplays > 0 ||
   unbalanced ||
-  earliestPower <= POWER_UNLOCK_MOVES ||
+  earliestPower <= POWER_RECHARGE_MOVES ||
+  recharged === 0 ||
   powersUsed.fremen === 0 ||
   powersUsed.harkonnen === 0 ||
   strikes.player === 0 ||

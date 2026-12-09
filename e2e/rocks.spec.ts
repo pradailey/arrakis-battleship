@@ -89,7 +89,7 @@ async function expectAiAvoidsBoulders(page: Page, url: string) {
   await yourTurn()
   const log = await page.locator('.log__list li').allInnerTexts()
   const aiShots = log.map((l) => ENEMY_SHOT.exec(l)?.[1]).filter((c) => c !== undefined)
-  // The AI's 11th move may be its special, which passes over boulders by rule.
+  // From its 8th move the AI may fire its special, which passes over boulders by rule.
   const aiSpecials = log.filter((l) => /^Enemy (thumper|lasgun) /.test(l)).length
   expect(aiShots.length + aiSpecials).toBeGreaterThanOrEqual(12)
   expect(aiShots.filter((c) => rocks.has(c))).toEqual([])

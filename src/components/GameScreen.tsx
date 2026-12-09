@@ -8,11 +8,13 @@ import {
   coordLabel,
   describeEvent,
   isRock,
-  movesUntilPower,
+  movesUntilCharge,
   movesUntilStrike,
   powerArea,
   powerOf,
   POWERS,
+  WRECK_BLOCKED_TEXT,
+  wreckBlocks,
   shipAt,
 } from '../game'
 import type { FactionId } from '../game/faction'
@@ -58,8 +60,15 @@ type Props = {
 const keyOf = ({ r, c }: Coord) => `${r},${c}`
 const shipClass = (ship: PlacedShip) => `ship--${ship.id.replace(/-[ab]$/, '')}`
 
-/** The special's preview over a cell: its name, or null when the cell is outside the area. */
-type Aim = { readonly area: ReadonlySet<string>; readonly name: string } | null
+/**
+ * The special's preview over a cell: its area and name, and whether a sunken wreck blocks it.
+ * Null when no special is being aimed.
+ */
+type Aim = {
+  readonly area: ReadonlySet<string>
+  readonly name: string
+  readonly blocked?: boolean
+} | null
 
 function cellInfo(
   board: Board,
@@ -105,8 +114,8 @@ function cellInfo(
   if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
   if (!own && !struck) classes.push('cell--target')
   if (aim?.area.has(keyOf(coord))) {
-    classes.push('cell--aim')
-    state += `, in the ${aim.name} area`
+    classes.push(aim.blocked ? 'cell--aim cell--aim-blocked' : 'cell--aim')
+    state += aim.blocked ? `, ${WRECK_BLOCKED_TEXT}` : `, in the ${aim.name} area`
   }
   return {
     className: classes.join(' '),
@@ -204,8 +213,8 @@ export function GameScreen(props: Props) {
   const pointerType = useRef('mouse')
   const power = powerOf(state, 'player')
   const powerName = POWERS[power].name
-  const movesLeft = movesUntilPower(state.moves.player)
-  const spent = state.powers.player !== null
+  const movesLeft = movesUntilCharge(state.moves.player)
+  const charges = state.charges.player
   const special = canFire && choice.turn === turn && choice.slot === 'special'
   const armedAt = special && armed?.turn === turn ? armed.coord : null
   const aimAt = special ? (armedAt ?? hover) : null
@@ -216,13 +225,15 @@ export function GameScreen(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [aimAt?.r, aimAt?.c, power, orientation],
   )
-  const enemyAim: Aim = special ? { area: aimArea ?? new Set(), name: powerName } : null
-  const ownAim: Aim =
-    special && power === 'thumper' && aimArea ? { area: aimArea, name: powerName } : null
+  const aimBlocked = aimAt !== null && wreckBlocks(power, state.ai, targetAt(aimAt))
+  // Specials only ever strike the enemy dunes, so only that board shows the preview.
+  const enemyAim: Aim = special
+    ? { area: aimArea ?? new Set(), name: powerName, blocked: aimBlocked }
+    : null
 
   const selectWeapon = (slot: WeaponSlot) => {
     if (!canFire) return
-    if (slot === 'special' && (movesLeft > 0 || spent)) {
+    if (slot === 'special' && charges === 0) {
       setTipPing((n) => n + 1)
       return
     }
@@ -243,7 +254,7 @@ export function GameScreen(props: Props) {
     if (touch) setArmed({ turn, coord })
     else confirmPower(coord)
   }
-  const onUnlocked = useCallback(() => audio.play('powerUnlocked'), [])
+  const onCharged = useCallback(() => audio.play('powerUnlocked'), [])
 
   // 1 and 2 pick a weapon, R turns the lasgun, Escape cancels the special.
   const keys = useRef({ selectWeapon, special, power })
@@ -388,16 +399,17 @@ export function GameScreen(props: Props) {
             <WeaponBar
               faction={factions.player}
               selected={special ? 'special' : 'normal'}
+              charges={charges}
               movesLeft={movesLeft}
-              spent={spent}
               disabled={!canFire}
               orientation={orientation}
-              confirmLabel={armedAt ? `Confirm at ${coordLabel(armedAt)}` : null}
+              confirmLabel={armedAt && !aimBlocked ? `Confirm at ${coordLabel(armedAt)}` : null}
+              aimHint={aimBlocked ? WRECK_BLOCKED_TEXT : null}
               onSelect={selectWeapon}
               onRotate={() => setOrientation((o) => (o === 'h' ? 'v' : 'h'))}
               onConfirm={() => armedAt && confirmPower(armedAt)}
               tooltipPing={tipPing}
-              onUnlocked={onUnlocked}
+              onCharged={onCharged}
             />
           </div>
           <section
@@ -435,7 +447,6 @@ export function GameScreen(props: Props) {
                   lastAiShot,
                   pendingOn('player', c),
                   revealedPlayerIds,
-                  ownAim,
                 )
               }
             />

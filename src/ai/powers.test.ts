@@ -3,19 +3,22 @@ import type { CellView, GameState, PlacedShip } from '../game'
 import {
   createRng,
   newGame,
-  POWER_UNLOCK_MOVES,
+  POWER_MAX_CHARGES,
+  POWER_RECHARGE_MOVES,
   powerArea,
   powerRecordErrors,
   replayMatches,
+  thumperArea,
+  wreckBlocks,
 } from '../game'
 import type { FactionId } from '../game/faction'
 import type { ScoredTarget } from './powers'
 import {
   bestPowerTarget,
   chooseAiMove,
-  FRIENDLY_MARGIN,
-  friendlyLoss,
+  holdWastesCharge,
   isUsefulTarget,
+  legalPowerTargets,
   randomPowerTarget,
   shipHeatmap,
 } from './powers'
@@ -32,14 +35,23 @@ const ship = (id: string, size: number, r: number, c: number, o: 'h' | 'v' = 'h'
   orientation: o,
 })
 
-/** The AI side ('ai') plays `faction`'s opposite; moves per team fast-forwarded. */
-function setup(faction: FactionId, moves: number, aiShips: PlacedShip[] = [ship('a1', 2, 0, 0)]) {
+/**
+ * The AI side ('ai') plays `faction`'s opposite; moves per team fast-forwarded and each team
+ * holding `charges` special charges.
+ */
+function setup(
+  faction: FactionId,
+  moves: number,
+  aiShips: PlacedShip[] = [ship('a1', 2, 0, 0)],
+  charges = 1,
+) {
   const player = [ship('p1', 3, 9, 0), ship('p2', 2, 5, 5)]
   const s = newGame(player, 3, { rocks: [], playerFaction: faction })
   const state: GameState = {
     ...s,
     ai: { ...s.ai, ships: aiShips },
     moves: { player: moves, ai: moves },
+    charges: { player: charges, ai: charges },
     match: { ...s.match, fleets: { player, ai: aiShips } },
   }
   return state
@@ -79,35 +91,52 @@ describe('probability heatmap', () => {
 })
 
 describe('power target choice', () => {
-  const scored = (gain: number, friendly: number, r: number): ScoredTarget => ({
+  const scored = (gain: number, r: number): ScoredTarget => ({
     target: { coord: { r, c: 0 } },
     gain,
-    friendly,
   })
 
-  it('Hard avoids an area over its own ships unless the gain is clearly higher', () => {
-    const clean = scored(2, 0, 1)
-    expect(bestPowerTarget([clean, scored(2.5, 1, 2)])).toBe(clean)
-    const worthIt = scored(2 + 1 + FRIENDLY_MARGIN + 0.1, 1, 3)
-    expect(bestPowerTarget([clean, worthIt])).toBe(worthIt)
+  it('Hard takes the highest expected gain, with no own-ship check (no friendly fire)', () => {
+    const top = scored(2.5, 2)
+    expect(bestPowerTarget([scored(2, 1), top, scored(1, 3)])).toBe(top)
+    expect(bestPowerTarget([])).toBeNull()
   })
 
-  it('counts only afloat own cells as friendly loss, and none for the lasgun', () => {
-    const s = setup('fremen', 0)
-    expect(friendlyLoss(s.player, 'thumper', { coord: { r: 9, c: 1 } })).toBe(3)
-    expect(friendlyLoss(s.player, 'lasgun', { coord: { r: 9, c: 1 }, orientation: 'h' })).toBe(0)
-  })
-
-  it('Easy picks a useful target and keeps its thumper off its own ships', () => {
-    const s = setup('harkonnen', POWER_UNLOCK_MOVES)
+  it('Easy picks a useful full-area target, even one over its own ships', () => {
+    const s = setup('harkonnen', 10)
     const view = blankView()
-    for (let seed = 0; seed < 50; seed++) {
-      const t = randomPowerTarget(view, s.ai, 'thumper', createRng(seed))
+    let overOwn = 0
+    for (let seed = 0; seed < 200; seed++) {
+      const t = randomPowerTarget(view, s.player, 'thumper', createRng(seed))
       if (!t) throw new Error('no target')
       expect(isUsefulTarget(view, 'thumper', t)).toBe(true)
       expect(powerArea('thumper', t)).toHaveLength(9)
-      expect(friendlyLoss(s.ai, 'thumper', t)).toBe(0)
+      const area = thumperArea(t.coord)
+      if (area.some((c) => c.r === 0 && c.c === 0)) overOwn++
     }
+    // Its own ship a1 at A1 lies under some full areas: they are no longer avoided.
+    expect(overOwn).toBeGreaterThan(0)
+  })
+
+  it('never aims a thumper over a sunken wreck while a clear centre exists', () => {
+    const s = setup('harkonnen', 10)
+    // The Fremen AI attacks the user's board, where p2 (F6-G6) is sunk.
+    const struck = s.player.struck.map((row) => [...row])
+    struck[5]![5] = true
+    struck[5]![6] = true
+    const player = { ...s.player, struck }
+    const view = blankView()
+    view[5]![5] = 'sunk'
+    view[5]![6] = 'sunk'
+    const legal = legalPowerTargets(view, player, 'thumper')
+    expect(legal.length).toBeGreaterThan(0)
+    for (const t of legal) expect(wreckBlocks('thumper', player, t)).toBe(false)
+    for (let seed = 0; seed < 50; seed++) {
+      const t = randomPowerTarget(view, player, 'thumper', createRng(seed))
+      expect(t && wreckBlocks('thumper', player, t)).toBe(false)
+    }
+    const move = chooseAiMove({ ...s, player }, 'ai', 'hard', createRng(1))
+    if (move.kind === 'power') expect(wreckBlocks('thumper', player, move.target)).toBe(false)
   })
 
   it('returns no target when every cell has been fired at', () => {
@@ -119,42 +148,44 @@ describe('power target choice', () => {
 describe('AI special timing', () => {
   for (const difficulty of ['easy', 'hard'] as const) {
     for (const faction of ['fremen', 'harkonnen'] as const) {
-      it(`${difficulty} ${faction}: never fires the special before its 11th move`, () => {
-        for (let moves = 0; moves < POWER_UNLOCK_MOVES; moves++) {
-          const move = chooseAiMove(setup(faction, moves), 'player', difficulty, createRng(moves))
-          expect(move.kind).toBe('shot')
+      it(`${difficulty} ${faction}: never fires the special without a charge`, () => {
+        for (let moves = 0; moves < 3 * POWER_RECHARGE_MOVES; moves++) {
+          const s = setup(faction, moves, undefined, 0)
+          expect(chooseAiMove(s, 'player', difficulty, createRng(moves)).kind).toBe('shot')
+          expect(chooseAiMove(s, 'ai', difficulty, createRng(moves)).kind).toBe('shot')
         }
       })
     }
   }
 
-  it('Easy fires the special on its 11th move', () => {
-    const move = chooseAiMove(setup('fremen', POWER_UNLOCK_MOVES), 'ai', 'easy', createRng(2))
-    expect(move.kind).toBe('power')
+  it('Easy fires as soon as it holds a charge, at a random target', () => {
+    const targets = new Set<string>()
+    for (let seed = 0; seed < 20; seed++) {
+      const move = chooseAiMove(
+        setup('fremen', POWER_RECHARGE_MOVES),
+        'ai',
+        'easy',
+        createRng(seed),
+      )
+      if (move.kind !== 'power') throw new Error('expected the special')
+      targets.add(`${move.target.coord.r},${move.target.coord.c},${move.target.orientation}`)
+    }
+    expect(targets.size).toBeGreaterThan(5)
   })
 
-  it('never fires a spent special', () => {
-    const s = setup('fremen', 12)
-    const spent: GameState = {
-      ...s,
-      powers: {
-        ...s.powers,
-        ai: {
-          power: 'lasgun',
-          move: 11,
-          round: 11,
-          target: { coord: { r: 0, c: 0 }, orientation: 'h' },
-          hits: 0,
-          friendlyHits: 0,
-        },
-      },
-    }
-    for (const difficulty of ['easy', 'hard'] as const)
-      expect(chooseAiMove(spent, 'ai', difficulty, createRng(4)).kind).toBe('shot')
+  it('Hard holds a charge for a good target, but fires rather than waste a charge at the cap', () => {
+    // Open sea: no target reaches HARD_MIN_GAIN, so one charge is held.
+    const s = setup('fremen', POWER_RECHARGE_MOVES)
+    expect(chooseAiMove(s, 'ai', 'hard', createRng(1)).kind).toBe('shot')
+    // Two stored and the next move earns a third: Hard fires its best target.
+    const full = setup('fremen', 2 * POWER_RECHARGE_MOVES + 6, undefined, POWER_MAX_CHARGES)
+    expect(holdWastesCharge(full, 'ai')).toBe(true)
+    expect(chooseAiMove(full, 'ai', 'hard', createRng(1)).kind).toBe('power')
+    expect(holdWastesCharge(setup('fremen', 20, undefined, 1), 'ai')).toBe(false)
   })
 
   it('Hard sweeps the lasgun along a known hit line', () => {
-    const s = setup('fremen', POWER_UNLOCK_MOVES, [ship('a1', 5, 3, 2)])
+    const s = setup('fremen', POWER_RECHARGE_MOVES, [ship('a1', 5, 3, 2)])
     // The Harkonnen AI has already hit two cells of the 5-ship on row 3.
     const player = s.player
     const struck = player.struck.map((row) => [...row])
@@ -178,19 +209,22 @@ describe('AI special timing', () => {
 describe('AI specials in simulated matches', () => {
   for (const difficulty of ['easy', 'hard'] as const) {
     for (const faction of ['fremen', 'harkonnen'] as const) {
-      it(`${difficulty} ${faction}: legal, at most once per team, and replayable`, () => {
-        let used = 0
+      it(`${difficulty} ${faction}: legal, within its charges, recharged, and replayable`, () => {
+        let repeated = 0
         for (let seed = 0; seed < 25; seed++) {
           const res = simulateGame(seed, difficulty, difficulty, faction)
           expect(res.illegalMoves).toBe(0)
           expect(powerRecordErrors(res.match)).toEqual([])
           expect(replayMatches(res.match)).toBe(true)
           const powers = res.match.events.filter((e) => e.type === 'power')
-          for (const side of ['player', 'ai'] as const)
-            expect(powers.filter((e) => e.by === side).length).toBeLessThanOrEqual(1)
-          used += powers.length
+          for (const side of ['player', 'ai'] as const) {
+            const moves = powers.filter((e) => e.by === side).map((e) => e.move)
+            // The n-th use needs n charges, and the n-th charge comes on move 7n at the earliest.
+            moves.forEach((m, i) => expect(m).toBeGreaterThan((i + 1) * POWER_RECHARGE_MOVES))
+            if (moves.length > 1) repeated++
+          }
         }
-        expect(used).toBeGreaterThan(25)
+        expect(repeated).toBeGreaterThan(10)
       })
     }
   }

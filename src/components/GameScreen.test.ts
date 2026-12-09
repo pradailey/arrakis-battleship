@@ -47,12 +47,12 @@ describe('GameScreen layout markup', () => {
     ['fremen', 'Maula Pistol', 'Thumper Strike'],
     ['harkonnen', 'Harkonnen Artillery', 'Lasgun Strike'],
   ] as const)(
-    'arms %s with its own weapons, the special locked for 10 moves',
+    'arms %s with its own weapons, the special locked for 7 moves',
     (faction, normal, power) => {
       const html = render(faction)
       expect(html).toContain(normal)
       expect(html).toContain(power)
-      expect(html).toContain('Available in 10 moves')
+      expect(html).toContain('Available in 7 moves')
     },
   )
 

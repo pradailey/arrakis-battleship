@@ -372,15 +372,50 @@
   font-size: 0.75rem;
 }
 
-.weapon__spent {
-  flex: none;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+/* Name over charge count, so a long name never runs into the pips on a narrow bar. */
+.weapon__label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
-/* Locked or spent: reduced contrast and no glow, but still focusable for the tooltip. */
+.weapon__charges {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.weapon__pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.weapon__pip {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.weapon__pip--full {
+  background: currentColor;
+}
+
+.weapon__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* No charge: reduced contrast and no glow, but still focusable for the tooltip. */
 .weapon--locked {
   opacity: 0.5;
   filter: grayscale(0.8);
@@ -393,7 +428,35 @@
   border-color: var(--theme-border, var(--panel-border));
 }
 
-/* The special has just unlocked. */
+/* A charge is ready: a thick double border plus the pip count, so it never relies on colour. */
+.weapon--charged {
+  border-style: double;
+  border-width: 4px;
+  border-color: var(--theme-accent-strong, var(--gold));
+  padding: 0.2rem 0.4rem;
+}
+
+/* A soft ~2 s glow while a charge waits; hover, selection and the disabled bar stop it. */
+.weapon--pulse {
+  animation: weapon-pulse 2s ease-in-out infinite;
+}
+
+.weapon--pulse:hover,
+.weapon--pulse:focus-visible {
+  animation: none;
+}
+
+@keyframes weapon-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 10px 2px var(--theme-accent-glow, rgb(255 160 70 / 40%));
+  }
+}
+
+/* A charge has just been earned. */
 .weapon--fresh {
   animation: weapon-unlocked 0.8s ease-in-out 2;
 }
@@ -405,18 +468,21 @@
   }
 }
 
-.weapon__tip {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 8;
+/* Weapon tooltips live in a portal on <body>, above the boards, animation layers and overlays. */
+.weapon-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  display: grid;
+  gap: 0.15rem;
   width: max-content;
-  max-width: min(260px, calc(100vw - 2rem));
-  padding: 0.35rem 0.6rem;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 0.45rem 0.65rem;
   border-radius: 8px;
   background: #1a0e06;
-  border: 1px solid var(--theme-accent, var(--amber));
+  border: 1px solid var(--theme-accent, #e0a050);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 55%);
   color: #f6e7c8;
   font-size: 0.8rem;
   line-height: 1.3;
@@ -426,19 +492,21 @@
   transition: opacity 0.12s ease;
 }
 
-/* The special sits on the right of the bar: anchor its tooltip to that edge so it never
-   overhangs the screen. */
-.weapon__wrap--special .weapon__tip {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
-.weapon__wrap:hover .weapon__tip,
-.weapon--special:focus-visible + .weapon__tip,
-.weapon__tip--shown {
+.weapon-tip--shown {
   opacity: 1;
   visibility: visible;
+}
+
+.weapon-tip__name {
+  color: #f2c879;
+}
+
+.weapon-tip__area {
+  opacity: 0.85;
+}
+
+.weapon-tip__status {
+  font-weight: 700;
 }
 
 .weapon-bar--disabled .weapon {
@@ -477,18 +545,36 @@
   background-color: color-mix(in srgb, var(--theme-accent, #c87a2a) 30%, transparent);
 }
 
-.grid-wrap--own .cell.cell--aim {
-  box-shadow: inset 0 0 0 2px #f2c879;
+.cell.cell--aim.cell--aim-blocked {
+  box-shadow: inset 0 0 0 2px #d9534f;
+  background-color: rgb(120 30 20 / 35%);
   background-image: repeating-linear-gradient(
-    45deg,
-    rgb(242 200 121 / 35%) 0 4px,
-    transparent 4px 8px
+    -45deg,
+    rgb(217 83 79 / 45%) 0 3px,
+    transparent 3px 7px
   );
+  cursor: not-allowed;
+}
+
+.weapon-bar__hint--blocked {
+  color: #ffb4a8;
+  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .weapon--fresh {
     animation: none;
     box-shadow: 0 0 12px var(--theme-accent-glow, rgb(255 160 70 / 80%));
+  }
+
+  /* No pulse: the charged state keeps a static highlight border instead. */
+  .weapon--pulse {
+    animation: none;
+    outline: 2px solid var(--theme-accent-strong, var(--gold));
+    outline-offset: 2px;
+  }
+
+  .weapon-tip {
+    transition: none;
   }
 }

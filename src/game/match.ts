@@ -23,7 +23,8 @@ export type MatchEvent =
   | { type: 'worm-skip'; round: number; by: Side; target: Side; warned: readonly Coord[] | null }
   /**
    * Team `by`'s special on its `move`-th move. `shots` are the new cells fired on the attacked
-   * board, `friendly` the user's own ship cells hit. It follows the worm strike the move earned.
+   * board (specials never touch the attacker's own board). It follows the worm strike the move
+   * earned.
    */
   | {
       type: 'power'
@@ -33,7 +34,6 @@ export type MatchEvent =
       target: PowerTarget
       move: number
       shots: readonly { coord: Coord; result: ShotResult }[]
-      friendly: readonly { coord: Coord }[]
       landed: boolean
     }
 

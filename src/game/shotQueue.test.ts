@@ -442,7 +442,6 @@ describe('turnLabel', () => {
       center: { r: 4, c: 4 },
       area: [{ r: 4, c: 4 }],
       shots: [{ r: 4, c: 4 }],
-      friendly: [],
       sinks: false,
       landed: true,
       phase: 'cinematic',

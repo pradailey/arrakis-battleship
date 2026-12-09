@@ -50,7 +50,7 @@ describe('match stats', () => {
       fleetSize: 2,
       enemyFleetSize: 2,
       turns: 0,
-      power: { id: 'thumper', used: false, move: null, hits: 0, friendlyHits: 0 },
+      power: { id: 'thumper', used: false, uses: 0, move: null, hits: 0 },
     })
   })
 

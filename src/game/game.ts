@@ -3,14 +3,15 @@ import { FLEET } from './fleet'
 import { DEFAULT_FACTION, matchFactions } from './faction'
 import type { FactionId } from './faction'
 import type { MatchEvent, MatchRecord } from './match'
-import type { NormalWeaponId, PowerId, PowerTarget, PowerUsages } from './powers'
+import type { NormalWeaponId, PowerCharges, PowerId, PowerTarget, PowerUsages } from './powers'
 import {
+  addCharge,
+  chargeEarned,
   FACTION_POWER,
   FACTION_WEAPON,
-  hitsOwnFleet,
   powerArea,
-  powerUnlocked,
   validPowerTarget,
+  wreckBlocks,
 } from './powers'
 import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
@@ -32,9 +33,9 @@ export type GameEvent =
       weapon?: NormalWeaponId
     }
   /**
-   * Team `by`'s one-time special. `shots` are the new cells it fired on the board it attacks
-   * (rocks and already-struck cells are skipped); `friendly` are its own ship cells the thumper's
-   * worm took. `landed` is false when the worm strike earned by the same move ended the match first.
+   * Team `by`'s special. `shots` are the new cells it fired on the board it attacks (rocks and
+   * already-struck cells are skipped); it never touches the attacker's own board. `landed` is
+   * false when the worm strike earned by the same move ended the match first.
    */
   | {
       type: 'power'
@@ -43,7 +44,6 @@ export type GameEvent =
       target: PowerTarget
       area: Coord[]
       shots: { coord: Coord; result: ShotResult; ship?: PlacedShip }[]
-      friendly: { coord: Coord; ship: PlacedShip }[]
       sunk: { side: Side; ship: PlacedShip }[]
       landed: boolean
     }
@@ -82,8 +82,10 @@ export type GameState = {
   readonly moves: MoveCounts
   /** Worm sign on each board: the line the next strike on that board will hit, or null. */
   readonly wormSign: Readonly<Record<Side, readonly Coord[] | null>>
-  /** Each team's one-time special, once used. */
+  /** Every use of each team's special. */
   readonly powers: PowerUsages
+  /** Special charges each team has stored: one per POWER_RECHARGE_MOVES moves, capped. */
+  readonly charges: PowerCharges
   readonly winner: Winner | null
   readonly events: readonly GameEvent[]
   /** Replay data: seed, rocks, fleets and the ordered shot/worm log. */
@@ -139,7 +141,8 @@ export function newGame(
     rngState: rng.state,
     moves: { player: 0, ai: 0 },
     wormSign: { player: null, ai: null },
-    powers: { player: null, ai: null },
+    powers: { player: [], ai: [] },
+    charges: { player: 0, ai: 0 },
     winner: null,
     events: [],
     match: {
@@ -164,9 +167,8 @@ function toMatchEvent(event: GameEvent, round: number, state: GameState): MatchE
         by: event.by,
         power: event.power,
         target: event.target,
-        move: state.powers[event.by]?.move ?? state.moves[event.by],
+        move: state.powers[event.by].at(-1)?.move ?? state.moves[event.by],
         shots: event.shots.map(({ coord, result }) => ({ coord, result })),
-        friendly: event.friendly.map(({ coord }) => ({ coord })),
         landed: event.landed,
       }
     case 'worm-warning':
@@ -333,7 +335,7 @@ export function shotMove(coord: Coord): Move {
       if (!outcome.ok) throw new Error(`shot became illegal: ${outcome.reason}`)
       const weapon = FACTION_WEAPON[state.match.factions[by]]
       events.push({ type: 'shot', by, coord, result: outcome.result, ship: outcome.ship, weapon })
-      return withBoard(state, target, outcome.board)
+      return earnCharge(withBoard(state, target, outcome.board), by)
     },
   }
 }
@@ -348,40 +350,46 @@ export const aiFire = (state: GameState, coord: Coord): StepResult =>
 export const powerOf = (state: GameState, side: Side): PowerId =>
   FACTION_POWER[state.match.factions[side]]
 
-/** Why `side` cannot use its special now, or null if it can (turn order aside). */
+/**
+ * Adds the charge `side`'s latest move earned, if it was a POWER_RECHARGE_MOVES-th move (capped at
+ * POWER_MAX_CHARGES). Only shots call this: the move that spends a charge never earns one.
+ */
+export function earnCharge(state: GameState, side: Side): GameState {
+  if (!chargeEarned(state.moves[side])) return state
+  return { ...state, charges: { ...state.charges, [side]: addCharge(state.charges[side]) } }
+}
+
+/** Why `side` cannot use its special now, or null if it can (turn order and aim aside). */
 export function powerBlocked(state: GameState, side: Side): InvalidReason | null {
-  if (state.powers[side]) return 'power-spent'
-  if (!powerUnlocked(state.moves[side])) return 'power-locked'
-  return null
+  return state.charges[side] > 0 ? null : 'power-locked'
 }
 
 /**
- * A team's one-time special attack, aimed at `target` on the board it attacks. It counts as a
- * move and resolves after any worm strike the same move earns. Rocks and cells already fired on
- * are skipped; every other cell in the area is fired on like a shot. The thumper's worm also takes
- * the attacker's own ship cells under the same area of its own board.
+ * A team's special attack, aimed at `target` on the board it attacks. It spends one charge, counts
+ * as a move and resolves after any worm strike the same move earns. Rocks and cells already fired
+ * on are skipped; every other cell in the area is fired on like a shot. It only ever damages the
+ * enemy fleet. A Thumper may not be aimed so its area touches a sunken wreck (see wreckBlocks).
  */
 export function powerMove(target: PowerTarget): Move {
-  const used = (state: GameState, by: Side, hits: number, friendlyHits: number): GameState => ({
+  const used = (state: GameState, by: Side, hits: number): GameState => ({
     ...state,
+    charges: { ...state.charges, [by]: state.charges[by] - 1 },
     powers: {
       ...state.powers,
-      [by]: {
-        power: powerOf(state, by),
-        move: state.moves[by],
-        round: state.round,
-        target,
-        hits,
-        friendlyHits,
-      },
+      [by]: [
+        ...state.powers[by],
+        { power: powerOf(state, by), move: state.moves[by], round: state.round, target, hits },
+      ],
     },
   })
   return {
     order: 'after-worm',
     check: (state, by) => {
-      if (!validPowerTarget(powerOf(state, by), target)) return 'out-of-bounds'
-      // `state` has not counted this move yet, so the 11th move sees 10 made.
-      return powerBlocked(state, by)
+      const power = powerOf(state, by)
+      if (!validPowerTarget(power, target)) return 'out-of-bounds'
+      const blocked = powerBlocked(state, by)
+      if (blocked) return blocked
+      return wreckBlocks(power, boardOf(state, opponent(by)), target) ? 'wreck-blocked' : null
     },
     resolve: (state, by, events) => {
       const power = powerOf(state, by)
@@ -400,33 +408,15 @@ export function powerMove(target: PowerTarget): Move {
       const sunk = before.ships
         .filter((s) => !isSunk(before, s) && isSunk(enemy, s))
         .map((ship) => ({ side: enemySide, ship }))
-      let next = withBoard(state, enemySide, enemy)
-      let friendly: Extract<GameEvent, { type: 'power' }>['friendly'] = []
-      if (hitsOwnFleet(power)) {
-        const own = applyWorm(boardOf(next, by), area)
-        friendly = own.hits
-        sunk.push(...own.sunk.map((ship) => ({ side: by, ship })))
-        next = withBoard(next, by, own.board)
-      }
       const hits = shots.filter((s) => s.result === 'hit' || s.result === 'sunk').length
-      events.push({ type: 'power', by, power, target, area, shots, friendly, sunk, landed: true })
-      return used(next, by, hits, friendly.length)
+      events.push({ type: 'power', by, power, target, area, shots, sunk, landed: true })
+      return used(withBoard(state, enemySide, enemy), by, hits)
     },
     skip: (state, by, events) => {
       const power = powerOf(state, by)
       const area = powerArea(power, target)
-      events.push({
-        type: 'power',
-        by,
-        power,
-        target,
-        area,
-        shots: [],
-        friendly: [],
-        sunk: [],
-        landed: false,
-      })
-      return used(state, by, 0, 0)
+      events.push({ type: 'power', by, power, target, area, shots: [], sunk: [], landed: false })
+      return used(state, by, 0)
     },
   }
 }
