@@ -8,7 +8,6 @@ import type { ConnIntent, Effect, RoomSnapshot } from './room'
 
 export type Env = ConfigEnv & { ROOMS: DurableObjectNamespace<GameRoom> }
 
-
 type Attachment = { connId: string; intent: ConnIntent; seat: Seat | null }
 
 const STORAGE_KEY = 'room'
@@ -33,10 +32,12 @@ export class GameRoom extends DurableObject<Env> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket upgrade', { status: 426 })
     }
-    const intent: ConnIntent = request.headers.get(ROOM_INTENT_HEADER) === 'create' ? 'create' : 'join'
+    const intent: ConnIntent =
+      request.headers.get(ROOM_INTENT_HEADER) === 'create' ? 'create' : 'join'
     if (intent === 'create') {
       const code = request.headers.get(ROOM_CODE_HEADER) ?? ''
-      if (!this.engine.reserve(code, Date.now())) return new Response('Room code in use', { status: 409 })
+      if (!this.engine.reserve(code, Date.now()))
+        return new Response('Room code in use', { status: 409 })
       await this.persist()
     }
     const pair = new WebSocketPair()

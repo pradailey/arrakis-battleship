@@ -868,7 +868,9 @@ describe('room-closed message and socket URLs (server additions)', () => {
       expect(parseServerMessage({ type: 'room-closed', reason }).success).toBe(true)
     }
     expect(parseServerMessage({ type: 'room-closed', reason: 'bored' }).success).toBe(false)
-    expect(parseServerMessage({ type: 'room-closed', reason: 'expired', extra: 1 }).success).toBe(false)
+    expect(parseServerMessage({ type: 'room-closed', reason: 'expired', extra: 1 }).success).toBe(
+      false,
+    )
   })
 
   it('builds create and join socket URLs from a server base URL', async () => {

@@ -1,6 +1,10 @@
 import { createRng } from '../../src/game/rng'
 import type { Rng } from '../../src/game/rng'
-import { MAX_CONSECUTIVE_SKIPS, PROTOCOL_VERSION, parseServerMessage } from '../../src/shared/protocol'
+import {
+  MAX_CONSECUTIVE_SKIPS,
+  PROTOCOL_VERSION,
+  parseServerMessage,
+} from '../../src/shared/protocol'
 import type { GameOverPayload, ProtocolCoord, Seat, ServerMessage } from '../../src/shared/protocol'
 import type { RoomDeps } from '../src/room'
 import { Table, currentTurn, startMatch } from './harness'
@@ -37,12 +41,15 @@ export function checkInvariants(t: Table): void {
     const g = s.game
     if (!g) throw new Error('battle without a game')
     if (g.phase === 'over') throw new Error('room in battle but the game is over')
-    if (s.turnDeadline === null || s.turnDeadline <= t.now - 1) throw new Error('battle without a live turn clock')
+    if (s.turnDeadline === null || s.turnDeadline <= t.now - 1)
+      throw new Error('battle without a live turn clock')
     for (const side of ['player', 'ai'] as const) {
-      if (g.charges[side] < 0 || g.charges[side] > 2) throw new Error(`charges out of range: ${g.charges[side]}`)
+      if (g.charges[side] < 0 || g.charges[side] > 2)
+        throw new Error(`charges out of range: ${g.charges[side]}`)
     }
     for (const seat of ['host', 'guest'] as const) {
-      if (s.consecutiveSkips[seat] >= MAX_CONSECUTIVE_SKIPS) throw new Error('skip limit passed without a forfeit')
+      if (s.consecutiveSkips[seat] >= MAX_CONSECUTIVE_SKIPS)
+        throw new Error('skip limit passed without a forfeit')
     }
   }
   if (s.phase === 'finished' && !s.gameOver) throw new Error('finished without a result')
@@ -51,7 +58,8 @@ export function checkInvariants(t: Table): void {
 
 function checkMessages(msgs: readonly ServerMessage[]): void {
   for (const m of msgs) {
-    if (m.type === 'error' && m.code === 'INTERNAL_ERROR') throw new Error('server sent INTERNAL_ERROR')
+    if (m.type === 'error' && m.code === 'INTERNAL_ERROR')
+      throw new Error('server sent INTERNAL_ERROR')
     if (!parseServerMessage(m).success) throw new Error(`invalid outgoing ${m.type}`)
   }
 }
@@ -68,7 +76,8 @@ function openCells(t: Table, seat: Seat): ProtocolCoord[] {
 function struckCell(t: Table, seat: Seat): ProtocolCoord | null {
   const sync = t.engine.stateSync(seat)
   if (sync.type !== 'state-sync' || !sync.opponentBoard) return null
-  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (sync.opponentBoard.struck[r]![c]) return { r, c }
+  for (let r = 0; r < 10; r++)
+    for (let c = 0; c < 10; c++) if (sync.opponentBoard.struck[r]![c]) return { r, c }
   return null
 }
 
@@ -86,10 +95,16 @@ export function playScriptedMatch(
   const rng = createRng(seed)
   const chaos = opts.chaos ?? {}
   const t = new Table({ deps: opts.deps ?? { pickSeed: () => seed >>> 0 } })
-  const conns = startMatch(t, { fleetSeed: seed ^ 0x9e3779b9, hostFaction: rng.int(2) ? 'fremen' : 'harkonnen' })
+  const conns = startMatch(t, {
+    fleetSeed: seed ^ 0x9e3779b9,
+    hostFaction: rng.int(2) ? 'fremen' : 'harkonnen',
+  })
   const conn: Record<Seat, string> = { host: conns.host, guest: conns.guest }
   const seq = { ...conns.seq }
-  const tokens = { host: t.engine.snapshot().seats.host!.token, guest: t.engine.snapshot().seats.guest!.token }
+  const tokens = {
+    host: t.engine.snapshot().seats.host!.token,
+    guest: t.engine.snapshot().seats.guest!.token,
+  }
   const moves: SentMove[] = []
   const chance = (p?: number) => p !== undefined && p > 0 && rng.next() < p
   let steps = 0
@@ -111,14 +126,20 @@ export function playScriptedMatch(
     const other: Seat = seat === 'host' ? 'guest' : 'host'
 
     if (chance(chaos.outOfTurn)) {
-      const got = send(other, { type: 'fire', seq: ++seq[other], coord: pick(rng, openCells(t, other)) })
-      if (!got.some((m) => m.type === 'error' && m.code === 'NOT_YOUR_TURN')) throw new Error('out-of-turn shot accepted')
+      const got = send(other, {
+        type: 'fire',
+        seq: ++seq[other],
+        coord: pick(rng, openCells(t, other)),
+      })
+      if (!got.some((m) => m.type === 'error' && m.code === 'NOT_YOUR_TURN'))
+        throw new Error('out-of-turn shot accepted')
     }
     if (chance(chaos.repeatShot)) {
       const cell = struckCell(t, seat)
       if (cell) {
         const got = send(seat, { type: 'fire', seq: ++seq[seat], coord: cell })
-        if (!got.some((m) => m.type === 'error' && m.code === 'ALREADY_STRUCK')) throw new Error('repeat shot accepted')
+        if (!got.some((m) => m.type === 'error' && m.code === 'ALREADY_STRUCK'))
+          throw new Error('repeat shot accepted')
       }
     }
     if (chance(chaos.timeout)) {
@@ -132,7 +153,12 @@ export function playScriptedMatch(
       t.advance(rng.int(t.config.reconnectGraceMs - 1))
       if (t.engine.phase !== 'battle') break
       const fresh = t.connect('join')
-      t.send(fresh, { type: 'reconnect', protocolVersion: PROTOCOL_VERSION, roomCode: t.code, sessionToken: tokens[who] })
+      t.send(fresh, {
+        type: 'reconnect',
+        protocolVersion: PROTOCOL_VERSION,
+        roomCode: t.code,
+        sessionToken: tokens[who],
+      })
       if (!t.last(fresh, 'state-sync')) throw new Error('reconnect refused')
       conn[who] = fresh
       checkInvariants(t)
@@ -147,7 +173,10 @@ export function playScriptedMatch(
     let msg: object
     let move: SentMove
     if ((opts.useSpecials ?? true) && charges > 0) {
-      const target = { coord: pick(rng, open), orientation: rng.int(2) ? ('h' as const) : ('v' as const) }
+      const target = {
+        coord: pick(rng, open),
+        orientation: rng.int(2) ? ('h' as const) : ('v' as const),
+      }
       msg = { type: 'fire-power', seq: ++seq[seat], target }
       move = { seat, type: 'fire-power', target }
     } else {
@@ -159,7 +188,9 @@ export function playScriptedMatch(
     const refused = got.find((m) => m.type === 'error')
     if (refused && move.type === 'fire-power') {
       if (refused.type !== 'error' || !['WRECK_BLOCKED', 'ROCK_BLOCKED'].includes(refused.code)) {
-        throw new Error(`special refused with ${refused.type === 'error' ? refused.code : refused.type}`)
+        throw new Error(
+          `special refused with ${refused.type === 'error' ? refused.code : refused.type}`,
+        )
       }
       const coord = pick(rng, open)
       move = { seat, type: 'fire', coord }

@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ALLOWED_ORIGINS, DEFAULT_CONFIG, configFromEnv, isOriginAllowed, parseOrigins } from '../src/config'
+import {
+  DEFAULT_ALLOWED_ORIGINS,
+  DEFAULT_CONFIG,
+  configFromEnv,
+  isOriginAllowed,
+  parseOrigins,
+} from '../src/config'
 
 describe('server config', () => {
   it('defaults include the dev servers and the live site', () => {
     expect(DEFAULT_ALLOWED_ORIGINS).toEqual(
-      expect.arrayContaining(['http://localhost:5173', 'http://localhost:4173', 'https://pradailey.github.io']),
+      expect.arrayContaining([
+        'http://localhost:5173',
+        'http://localhost:4173',
+        'https://pradailey.github.io',
+      ]),
     )
     expect(configFromEnv({})).toEqual(DEFAULT_CONFIG)
   })
@@ -24,7 +34,12 @@ describe('server config', () => {
   })
 
   it('ignores junk values instead of disabling a limit', () => {
-    const c = configFromEnv({ MAX_MESSAGE_BYTES: 'lots', RATE_LIMIT_MESSAGES: '-1', ROOM_IDLE_TTL_MS: '0', ALLOWED_ORIGINS: ' , ' })
+    const c = configFromEnv({
+      MAX_MESSAGE_BYTES: 'lots',
+      RATE_LIMIT_MESSAGES: '-1',
+      ROOM_IDLE_TTL_MS: '0',
+      ALLOWED_ORIGINS: ' , ',
+    })
     expect(c).toEqual(DEFAULT_CONFIG)
     expect(parseOrigins(42)).toBeNull()
   })

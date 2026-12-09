@@ -21,7 +21,8 @@ function singlePlayerReplay(r: MatchResult): GameState {
   for (const m of r.moves) {
     const move = m.type === 'fire' ? shotMove(m.coord) : powerMove(m.target)
     const res = playMove(state, side(m.seat), move)
-    if (!res.ok) throw new Error(`single-player engine refused a move the server accepted: ${res.reason}`)
+    if (!res.ok)
+      throw new Error(`single-player engine refused a move the server accepted: ${res.reason}`)
     state = res.state
   }
   return state
@@ -35,7 +36,9 @@ describe('server results match the single-player engine for the same seed', () =
   for (const seed of seeds) {
     for (const first of ['host', 'guest'] as const) {
       it(`seed ${seed}, ${first} first: identical worm, special and shot outcomes`, () => {
-        const r = playScriptedMatch(seed, { deps: { pickSeed: () => seed >>> 0, pickFirstTurn: () => first } })
+        const r = playScriptedMatch(seed, {
+          deps: { pickSeed: () => seed >>> 0, pickFirstTurn: () => first },
+        })
         const local = singlePlayerReplay(r)
         const server = r.table.engine.snapshot().game!
         expect(server.match.events).toEqual(local.match.events)
@@ -43,7 +46,9 @@ describe('server results match the single-player engine for the same seed', () =
         expect(server.ai.struck).toEqual(local.ai.struck)
         expect(server.charges).toEqual(local.charges)
         expect(server.winner).toEqual(local.winner)
-        expect(r.over.winner).toBe(local.winner === 'player' ? 'host' : local.winner === 'ai' ? 'guest' : 'draw')
+        expect(r.over.winner).toBe(
+          local.winner === 'player' ? 'host' : local.winner === 'ai' ? 'guest' : 'draw',
+        )
         expect(r.over.reason).toBe('fleet-sunk')
         worms += server.match.events.filter((e) => e.type === 'worm-strike').length
         specials += server.match.events.filter((e) => e.type === 'power').length

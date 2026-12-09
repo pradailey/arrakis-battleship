@@ -5,7 +5,12 @@ import { createRng } from '../../src/game/rng'
 import type { Rng } from '../../src/game/rng'
 import type { Coord } from '../../src/game/types'
 import { PROTOCOL_VERSION } from '../../src/shared/protocol'
-import type { ProtocolPlacedShip, PublicBattleState, Seat, ServerMessage } from '../../src/shared/protocol'
+import type {
+  ProtocolPlacedShip,
+  PublicBattleState,
+  Seat,
+  ServerMessage,
+} from '../../src/shared/protocol'
 import { DEFAULT_CONFIG } from '../src/config'
 import type { ServerConfig } from '../src/config'
 import { RoomEngine } from '../src/room'
@@ -29,7 +34,10 @@ function shipsIn(value: unknown, found: ShipLike[] = []): ShipLike[] {
 }
 
 const sameShip = (a: ShipLike, b: ShipLike) =>
-  a.id === b.id && a.origin.r === b.origin.r && a.origin.c === b.origin.c && a.orientation === b.orientation
+  a.id === b.id &&
+  a.origin.r === b.origin.r &&
+  a.origin.c === b.origin.c &&
+  a.orientation === b.orientation
 
 /**
  * Drives a RoomEngine the way the Durable Object does, recording what each socket receives.
@@ -58,7 +66,8 @@ export class Table {
 
   /** Opens a socket. A create socket reserves the room, as the Durable Object's fetch does. */
   connect(intent: ConnIntent): string {
-    if (intent === 'create' && !this.engine.reserve(this.code, this.now)) throw new Error('code in use')
+    if (intent === 'create' && !this.engine.reserve(this.code, this.now))
+      throw new Error('code in use')
     const id = `c${this.nextConn++}`
     this.inbox.set(id, [])
     this.conns.set(id, intent)
@@ -104,7 +113,10 @@ export class Table {
     return this.inbox.get(conn) ?? []
   }
 
-  last<K extends ServerMessage['type']>(conn: string, type: K): Extract<ServerMessage, { type: K }> | undefined {
+  last<K extends ServerMessage['type']>(
+    conn: string,
+    type: K,
+  ): Extract<ServerMessage, { type: K }> | undefined {
     const list = this.messages(conn).filter((m) => m.type === type)
     return list[list.length - 1] as Extract<ServerMessage, { type: K }> | undefined
   }

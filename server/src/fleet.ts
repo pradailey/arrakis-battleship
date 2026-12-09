@@ -19,7 +19,10 @@ export const FLEET_ERROR_TEXT: Readonly<Record<FleetError, string>> = {
  * and size) and the board rules shared with single-player placement (in bounds, no overlap, no
  * boulder). Returns clean copies so no client-sent extra data is ever stored.
  */
-export function validateFleet(ships: readonly ProtocolPlacedShip[], rocks: readonly Coord[]): FleetCheck {
+export function validateFleet(
+  ships: readonly ProtocolPlacedShip[],
+  rocks: readonly Coord[],
+): FleetCheck {
   if (ships.length !== FLEET.length) return { ok: false, reason: 'wrong-ships' }
   const seen = new Set<string>()
   const accepted: PlacedShip[] = []

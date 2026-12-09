@@ -112,7 +112,13 @@ export function publicEvent(e: GameEvent, state: GameState): PublicBattleEvent |
 export function replayEvent(e: MatchEvent): MpReplayEvent {
   switch (e.type) {
     case 'shot':
-      return { type: 'shot', round: e.round, by: seatOf(e.by), coord: coord(e.coord), result: e.result }
+      return {
+        type: 'shot',
+        round: e.round,
+        by: seatOf(e.by),
+        coord: coord(e.coord),
+        result: e.result,
+      }
     case 'worm-warning':
       return {
         type: 'worm-warning',

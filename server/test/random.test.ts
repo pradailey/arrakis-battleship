@@ -21,7 +21,8 @@ describe('room codes', () => {
 
   it('cover the whole alphabet without bias from the byte range', () => {
     const counts = new Map<string, number>()
-    for (let i = 0; i < 3000; i++) for (const ch of generateRoomCode()) counts.set(ch, (counts.get(ch) ?? 0) + 1)
+    for (let i = 0; i < 3000; i++)
+      for (const ch of generateRoomCode()) counts.set(ch, (counts.get(ch) ?? 0) + 1)
     expect(counts.size).toBe(ROOM_CODE_ALPHABET.length)
     for (const n of counts.values()) expect(n).toBeGreaterThan(400)
   })
@@ -29,7 +30,10 @@ describe('room codes', () => {
   it('map each random byte evenly onto the 32-character alphabet', () => {
     const bytes = [0, 31, 32, 63, 255, 1]
     let i = 0
-    const code = generateRoomCode((n) => Uint8Array.from({ length: n }, () => bytes[i++ % bytes.length]!), 6)
+    const code = generateRoomCode(
+      (n) => Uint8Array.from({ length: n }, () => bytes[i++ % bytes.length]!),
+      6,
+    )
     expect(code).toBe('A9A9' + ROOM_CODE_ALPHABET[255 % 32] + 'B')
   })
 })

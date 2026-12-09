@@ -13,7 +13,14 @@ describe('scripted server matches', () => {
     const reasons = new Set<string>()
     for (let seed = 1; seed <= 60; seed++) {
       const r = playScriptedMatch(seed * 104729, {
-        chaos: { outOfTurn: 0.1, duplicate: 0.1, repeatShot: 0.1, timeout: 0.08, reconnect: 0.03, evict: 0.05 },
+        chaos: {
+          outOfTurn: 0.1,
+          duplicate: 0.1,
+          repeatShot: 0.1,
+          timeout: 0.08,
+          reconnect: 0.03,
+          evict: 0.05,
+        },
       })
       reasons.add(r.over.reason)
       expect(r.over.fleets.host).toHaveLength(5)

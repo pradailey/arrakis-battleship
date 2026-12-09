@@ -78,5 +78,6 @@ export async function handleRequest(
 export type WorkerEnv = Parameters<typeof configFromEnv>[0] & { ROOMS: RoomNamespace }
 
 export default {
-  fetch: (request: Request, env: WorkerEnv) => handleRequest(request, env.ROOMS, configFromEnv(env)),
+  fetch: (request: Request, env: WorkerEnv) =>
+    handleRequest(request, env.ROOMS, configFromEnv(env)),
 }

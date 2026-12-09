@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../src/config'
-import { CREATE_ATTEMPTS, ROOM_CODE_HEADER, ROOM_INTENT_HEADER, handleRequest, route } from '../src/worker'
+import {
+  CREATE_ATTEMPTS,
+  ROOM_CODE_HEADER,
+  ROOM_INTENT_HEADER,
+  handleRequest,
+  route,
+} from '../src/worker'
 import type { RoomNamespace } from '../src/worker'
 
 type Seen = { name: string; code: string | null; intent: string | null; origin: string | null }
@@ -26,7 +32,11 @@ function fakeRooms(status: (name: string, n: number) => number) {
   return { rooms, seen }
 }
 
-const upgrade = (path: string, origin: string | null = 'https://pradailey.github.io', extra: Record<string, string> = {}) =>
+const upgrade = (
+  path: string,
+  origin: string | null = 'https://pradailey.github.io',
+  extra: Record<string, string> = {},
+) =>
   new Request(`https://mp.example${path}`, {
     headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}), ...extra },
   })
@@ -53,8 +63,12 @@ describe('worker routing', () => {
 
   it('requires a WebSocket upgrade from an allowed origin', async () => {
     const { rooms, seen } = fakeRooms(() => 200)
-    expect((await handleRequest(new Request('https://mp.example/ws'), rooms, DEFAULT_CONFIG)).status).toBe(426)
-    expect((await handleRequest(upgrade('/ws', 'https://evil.example'), rooms, DEFAULT_CONFIG)).status).toBe(403)
+    expect(
+      (await handleRequest(new Request('https://mp.example/ws'), rooms, DEFAULT_CONFIG)).status,
+    ).toBe(426)
+    expect(
+      (await handleRequest(upgrade('/ws', 'https://evil.example'), rooms, DEFAULT_CONFIG)).status,
+    ).toBe(403)
     expect((await handleRequest(upgrade('/ws', null), rooms, DEFAULT_CONFIG)).status).toBe(403)
     expect((await handleRequest(upgrade('/ws/BAD0'), rooms, DEFAULT_CONFIG)).status).toBe(404)
     expect(seen).toHaveLength(0)
@@ -67,8 +81,17 @@ describe('worker routing', () => {
     expect(seen[0]!.intent).toBe('create')
     expect(seen[0]!.code).toBe(seen[0]!.name)
     expect(seen[0]!.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
-    await handleRequest(upgrade('/ws/QWERTY', 'http://localhost:4173', forged), rooms, DEFAULT_CONFIG)
-    expect(seen[1]).toEqual({ name: 'QWERTY', code: 'QWERTY', intent: 'join', origin: 'http://localhost:4173' })
+    await handleRequest(
+      upgrade('/ws/QWERTY', 'http://localhost:4173', forged),
+      rooms,
+      DEFAULT_CONFIG,
+    )
+    expect(seen[1]).toEqual({
+      name: 'QWERTY',
+      code: 'QWERTY',
+      intent: 'join',
+      origin: 'http://localhost:4173',
+    })
   })
 
   it('retries room creation on a code collision, then gives up', async () => {

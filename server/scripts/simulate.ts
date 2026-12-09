@@ -13,7 +13,14 @@ if (!Number.isSafeInteger(n) || n < 1) {
   process.exit(2)
 }
 
-const chaos = { outOfTurn: 0.1, duplicate: 0.1, repeatShot: 0.1, timeout: 0.03, reconnect: 0.01, evict: 0.03 }
+const chaos = {
+  outOfTurn: 0.1,
+  duplicate: 0.1,
+  repeatShot: 0.1,
+  timeout: 0.03,
+  reconnect: 0.01,
+  evict: 0.03,
+}
 const reasons = new Map<string, number>()
 const winners = new Map<string, number>()
 let steps = 0
@@ -29,7 +36,9 @@ for (let i = 0; i < n; i++) {
     steps += r.steps
   } catch (err) {
     failures++
-    console.error(`match ${i} (seed ${seed}) failed: ${err instanceof Error ? err.message : String(err)}`)
+    console.error(
+      `match ${i} (seed ${seed}) failed: ${err instanceof Error ? err.message : String(err)}`,
+    )
   }
 }
 

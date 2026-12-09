@@ -21,7 +21,8 @@ export function generateRoomCode(
   length: number = ROOM_CODE_DEFAULT_LENGTH,
 ): string {
   let code = ''
-  for (let i = 0; i < length; i++) code += ROOM_CODE_ALPHABET[randomIndex(random, ROOM_CODE_ALPHABET.length)]
+  for (let i = 0; i < length; i++)
+    code += ROOM_CODE_ALPHABET[randomIndex(random, ROOM_CODE_ALPHABET.length)]
   return code
 }
 
