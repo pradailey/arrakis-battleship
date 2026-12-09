@@ -157,7 +157,8 @@ export const QUICK_TIPS: readonly string[] = [
 export const PICTURE_ALT = {
   faction:
     'The Fremen and House Harkonnen Sandcrawlers side by side, each in its own faction colours.',
-  place: 'Your board with five ships placed, some across and some down, around a boulder cluster.',
+  place:
+    'Your board during placement: four ships placed, some across and some down, around the boulders, with one ship still to place.',
   start: 'Your board with the whole fleet placed and ready for battle.',
   fire: 'The enemy board with a red X hit, two ring misses and a wasted shot on a boulder.',
   sink: 'The enemy board with a sunk ship shown as grey wreck art, next to hits and misses.',
