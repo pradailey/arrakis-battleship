@@ -73,8 +73,6 @@ export type ShotQueueItem =
       readonly area: readonly Coord[]
       /** New cells fired on the target board. They stay hidden until the impact phase. */
       readonly shots: readonly Coord[]
-      /** The shooter's own ship cells the thumper's worm takes, hidden until impact too. */
-      readonly friendly: readonly Coord[]
       readonly sinks: boolean
       /** False when the match ended before the attack could land: only the beat plays. */
       readonly landed: boolean
@@ -324,7 +322,6 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         center: event.target.coord,
         area: event.area,
         shots: event.shots.map((s) => s.coord),
-        friendly: event.friendly.map((f) => f.coord),
         sinks: event.sunk.length > 0,
         landed: event.landed,
         phase: 'cinematic',
@@ -451,14 +448,15 @@ const isPowerUnlanded = (item: ShotQueueItem): boolean =>
 
 /**
  * True while a queued special attack will change `coord` on `side`'s board but has not landed yet:
- * a new shot on the attacked board, or a friendly hit on the attacker's own board.
+ * a new shot on the attacked board.
  */
 export function isPowerCellPending(queue: ShotQueueState, side: Side, coord: Coord): boolean {
   return queuedItems(queue).some(
     (item) =>
       item.kind === 'power' &&
       isPowerUnlanded(item) &&
-      (item.target === side ? item.shots : item.friendly).some((cell) => sameCoord(cell, coord)),
+      item.target === side &&
+      item.shots.some((cell) => sameCoord(cell, coord)),
   )
 }
 

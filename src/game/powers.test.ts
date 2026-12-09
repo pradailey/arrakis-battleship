@@ -7,17 +7,22 @@ import { shotTally } from './match'
 import { describeEvent } from './messages'
 import type { PowerTarget } from './powers'
 import {
+  chargeEarned,
+  chargeTooltip,
   FACTION_POWER,
   FACTION_WEAPON,
   lasgunLine,
-  movesUntilPower,
+  lockTooltip,
+  movesUntilCharge,
   NORMAL_WEAPONS,
-  POWER_UNLOCK_MOVES,
+  POWER_MAX_CHARGES,
+  POWER_RECHARGE_MOVES,
   POWERS,
-  powerUnlocked,
   thumperArea,
+  WRECK_BLOCKED_TEXT,
+  wreckBlocks,
 } from './powers'
-import { replayMatch, replayMatches } from './replay'
+import { powerRecordErrors, replayMatch, replayMatches } from './replay'
 import { matchStats } from './stats'
 import type { Coord, PlacedShip, Side } from './types'
 import { BOARD_SIZE } from './types'
@@ -41,25 +46,40 @@ type Setup = {
   faction?: FactionId
   moves?: number
   aiMoves?: number
+  /** Special charges each team holds. */
+  charges?: number
+  /** Enemy (AI) board cells already fired on. */
+  aiStruck?: Coord[]
 }
 
-/** A match with hand-placed fleets on both boards, fast-forwarded to `moves` moves per team. */
+/**
+ * A match with hand-placed fleets on both boards, fast-forwarded to `moves` moves per team, each
+ * team holding `charges` special charges.
+ */
 function setup({
   player = [ship('p1', 2, 9, 0)],
   ai = [ship('a1', 2, 9, 0)],
   rocks = [],
   faction = 'fremen',
-  moves = POWER_UNLOCK_MOVES,
+  moves = 10,
   aiMoves = moves,
+  charges = 1,
+  aiStruck = [],
 }: Setup = {}): GameState {
   const s = newGame(player, 7, { rocks, playerFaction: faction })
+  const struck = s.ai.struck.map((row) => [...row])
+  for (const { r, c } of aiStruck) struck[r]![c] = true
   return {
     ...s,
-    ai: { ...s.ai, ships: ai },
+    ai: { ...s.ai, ships: ai, struck },
     moves: { player: moves, ai: aiMoves },
+    charges: { player: charges, ai: charges },
     match: { ...s.match, fleets: { player, ai } },
   }
 }
+
+/** Cells nobody's test ship uses, for quiet shots: rows 0-2 scanned left to right. */
+const quietCell = (i: number): Coord => ({ r: Math.floor(i / 10) % 3, c: i % 10 })
 
 const must = (res: ReturnType<typeof playerPower>) => {
   if (!res.ok) throw new Error(`unexpected invalid move: ${res.reason}`)
@@ -118,38 +138,98 @@ describe('power geometry', () => {
   })
 })
 
-describe('unlocking and spending', () => {
-  it('unlocks after exactly 10 moves: N counts down and the 11th move may use it', () => {
-    expect(POWER_UNLOCK_MOVES).toBe(10)
-    expect(Array.from({ length: 12 }, (_, m) => movesUntilPower(m))).toEqual([
-      10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0,
-    ])
-    expect(powerUnlocked(9)).toBe(false)
-    expect(powerUnlocked(10)).toBe(true)
-    for (let moves = 0; moves < POWER_UNLOCK_MOVES; moves++) {
-      const s = setup({ moves })
-      const res = playerPower(s, { coord: { r: 4, c: 4 } })
-      expect(res).toEqual({ ok: false, reason: 'power-locked' })
-      expect(powerBlocked(s, 'player')).toBe('power-locked')
+describe('charges and recharge', () => {
+  it('keeps the recharge interval and the cap in exported constants', () => {
+    expect(POWER_RECHARGE_MOVES).toBe(7)
+    expect(POWER_MAX_CHARGES).toBe(2)
+  })
+
+  it('a new match starts with no charge and the special locked', () => {
+    const s = newGame([ship('p1', 2, 9, 0)], 7)
+    expect(s.charges).toEqual({ player: 0, ai: 0 })
+    expect(s.powers).toEqual({ player: [], ai: [] })
+    expect(powerBlocked(s, 'player')).toBe('power-locked')
+    expect(playerPower(s, { coord: { r: 4, c: 4 } })).toEqual({ ok: false, reason: 'power-locked' })
+  })
+
+  it('earns one charge on every 7th move (7, 14, 21...), shots and specials both counting', () => {
+    expect(Array.from({ length: 22 }, (_, m) => chargeEarned(m))).toEqual(
+      Array.from({ length: 22 }, (_, m) => m === 7 || m === 14 || m === 21),
+    )
+    // Each move is a fresh state at `moves` moves made: the next shot is move moves + 1.
+    for (let moves = 0; moves < 21; moves++) {
+      const res = playerFire(setup({ moves, charges: 0, ai: [ship('a1', 2, 9, 9)] }), {
+        r: 5,
+        c: 5,
+      })
+      if (!res.ok) throw new Error(res.reason)
+      expect(res.state.charges.player).toBe((moves + 1) % 7 === 0 ? 1 : 0)
+      expect(res.state.charges.ai).toBe(0)
     }
-    const res = must(playerPower(setup({ moves: 10 }), { coord: { r: 4, c: 4 } }))
-    expect(res.state.moves.player).toBe(11)
-    expect(res.state.phase).toBe('ai-turn')
+  })
+
+  it('earns charges across a real run of shots and stores them, capped at 2', () => {
+    let s = setup({ moves: 0, charges: 0, ai: [ship('a1', 2, 9, 9)] })
+    const seen: number[] = []
+    for (let i = 0; i < 22; i++) {
+      const res = playerFire(
+        { ...s, phase: 'player-turn', wormSign: { player: null, ai: null } },
+        quietCell(i),
+      )
+      if (!res.ok) throw new Error(res.reason)
+      s = res.state
+      seen.push(s.charges.player)
+    }
+    // Moves 1-6: 0, moves 7-13: 1, moves 14-22: 2 (move 21's charge is lost at the cap).
+    expect(seen).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2])
+  })
+
+  it('counts the moves to the next charge from 7 down to 1, with "1 move" for one', () => {
+    expect(Array.from({ length: 15 }, (_, m) => movesUntilCharge(m))).toEqual([
+      7, 6, 5, 4, 3, 2, 1, 7, 6, 5, 4, 3, 2, 1, 7,
+    ])
+    expect([7, 6, 5, 4, 3, 2, 1].map(lockTooltip)).toEqual([
+      'Available in 7 moves',
+      'Available in 6 moves',
+      'Available in 5 moves',
+      'Available in 4 moves',
+      'Available in 3 moves',
+      'Available in 2 moves',
+      'Available in 1 move',
+    ])
+    expect(chargeTooltip(1)).toBe('1 charge ready (max 2)')
+    expect(chargeTooltip(2)).toBe('2 charges ready (max 2)')
+  })
+
+  it('spends one charge per special and never earns one on the move that spends one', () => {
+    // Move 7 is a special: it spends the stored charge and earns nothing.
+    const spend = must(playerPower(setup({ moves: 6, charges: 1 }), { coord: { r: 4, c: 4 } }))
+    expect(spend.state.moves.player).toBe(7)
+    expect(spend.state.charges.player).toBe(0)
+    // Move 14 is a special with two stored: one is left, none is added.
+    const second = must(playerPower(setup({ moves: 13, charges: 2 }), { coord: { r: 4, c: 4 } }))
+    expect(second.state.moves.player).toBe(14)
+    expect(second.state.charges.player).toBe(1)
+    // A rejected special costs nothing.
+    expect(playerPower(setup({ moves: 3, charges: 0 }), { coord: { r: 4, c: 4 } }).ok).toBe(false)
+  })
+
+  it('two stored charges allow two specials, and a third is locked until the next charge', () => {
+    let s = setup({ moves: 14, charges: 2, ai: [ship('a1', 2, 9, 9)] })
+    s = must(playerPower(s, { coord: { r: 1, c: 1 } })).state
+    expect(s.charges.player).toBe(1)
+    s = must(playerPower({ ...s, phase: 'player-turn' }, { coord: { r: 1, c: 5 } })).state
+    expect(s.charges.player).toBe(0)
+    expect(s.powers.player.map((u) => u.move)).toEqual([15, 16])
+    const third = playerPower({ ...s, phase: 'player-turn' }, { coord: { r: 5, c: 5 } })
+    expect(third).toEqual({ ok: false, reason: 'power-locked' })
   })
 
   it('a rejected power does not use the turn or count as a move', () => {
-    const s = setup({ moves: 3 })
+    const s = setup({ moves: 3, charges: 0 })
     expect(playerPower(s, { coord: { r: 4, c: 4 } }).ok).toBe(false)
     const shot = playerFire(s, { r: 0, c: 0 })
     expect(shot.ok && shot.state.moves.player).toBe(4)
-  })
-
-  it('can be used once per match: a second use is rejected as spent', () => {
-    let s = must(playerPower(setup(), { coord: { r: 4, c: 4 } })).state
-    expect(s.powers.player).toMatchObject({ power: 'thumper', move: 11 })
-    s = { ...s, phase: 'player-turn' }
-    expect(playerPower(s, { coord: { r: 0, c: 0 } })).toEqual({ ok: false, reason: 'power-spent' })
-    expect(powerBlocked(s, 'player')).toBe('power-spent')
   })
 
   it('rejects malformed targets', () => {
@@ -159,16 +239,37 @@ describe('unlocking and spending', () => {
     expect(playerPower(setup(), { coord: { r: -1, c: 0 } }).ok).toBe(false)
   })
 
-  it('each side uses its own faction power', () => {
+  it('each side uses its own faction power and its own charges', () => {
     expect(FACTION_POWER).toEqual({ fremen: 'thumper', harkonnen: 'lasgun' })
     const s = { ...setup({ faction: 'harkonnen' }), phase: 'ai-turn' as const }
     const res = aiPower(s, { coord: { r: 4, c: 4 } })
     expect(res.ok && powerEvent(res.events).power).toBe('thumper')
+    expect(res.ok && res.state.charges).toEqual({ player: 1, ai: 0 })
+  })
+
+  it('the record check rejects a special used with no charge', () => {
+    const s = setup({ moves: 0, charges: 0 })
+    const forged = {
+      ...s.match,
+      events: [
+        {
+          type: 'power' as const,
+          round: 1,
+          by: 'player' as const,
+          power: 'thumper' as const,
+          target: { coord: { r: 4, c: 4 } },
+          move: 1,
+          shots: [],
+          landed: true,
+        },
+      ],
+    }
+    expect(powerRecordErrors(forged).join(' ')).toMatch(/no charge/)
   })
 })
 
 describe('Thumper Strike', () => {
-  it('hits ship segments in the 3x3 on both fleets, friendly fire included, and ignores rocks', () => {
+  it('hits ship segments in the 3x3 on the enemy board only, and ignores rocks', () => {
     const s = setup({
       player: [ship('p1', 3, 4, 3)],
       ai: [ship('a1', 2, 3, 4, 'v'), ship('a2', 2, 9, 0)],
@@ -187,14 +288,34 @@ describe('Thumper Strike', () => {
         .sort(),
     ).toEqual(['3,4', '4,4'])
     expect(isSunk(res.state.ai, s.ai.ships[0]!)).toBe(true)
-    // Own fleet: p1 covers (4,3),(4,4),(4,5): all inside the area.
-    expect(keys(e.friendly.map((f) => f.coord))).toEqual(['4,3', '4,4', '4,5'])
-    expect(e.sunk.map((x) => `${x.side}:${x.ship.id}`).sort()).toEqual(['ai:a1', 'player:p1'])
-    // Rocks are untouched on both boards; empty sand on the user's own board is not marked.
+    // Own fleet: p1 covers (4,3),(4,4),(4,5), the same cells as the area, and is untouched.
+    expect(e.sunk.map((x) => `${x.side}:${x.ship.id}`)).toEqual(['ai:a1'])
+    expect(res.state.player.struck).toEqual(s.player.struck)
+    expect(isSunk(res.state.player, s.player.ships[0]!)).toBe(false)
     expect(isStruck(res.state.ai, { r: 5, c: 5 })).toBe(false)
-    expect(isStruck(res.state.player, { r: 5, c: 5 })).toBe(false)
-    expect(isStruck(res.state.player, { r: 3, c: 3 })).toBe(false)
-    expect(res.state.powers.player).toMatchObject({ hits: 2, friendlyHits: 3 })
+    expect(res.state.powers.player).toEqual([
+      { power: 'thumper', move: 11, round: s.round, target: { coord: { r: 4, c: 4 } }, hits: 2 },
+    ])
+    expect(e).not.toHaveProperty('friendly')
+  })
+
+  it("never damages the user's own board, wherever it is planted", () => {
+    // The user's fleet sits on the same cells as the enemy's, so every area covers both.
+    const fleet = [ship('s1', 5, 0, 0), ship('s2', 4, 2, 3, 'v'), ship('s3', 3, 7, 7)]
+    for (const faction of ['fremen', 'harkonnen'] as const) {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const s = setup({ player: fleet, ai: fleet, faction })
+          const target: PowerTarget = { coord: { r, c }, orientation: (r + c) % 2 ? 'h' : 'v' }
+          const res = must(playerPower(s, target))
+          expect(res.state.player).toEqual(s.player)
+          expect(res.state.winner).not.toBe('ai')
+          // The AI's thumper or lasgun spares its own fleet the same way.
+          const theirs = must(aiPower({ ...s, phase: 'ai-turn' }, target))
+          expect(theirs.state.ai).toEqual(s.ai)
+        }
+      }
+    }
   })
 
   it('does not double-count already-fired cells, and accuracy counts only the new shots', () => {
@@ -222,9 +343,9 @@ describe('Thumper Strike', () => {
     expect(matchStats(power.state.match).power).toEqual({
       id: 'thumper',
       used: true,
+      uses: 1,
       move: 13,
       hits: 1,
-      friendlyHits: 0,
     })
   })
 })
@@ -244,7 +365,6 @@ describe('Lasgun Strike', () => {
     // 9 cells minus the rock at (4,3).
     expect(e.shots).toHaveLength(8)
     expect(e.shots.filter((x) => x.result !== 'miss')).toHaveLength(5)
-    expect(e.friendly).toEqual([])
     expect(res.state.player.struck.flat().some(Boolean)).toBe(false)
     expect(e.sunk.map((x) => x.ship.id).sort()).toEqual(['a1', 'a2'])
     expect(describeEvent(e)).toBe(
@@ -272,17 +392,19 @@ describe('sunk and win detection', () => {
     expect(res.events.map((x) => x.type)).toEqual(['power', 'game-over'])
   })
 
-  it('a thumper that sinks both last fleets uses the simultaneous-loss rule', () => {
+  it("a thumper over both last ships wins: the user's own last ship is spared", () => {
     const s = setup({ player: [ship('p1', 2, 0, 0)], ai: [ship('a1', 2, 1, 0)] })
     const res = must(playerPower(s, { coord: { r: 0, c: 0 } }))
-    expect(res.state.winner).toBe('draw')
-    expect(res.events.at(-1)).toEqual({ type: 'game-over', winner: 'draw' })
+    expect(res.state.winner).toBe('player')
+    expect(res.events.at(-1)).toEqual({ type: 'game-over', winner: 'player' })
   })
 
-  it('a thumper that sinks only its own last ship loses the match', () => {
+  it("a thumper over only the user's own last ship does not end the match", () => {
     const s = setup({ player: [ship('p1', 2, 0, 0)], ai: [ship('a1', 2, 9, 0)] })
     const res = must(playerPower(s, { coord: { r: 0, c: 0 } }))
-    expect(res.state.winner).toBe('ai')
+    expect(res.state.phase).toBe('ai-turn')
+    expect(res.state.winner).toBeNull()
+    expect(isStruck(res.state.player, { r: 0, c: 0 })).toBe(false)
   })
 })
 
@@ -320,7 +442,8 @@ describe('worm strike on the same turn', () => {
     expect(e.shots).toEqual([])
     expect(res.state.winner).toBe('player')
     expect(isStruck(res.state.ai, { r: 0, c: 0 })).toBe(false)
-    expect(res.state.powers.player).toMatchObject({ move: 15, hits: 0 })
+    expect(res.state.powers.player.at(-1)).toMatchObject({ move: 15, hits: 0 })
+    expect(res.state.charges.player).toBe(0)
     expect(describeEvent(e)).toBe('Thumper planted at A1, but the battle is already decided.')
   })
 })
@@ -353,16 +476,14 @@ describe('weapon names and log text', () => {
     expect(describeEvent(mine)).toBe(
       'Thumper planted at D5: the worm answers. 2 cells hit. Enemy a1 is Lost to the desert.',
     )
-    const theirs = { ...mine, by: 'ai' as Side, sunk: [], friendly: [] }
+    const theirs = { ...mine, by: 'ai' as Side, sunk: [] }
     expect(describeEvent(theirs)).toBe(
       'Enemy thumper planted at D5: the worm answers. 2 cells hit.',
     )
-    const friendly = {
-      ...mine,
-      sunk: [],
-      friendly: [mine.friendly[0] ?? { coord: { r: 0, c: 0 }, ship: s.player.ships[0]! }],
-    }
-    expect(describeEvent(friendly)).toMatch(/It also hits 1 cell of your own fleet\.$/)
+    // No friendly fire, so the log never reports hits on the attacker's own fleet.
+    const over = setup({ ai: [ship('a1', 2, 3, 3)], player: [ship('p1', 2, 3, 3)] })
+    const both = powerEvent(must(playerPower(over, { coord: { r: 4, c: 3 } })).events)
+    expect(describeEvent(both)).not.toMatch(/own fleet/)
     const empty = { ...theirs, shots: theirs.shots.map((x) => ({ ...x, result: 'miss' as const })) }
     expect(describeEvent(empty)).toBe(
       'Enemy thumper planted at D5: the worm answers. No cells hit.',
@@ -401,14 +522,108 @@ describe('replay', () => {
       if (s.phase !== 'over')
         s = must(aiPower(s, { coord: { r: 6, c: 6 }, orientation: 'h' })).state
       expect(s.match.events.filter((e) => e.type === 'power')).toHaveLength(
-        s.phase === 'over' && s.powers.ai === null ? 1 : 2,
+        s.phase === 'over' && s.powers.ai.length === 0 ? 1 : 2,
       )
       expect(replayMatches(s.match)).toBe(true)
       const replayed = replayMatch(s.match)
       expect(replayed?.powers).toEqual(s.powers)
+      expect(replayed?.charges).toEqual(s.charges)
       expect(replayed?.player.struck).toEqual(s.player.struck)
       expect(replayed?.ai.struck).toEqual(s.ai.struck)
       expect(wormRecordErrors(s.match)).toEqual([])
     }
+  })
+})
+
+describe('no worm over wrecks (Thumper)', () => {
+  // a1 at A1-B1 is already sunk; a2 is afloat far away.
+  const wrecked = (faction: FactionId = 'fremen') =>
+    setup({
+      faction,
+      ai: [ship('a1', 2, 0, 0), ship('a2', 3, 9, 5)],
+      aiStruck: [
+        { r: 0, c: 0 },
+        { r: 0, c: 1 },
+      ],
+    })
+
+  it('rejects a centre whose 3x3 area overlaps a sunk ship, with the wreck message', () => {
+    const s = wrecked()
+    expect(WRECK_BLOCKED_TEXT).toBe('A sunken wreck blocks the worm')
+    for (const coord of [
+      { r: 0, c: 0 },
+      { r: 1, c: 1 },
+      { r: 1, c: 2 },
+      { r: 0, c: 2 },
+    ]) {
+      expect(wreckBlocks('thumper', s.ai, { coord })).toBe(true)
+      expect(playerPower(s, { coord })).toEqual({ ok: false, reason: 'wreck-blocked' })
+    }
+    // One cell further out, the area clears the wreck.
+    for (const coord of [
+      { r: 2, c: 2 },
+      { r: 0, c: 3 },
+      { r: 2, c: 0 },
+    ]) {
+      expect(wreckBlocks('thumper', s.ai, { coord })).toBe(false)
+      expect(playerPower(s, { coord }).ok).toBe(true)
+    }
+  })
+
+  it('only counts sunk ships: a hit ship that is still afloat does not block', () => {
+    const s = setup({ ai: [ship('a1', 3, 0, 0), ship('a2', 2, 9, 5)], aiStruck: [{ r: 0, c: 0 }] })
+    expect(wreckBlocks('thumper', s.ai, { coord: { r: 1, c: 1 } })).toBe(false)
+  })
+
+  it('never blocks the Lasgun', () => {
+    const s = wrecked('harkonnen')
+    expect(wreckBlocks('lasgun', s.ai, { coord: { r: 0, c: 0 }, orientation: 'h' })).toBe(false)
+    expect(playerPower(s, { coord: { r: 0, c: 4 }, orientation: 'h' }).ok).toBe(true)
+  })
+
+  it('a blocked centre costs no charge, no move and no turn', () => {
+    const s = wrecked()
+    const res = playerPower(s, { coord: { r: 1, c: 1 } })
+    expect(res.ok).toBe(false)
+    expect(s.charges.player).toBe(1)
+    expect(s.phase).toBe('player-turn')
+  })
+
+  it('falls back to any centre when every one overlaps a wreck, skipping the wreck cells', () => {
+    // Sunk ships fill rows 1, 4, 7 and 9, so every 3x3 area touches one; a3 is afloat on row 5.
+    const rows = [1, 4, 7, 9]
+    const wrecks = rows.flatMap((r) => [ship(`w${r}a`, 5, r, 0), ship(`w${r}b`, 5, r, 5)])
+    const s = setup({
+      ai: [...wrecks, ship('a3', 2, 5, 0)],
+      aiStruck: rows.flatMap((r) => Array.from({ length: 10 }, (_, c) => ({ r, c }))),
+    })
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++)
+        expect(wreckBlocks('thumper', s.ai, { coord: { r, c } })).toBe(false)
+    }
+    const res = must(playerPower(s, { coord: { r: 5, c: 1 } }))
+    const e = powerEvent(res.events)
+    expect(e.area).toHaveLength(9)
+    // Row 4 is wreck: skipped. Rows 5 and 6 are fired on, sinking a3.
+    expect(keys(e.shots.map((x) => x.coord))).toEqual(
+      keys([
+        { r: 5, c: 0 },
+        { r: 5, c: 1 },
+        { r: 5, c: 2 },
+        { r: 6, c: 0 },
+        { r: 6, c: 1 },
+        { r: 6, c: 2 },
+      ]),
+    )
+    expect(e.sunk.map((x) => x.ship.id)).toEqual(['a3'])
+  })
+})
+
+describe('e2e fixtures', () => {
+  it('seed 4242 puts the enemy Ornithopter on G1-G2 (the wreck e2e test relies on it)', () => {
+    const s = newGame([ship('p1', 2, 9, 0)], 4242)
+    const orni = s.ai.ships.find((x) => x.size === 2)
+    expect(orni?.origin).toEqual({ r: 0, c: 6 })
+    expect(orni?.orientation).toBe('v')
   })
 })

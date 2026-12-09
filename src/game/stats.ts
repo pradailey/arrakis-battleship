@@ -22,16 +22,16 @@ export type MatchStats = Readonly<{
   enemyFleetSize: number
   /** Rounds played. A round is one player shot and one enemy reply. */
   turns: number
-  /** The player's special attack: whether and on which move it was used, and what it hit. */
+  /** The player's special attack: how often and from which move it was used, and what it hit. */
   power: Readonly<{
     id: PowerId
     used: boolean
-    /** The player's move number it was used on, or null. */
+    /** Number of times it was fired. */
+    uses: number
+    /** The player's move number of the first use, or null. */
     move: number | null
-    /** New hits on the enemy fleet. */
+    /** New hits on the enemy fleet, over every use. */
     hits: number
-    /** Hits on the player's own fleet (thumper only). */
-    friendlyHits: number
   }>
 }>
 
@@ -48,12 +48,8 @@ function damagedCells(record: MatchRecord, side: Side): Set<string> {
       damaged.add(keyOf(e.coord))
     } else if (e.type === 'worm-strike') {
       for (const hit of e.hits) if (hit.side === side) damaged.add(keyOf(hit.coord))
-    } else if (e.type === 'power') {
-      if (e.by === other(side)) {
-        for (const shot of e.shots) if (isHit(shot.result)) damaged.add(keyOf(shot.coord))
-      } else {
-        for (const hit of e.friendly) damaged.add(keyOf(hit.coord))
-      }
+    } else if (e.type === 'power' && e.by === other(side)) {
+      for (const shot of e.shots) if (isHit(shot.result)) damaged.add(keyOf(shot.coord))
     }
   }
   return damaged
@@ -61,15 +57,17 @@ function damagedCells(record: MatchRecord, side: Side): Set<string> {
 
 /** The player's special attack, read from the match record. */
 export function powerStats(record: MatchRecord, side: Side = 'player'): MatchStats['power'] {
-  const used = record.events.find((e) => e.type === 'power' && e.by === side)
-  const id = FACTION_POWER[record.factions[side]]
-  if (used?.type !== 'power') return { id, used: false, move: null, hits: 0, friendlyHits: 0 }
+  const uses = record.events.flatMap((e) => (e.type === 'power' && e.by === side ? [e] : []))
+  const first = uses[0]
+  if (!first) {
+    return { id: FACTION_POWER[record.factions[side]], used: false, uses: 0, move: null, hits: 0 }
+  }
   return {
-    id: used.power,
+    id: first.power,
     used: true,
-    move: used.move,
-    hits: used.shots.filter((s) => isHit(s.result)).length,
-    friendlyHits: used.friendly.length,
+    uses: uses.length,
+    move: first.move,
+    hits: uses.reduce((n, e) => n + e.shots.filter((s) => isHit(s.result)).length, 0),
   }
 }
 
