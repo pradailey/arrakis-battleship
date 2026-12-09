@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { startBattle } from './helpers.ts'
 
 const TITLES = [
   'Choose your faction',
@@ -162,4 +163,18 @@ test('320px: the step buttons stay on one row', async ({ page }) => {
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(tops).toHaveLength(TITLES.length)
   expect(new Set(tops).size).toBe(1)
+})
+
+test('How to Play can be opened in-game from the battle header (BUG-B1-12)', async ({ page }) => {
+  await page.goto('./')
+  await startBattle(page)
+  const opener = page.getByRole('button', { name: 'How to Play' })
+  await expect(opener).toBeVisible()
+  await opener.click()
+  const modal = page.getByRole('dialog', { name: 'How to Play' })
+  await expect(modal).toBeVisible()
+  await expect(modal.locator('.help__count')).toHaveText('Step 1 of 8: Choose your faction')
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await expect(opener).toBeFocused()
 })

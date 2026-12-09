@@ -45,8 +45,10 @@ async function textContrast(page: Page): Promise<TextSample[]> {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement
       const text = node.textContent?.trim() ?? ''
-      if (!el || !text || el.closest('.desert, [aria-disabled="true"], :disabled')) continue
+      if (!el || !text || el.closest('.desert, .sr-only, [aria-disabled="true"], :disabled'))
+        continue
       const style = getComputedStyle(el)
+      if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clipPath === 'inset(50%)') continue
       const color = parse(style.webkitTextFillColor || style.color)
       if (color.a === 0) continue // gradient-filled carved lettering has its own outline and glow
       let opacity = 1

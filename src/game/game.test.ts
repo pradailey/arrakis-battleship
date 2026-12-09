@@ -276,14 +276,22 @@ describe('sandworm', () => {
     )
   })
 
-  it('logs the sign by row and the sweep by line, hits and empty cells', () => {
-    const line = [
+  it('logs the sign and sweep by row for horizontal lines and column for vertical lines (BUG-F21-2)', () => {
+    const colLine = [
       { r: 2, c: 4 },
       { r: 3, c: 4 },
       { r: 4, c: 4 },
     ]
-    expect(describeEvent({ type: 'worm-warning', by: 'ai', target: 'player', line })).toBe(
-      "Worm sign near row 4 on your dunes: it strikes after the enemy's next move.",
+    const rowLine = [
+      { r: 2, c: 3 },
+      { r: 2, c: 4 },
+      { r: 2, c: 5 },
+    ]
+    expect(describeEvent({ type: 'worm-warning', by: 'ai', target: 'player', line: colLine })).toBe(
+      "Worm sign near column E on your dunes: it strikes after the enemy's next move.",
+    )
+    expect(describeEvent({ type: 'worm-warning', by: 'player', target: 'ai', line: rowLine })).toBe(
+      'Worm sign near row 3 on the enemy dunes: it strikes after your next move.',
     )
     const o = ship('o', 2, 3, 3)
     expect(
@@ -292,7 +300,7 @@ describe('sandworm', () => {
         marks: [],
         by: 'ai',
         target: 'player',
-        line,
+        line: colLine,
         hits: [
           { side: 'player', coord: { r: 3, c: 4 }, ship: o },
           { side: 'player', coord: { r: 4, c: 4 }, ship: o },

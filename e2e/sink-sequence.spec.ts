@@ -217,7 +217,18 @@ test('each sinking flashes its ship name over the hit board once, with the explo
     await page.evaluate(takeTurn)
     await page.clock.runFor(200)
   }
-  await page.clock.runFor(3000)
+  // Let the rest of the current turn (including any AI shot, worm or sinking) settle cleanly
+  // before comparing flashes against wrecks, so no sinking is caught between its flash and wreck.
+  for (let step = 0; step < 120; step++) {
+    const settled = await page.evaluate(
+      () =>
+        Boolean(document.querySelector('.endscreen')) ||
+        Boolean(document.querySelector('.game__turn')?.textContent?.startsWith('Your turn')),
+    )
+    if (settled) break
+    await page.clock.runFor(200)
+  }
+  await page.clock.runFor(1200)
   const log = await readLog(page)
   const ids = await page
     .locator('section[aria-label="Enemy dunes"] .sunk-ship[data-ship-id]')

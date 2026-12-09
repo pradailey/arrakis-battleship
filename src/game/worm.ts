@@ -85,6 +85,13 @@ export function pickWormLine(rng: Rng, board: Board): Coord[] | null {
 export const wormRow = (line: readonly Coord[]): number =>
   (line[Math.floor(line.length / 2)]?.r ?? 0) + 1
 
+/** `row 4` for a horizontal worm line, `column B` for a vertical one. */
+export function wormLineName(line: readonly Coord[]): string {
+  const first = line[0] ?? { r: 0, c: 0 }
+  const vertical = line.length > 1 && line[1]!.c === first.c
+  return vertical ? `column ${String.fromCharCode(65 + first.c)}` : `row ${first.r + 1}`
+}
+
 export type WormResult = {
   board: Board
   /** Ship cells newly damaged by the worm. */

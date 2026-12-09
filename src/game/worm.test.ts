@@ -409,7 +409,7 @@ describe('a ship sinks between the worm sign and the strike', () => {
     expect(strikeEvent.line).toEqual(pickWormLine(createRng(s.rngState), afterShot))
     expect(playerFire(s, { r: 4, c: 5 })).toEqual(res)
     expect(describeEvent(strikeEvent)).toMatch(
-      /^A wreck now lies under the worm sign near row 5, so the worm turns away and rises near row \d+\. The worm sweeps (row \d+|column [A-J]) on the enemy dunes: \d+ hits?, \d+ empty\./,
+      /^A wreck now lies under the worm sign near column E, so the worm turns away and rises near (row \d+|column [A-J])\. The worm sweeps (row \d+|column [A-J]) on the enemy dunes: \d+ hits?, \d+ empty\./,
     )
     expect(res.state.wormSign.ai).toBeNull()
     expect(movesUntilStrike(res.state.moves.player)).toBe(WORM_INTERVAL)
@@ -458,8 +458,12 @@ describe('a ship sinks between the worm sign and the strike', () => {
     expect(res.events.map((e) => e.type)).toEqual(['shot', 'worm-skip'])
     const skip = res.events[1]!
     expect(skip).toEqual({ type: 'worm-skip', by: 'player', target: 'ai', warned: sign })
+    const signName =
+      sign![0]!.c === sign![1]!.c
+        ? `column ${String.fromCharCode(65 + sign![0]!.c)}`
+        : `row ${sign![0]!.r + 1}`
     expect(describeEvent(skip)).toBe(
-      `A wreck now lies under the worm sign near row ${(sign![1]!.r ?? 0) + 1} on the enemy dunes. The worm finds nothing to take, and it sinks back into the sand.`,
+      `A wreck now lies under the worm sign near ${signName} on the enemy dunes. The worm finds nothing to take, and it sinks back into the sand.`,
     )
     expect(res.state.wormSign.ai).toBeNull()
     expect(res.state.rngState).toBe(s.rngState)

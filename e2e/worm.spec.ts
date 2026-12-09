@@ -15,14 +15,22 @@ const myShots = async (page: Page) =>
  */
 type Drawn = { ripples: number; rings: number; worm: boolean; quake: boolean; reduced: boolean }
 
+type PhaseMark = { phase: string; t: number }
+
 async function recordPhases(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = []
+    const marks: PhaseMark[] = []
     const drawn: Record<string, Drawn> = {}
-    Object.assign(window, { wormPhases: seen, wormDrawn: drawn })
+    Object.assign(window, { wormPhases: seen, wormMarks: marks, wormDrawn: drawn })
+    let last: string | null = null
     new MutationObserver(() => {
       const el = document.querySelector('[data-testid="worm-layer"]')
       const now = el ? `${el.getAttribute('data-target')}:${el.getAttribute('data-phase')}` : null
+      if (now !== last) {
+        marks.push({ phase: now ?? 'idle', t: performance.now() })
+        last = now
+      }
       if (!el || !now) return
       if (seen.at(-1) !== now) seen.push(now)
       const d = (drawn[now] ??= { ripples: 0, rings: 0, worm: false, quake: false, reduced: false })
@@ -36,6 +44,8 @@ async function recordPhases(page: Page) {
 }
 const phases = (page: Page) =>
   page.evaluate(() => (window as unknown as { wormPhases: string[] }).wormPhases)
+const phaseMarks = (page: Page) =>
+  page.evaluate(() => (window as unknown as { wormMarks: PhaseMark[] }).wormMarks)
 const drawn = (page: Page, phase: string) =>
   page.evaluate(
     (p) => (window as unknown as { wormDrawn: Record<string, Drawn> }).wormDrawn[p],
@@ -76,9 +86,11 @@ test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the w
   await expect(layer(page)).toHaveAttribute('data-phase', 'sign')
   await expect(page.getByTestId('worm-status')).toHaveText('Worm sign on the enemy dunes!')
   await expect(layer(page)).toHaveAttribute('data-target', 'ai')
-  await expect(page.getByTestId('worm-sign')).toContainText(/Worm sign\s*near row \d+/i)
+  await expect(page.getByTestId('worm-sign')).toContainText(
+    /Worm sign\s*near (row \d+|column [A-J])/i,
+  )
   await expect(page.locator('.log__list li').first()).toContainText(
-    /^Worm sign near row \d+ on the enemy dunes/,
+    /^Worm sign near (row \d+|column [A-J]) on the enemy dunes/,
   )
   await expect(enemy(page).locator('.cell--worm')).toHaveCount(3)
 
@@ -146,7 +158,6 @@ test('reduced motion: the worm is a short flash and ripple with no worm drawn or
     .getByRole('button', { name: /, unknown$/ })
     .first()
     .click()
-  const started = Date.now()
   // Each reduced phase is shorter than Playwright's polling, so read what the recorder saw.
   await phaseSeen(page, 'ai:approach')
   await yourTurn(page)
@@ -157,8 +168,16 @@ test('reduced motion: the worm is a short flash and ripple with no worm drawn or
   expect(
     Math.max(...(await Promise.all(strike.map(async (p) => (await drawn(page, p))!.rings)))),
   ).toBeGreaterThan(0)
-  // Both teams' strikes, the AI's shot and its sign play out in well under the full animation.
-  expect(Date.now() - started).toBeLessThan(4_000)
+  // Measure the reduced-motion strike in-page from approach to submerge end (excluding any
+  // 1600 ms sink-sound gap or Playwright polling backoff): full motion is 2500 ms, reduced ~750 ms.
+  const marks = await phaseMarks(page)
+  const approachIdx = marks.findIndex((m) => m.phase === 'ai:approach')
+  const submergeIdx = marks.findIndex((m, i) => i > approachIdx && m.phase === 'ai:submerge')
+  const afterSubmerge = marks[submergeIdx + 1]
+  expect(approachIdx).toBeGreaterThanOrEqual(0)
+  expect(submergeIdx).toBeGreaterThan(approachIdx)
+  expect(afterSubmerge).toBeDefined()
+  expect(afterSubmerge!.t - marks[approachIdx]!.t).toBeLessThan(2_000)
   await expect(page.locator('.log__list li').filter({ hasText: /^The worm sweeps/ })).toHaveCount(2)
 })
 

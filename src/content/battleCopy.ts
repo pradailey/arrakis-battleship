@@ -37,9 +37,9 @@ export const WORM_NOTHING_TO_TAKE = 'The worm finds nothing to take'
 export const wormSkipLine = (dunes: string): string => `${WORM_NOTHING_TO_TAKE} on ${dunes}.`
 
 /** A ship sank on the warned line before the strike and no other line is clear. */
-export const wormCancelLine = (dunes: string, row: number): string =>
-  `A wreck now lies under the worm sign near row ${row} on ${dunes}. ${WORM_NOTHING_TO_TAKE}, and it sinks back into the sand.`
+export const wormCancelLine = (dunes: string, line: string): string =>
+  `A wreck now lies under the worm sign near ${line} on ${dunes}. ${WORM_NOTHING_TO_TAKE}, and it sinks back into the sand.`
 
 /** A ship sank on the warned line before the strike, so the worm turns to a clear line. */
-export const wormTurnLine = (warnedRow: number, row: number): string =>
-  `A wreck now lies under the worm sign near row ${warnedRow}, so the worm turns away and rises near row ${row}.`
+export const wormTurnLine = (warnedLine: string, line: string): string =>
+  `A wreck now lies under the worm sign near ${warnedLine}, so the worm turns away and rises near ${line}.`
