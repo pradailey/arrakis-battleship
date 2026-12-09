@@ -26,3 +26,12 @@
 - Fix: not fixed in F17. Suggest dimming the border of unselected cards (for example `.faction-card:not(.is-selected)`) after F20 merges.
 - Test: none yet.
 - Severity: minor. Status: open, handoff.
+
+## F17-4 main CI red: settings-panel hotkey e2e checks a tooltip class that no longer exists (handoff)
+
+- Found by: F17, full `npm run e2e` on this branch; the same test fails in the CI run for the F18 merge on main (run 48213108282).
+- Symptom: "weapon keys typed in the settings panel do not pick a weapon" times out waiting for class `weapon__tip--shown`; the tooltip has `weapon-tip weapon-tip--shown`.
+- Root cause: F18 wrote the test against the old tooltip class; F16's tooltip portal (merged first) renamed it to `weapon-tip--shown`. The `not.toHaveClass` check on the same old name also always passed, so it checked nothing.
+- Fix: 7a51d03 on this branch — both checks in e2e/log-setting.spec.ts use `/weapon-tip--shown/`. If B1 fixes it on main first, keep either copy; the change is the same.
+- Test: e2e/log-setting.spec.ts "weapon keys typed in the settings panel do not pick a weapon" passes again.
+- Severity: major (main CI red). Status: fixed on feat/faction-select-weapons, handoff to B1/Lead.
