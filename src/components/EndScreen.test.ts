@@ -105,3 +105,99 @@ describe('EndScreen', () => {
     expect(render('draw')).toContain('>Draw<')
   })
 })
+
+type MpProps = Partial<Parameters<typeof EndScreen>[0]>
+
+const renderMp = (winner: Winner, props: MpProps = {}) =>
+  renderToStaticMarkup(
+    createElement(EndScreen, {
+      winner,
+      record: record('fremen'),
+      isMultiplayer: true,
+      onRematch: () => {},
+      onLeave: () => {},
+      onPlayAgain: () => {},
+      onMenu: () => {},
+      ...props,
+    }),
+  )
+
+const button = (html: string, text: string) =>
+  new RegExp(`<button[^>]*>${text}</button>`).exec(html)?.[0] ?? ''
+
+describe('EndScreen multiplayer endings', () => {
+  it('shows "Opponent forfeited" for both forfeit reasons on a win', () => {
+    for (const reason of ['forfeit-inactivity', 'forfeit-disconnect'] as const) {
+      const html = renderMp('player', { reason })
+      expect(headlineOf(html)).toBe('OPPONENT FORFEITED')
+      expect(html).toContain('data-ending="opponent-forfeited"')
+      expect(html).toContain('>Victory<')
+      expect(html).toContain('endscene--sunrise')
+    }
+  })
+
+  it('shows "Opponent left" with Rematch disabled and Leave as the main action', () => {
+    const html = renderMp('player', { reason: 'opponent-left' })
+    expect(headlineOf(html)).toBe('OPPONENT LEFT')
+    expect(html).toContain('data-ending="opponent-left"')
+    const rematch = button(html, 'Rematch')
+    expect(rematch).toContain('aria-disabled="true"')
+    expect(rematch).not.toContain('btn--primary')
+    expect(button(html, 'Leave')).toContain('btn btn--primary')
+    expect(html).toContain('Your opponent has left the room, so a rematch is not possible.')
+  })
+
+  it('keeps Rematch live after a forfeit while the opponent is still connected', () => {
+    const html = renderMp('player', { reason: 'forfeit-inactivity' })
+    const rematch = button(html, 'Rematch')
+    expect(rematch).toContain('btn btn--primary')
+    expect(rematch).not.toContain('aria-disabled')
+    expect(html).toContain('>Leave<')
+  })
+
+  it('disables Rematch while the opponent or this player is offline', () => {
+    const away = renderMp('player', { reason: 'forfeit-disconnect', opponentConnected: false })
+    expect(button(away, 'Rematch')).toContain('aria-disabled="true"')
+    expect(away).toContain('Your opponent is offline. Rematch opens if they reconnect.')
+    const offline = renderMp('ai', { reason: 'fleet-sunk', connection: 'reconnecting' })
+    expect(button(offline, 'Rematch')).toContain('aria-disabled="true"')
+    expect(offline).toContain('You are offline.')
+  })
+
+  it('links the rematch note to the button and shows a requested rematch', () => {
+    const html = renderMp('player', { reason: 'fleet-sunk', rematchStatus: 'requested-by-me' })
+    const noteId = /<p id="([^"]+)" class="endscreen__rematch-note"/.exec(html)?.[1]
+    expect(noteId).toBeTruthy()
+    expect(button(html, 'Waiting for opponent…')).toContain(`aria-describedby="${noteId}"`)
+    expect(button(html, 'Waiting for opponent…')).toContain('aria-disabled="true"')
+    expect(renderMp('player', { rematchStatus: 'requested-by-opponent' })).toContain(
+      '>Accept Rematch<',
+    )
+  })
+
+  it('tells the local player they forfeited on a forfeit loss', () => {
+    const html = renderMp('ai', { reason: 'forfeit-inactivity' })
+    expect(headlineOf(html)).toBe('YOU FORFEITED')
+    expect(html).toContain('data-ending="you-forfeited"')
+    expect(html).toContain('endscene--worm')
+  })
+
+  it('uses the faction pools for a sunk fleet and never shows variants in single-player', () => {
+    const sunk = renderMp('player', { reason: 'fleet-sunk' })
+    expect(END_MESSAGES.fremen.win.map((m) => m.headline)).toContain(headlineOf(sunk))
+    expect(sunk).not.toContain('data-ending')
+    expect(sunk).not.toContain('endscreen__rematch-note')
+    const single = renderToStaticMarkup(
+      createElement(EndScreen, {
+        winner: 'player',
+        record: record('fremen'),
+        reason: 'opponent-left',
+        onPlayAgain: () => {},
+        onMenu: () => {},
+      }),
+    )
+    expect(END_MESSAGES.fremen.win.map((m) => m.headline)).toContain(headlineOf(single))
+    expect(single).toMatch(/<button[^>]*>Play again<\/button>/)
+    expect(single).not.toContain('>Rematch<')
+  })
+})

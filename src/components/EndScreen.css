@@ -138,6 +138,12 @@
   flex: 1;
 }
 
+.endscreen__rematch-note {
+  margin: -0.4rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .endscreen__reveal {
   text-align: left;
   color: var(--muted);
