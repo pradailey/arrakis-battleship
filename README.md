@@ -5,7 +5,7 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 **Play it live:** https://pradailey.github.io/arrakis-battleship/
 
 - Two AI levels: Easy fires at random legal cells. Hard hunts on a checkerboard and finishes ships off once it finds them, and aims its special attack with a probability heatmap.
-- A weapon bar with each faction's normal weapon and a one-time special attack: the Fremen Thumper Strike (3×3 worm, friendly fire included) or the Harkonnen Lasgun Strike (a 9-cell beam).
+- A weapon bar with each faction's normal weapon and a rechargeable special attack (one charge every 7 moves, up to 2 stored): the Fremen Thumper Strike (a 3×3 worm on the enemy board) or the Harkonnen Lasgun Strike (a 9-cell beam). Neither special has friendly fire.
 - Click, keyboard (arrows + Enter/Space, click or `R` to rotate) and touch play. Layout works down to 320 px wide.
 - Separate music and effects volume plus mute. Settings and difficulty are saved in your browser.
 - No backend. Static React + Vite + TypeScript (strict) with plain CSS.
@@ -43,12 +43,13 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 ## Weapons and special attacks
 
 - Your weapon bar sits under your board. The normal weapon (key 1) is always ready and is selected at the start of every turn. The Fremen fire the Maula Pistol, House Harkonnen the Harkonnen Artillery.
-- Your faction's special attack (key 2) unlocks after your 10th move, so you can first use it on move 11. Until then it is greyed out and its tooltip counts the moves left. Shots and special attacks both count as moves.
-- Each special attack works once per match and takes your turn. Picking a weapon is free: press Esc or pick the normal weapon again to stop aiming without using it.
-- Thumper Strike (Fremen): a thumper is planted and a worm erupts over the 3×3 area around it. It hits every ship there, yours included, and leaves boulders alone.
-- Lasgun Strike (House Harkonnen): a beam sweeps 9 cells of a row or column through your target. Press R or the Row/Column button to switch. It passes over boulders and only hits the enemy.
-- Aim with the mouse or the arrow keys, then click or press Enter. On a touch screen, tap to aim, then tap Confirm. Cells already fired at are not hit again.
-- The AI gets its own faction’s special attack after its 10th move, under the same rules.
+- Your faction's special attack (key 2) earns one charge on every 7th move you make (moves 7, 14, 21 and so on). Shots and special attacks both count as moves, but the move that fires a special never earns a charge. You can store up to 2 charges; the button shows how many you hold and glows softly while one is ready.
+- Firing a special spends one charge and takes your turn. With no charge it is greyed out and its tooltip counts the moves to the next one. Picking a weapon is free: press Esc or pick the normal weapon again to stop aiming without using it.
+- Thumper Strike (Fremen): a thumper is planted and a worm erupts over the 3×3 area around it on the enemy board, cut off at the edge. It hits every enemy ship there and leaves boulders alone. The worm will not rise over a sunken ship: if the area touches a wreck you see “A sunken wreck blocks the worm”, unless every spot does, when the strike simply skips the wreck.
+- Lasgun Strike (House Harkonnen): a beam sweeps 9 cells of a row or column through your target. Press R or the Row/Column button to switch. It passes over boulders.
+- Neither special ever damages your own fleet. Aim with the mouse or the arrow keys, then click or press Enter. On a touch screen, tap to aim, then tap Confirm. Cells already fired at are not hit again.
+- The AI earns and stores charges for its own faction's special under the same rules.
+- Hovering, focusing or tapping either weapon button shows a tooltip in front of the boards with the weapon's name, a one-line description, its area and its availability.
 - Specials have their own short cinematic and sounds; reduced motion keeps the banner and impact flashes but drops the zoom, shake and sweep. See [DESIGN.md](DESIGN.md) for the rules, AI targeting and balance numbers.
 
 ## End screens
