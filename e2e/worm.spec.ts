@@ -104,8 +104,10 @@ test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the w
   expect(await drawn(page, 'ai:approach')).toMatchObject({ ripples: 3, worm: false })
   expect(await drawn(page, 'ai:surface')).toMatchObject({ worm: true, quake: true })
   await expect(
-    page.locator('.log__list li').filter({ hasText: /^The worm strikes the enemy fleet: / }),
-  ).toHaveText([/^The worm strikes the enemy fleet: (no cells|\d+ cells?) hit\./])
+    page.locator('.log__list li').filter({ hasText: /^The worm sweeps .* on the enemy dunes: / }),
+  ).toHaveText([
+    /^The worm sweeps (row \d+|column [A-J]) on the enemy dunes: \d+ hits?, \d+ empty\./,
+  ])
   expect((await myShots(page)).length).toBe(before + 1)
   await expect(enemy(page).locator('.cell--worm')).toHaveCount(0)
   // A strike that sinks a ship adds a 'sinking' phase right after its submerge; whether it does
@@ -125,7 +127,7 @@ test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the w
     'player:submerge',
   ])
   await expect(
-    page.locator('.log__list li').filter({ hasText: 'The worm strikes your fleet:' }),
+    page.locator('.log__list li').filter({ hasText: /^The worm sweeps .* on your dunes: / }),
   ).toHaveCount(1)
   await expect(page.getByTestId('worm-status')).toContainText('Your worm in 5 moves')
 })
@@ -157,9 +159,7 @@ test('reduced motion: the worm is a short flash and ripple with no worm drawn or
   ).toBeGreaterThan(0)
   // Both teams' strikes, the AI's shot and its sign play out in well under the full animation.
   expect(Date.now() - started).toBeLessThan(4_000)
-  await expect(page.locator('.log__list li').filter({ hasText: /^The worm strikes/ })).toHaveCount(
-    2,
-  )
+  await expect(page.locator('.log__list li').filter({ hasText: /^The worm sweeps/ })).toHaveCount(2)
 })
 
 test('on a 390px phone the worm on your dunes is scrolled into view, then the page scrolls back', async ({
