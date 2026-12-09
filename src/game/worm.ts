@@ -1,4 +1,4 @@
-import { cellsOf, emptyBoard, isSunk, isStruck, shipAt, strike } from './board'
+import { cellsOf, emptyBoard, isRock, isSunk, isStruck, shipAt, strike } from './board'
 import type { MatchEvent, MatchRecord } from './match'
 import type { Rng } from './rng'
 import type { Board, Coord, PlacedShip, Side } from './types'
@@ -50,15 +50,30 @@ const crosses = (wrecks: ReadonlySet<number>, line: readonly Coord[]) =>
 export const overlapsWreck = (board: Board, line: readonly Coord[]): boolean =>
   crosses(wreckCells(board), line)
 
-/** The lines the worm may strike on `board`: every line that does not cross a wreck. */
+/** True if any cell of `line` is a rock. Rocks block the worm. */
+export const overlapsRock = (board: Board, line: readonly Coord[]): boolean =>
+  line.some((cell) => isRock(board.rocks, cell))
+
+/** True if the worm may not take `line` on `board`: it crosses a rock or a sunk ship. */
+export const lineBlocked = (board: Board, line: readonly Coord[]): boolean =>
+  overlapsRock(board, line) || overlapsWreck(board, line)
+
+/** Board indexes of every rock and wreck cell on `board`. */
+function blockedCells(board: Board): Set<number> {
+  const cells = wreckCells(board)
+  for (const { r, c } of board.rocks) cells.add(r * BOARD_SIZE + c)
+  return cells
+}
+
+/** The lines the worm may strike on `board`: every line that crosses no rock and no wreck. */
 export function legalWormLines(board: Board): (readonly Coord[])[] {
-  const wrecks = wreckCells(board)
-  return wrecks.size === 0 ? [...WORM_LINES] : WORM_LINES.filter((line) => !crosses(wrecks, line))
+  const blocked = blockedCells(board)
+  return blocked.size === 0 ? [...WORM_LINES] : WORM_LINES.filter((line) => !crosses(blocked, line))
 }
 
 /**
- * Picks the worm's line on `board` with the seeded RNG, among the lines that cross no wreck. Rocks
- * do not count: the worm passes over them. Returns null, without drawing, when no line is legal.
+ * Picks the worm's line on `board` with the seeded RNG, among the lines that cross no rock and no
+ * wreck. Returns null, without drawing, when no line is legal.
  */
 export function pickWormLine(rng: Rng, board: Board): Coord[] | null {
   const legal = legalWormLines(board)
@@ -74,23 +89,28 @@ export type WormResult = {
   board: Board
   /** Ship cells newly damaged by the worm. */
   hits: { coord: Coord; ship: PlacedShip }[]
+  /** Empty sand the worm newly marked as a miss, as if a shot had landed there. */
+  marks: Coord[]
   /** Ships that were afloat before and are sunk after. */
   sunk: PlacedShip[]
 }
 
-/** Damages every unstruck ship cell in the line. Empty sand and rocks are left untouched. */
+/**
+ * Sweeps `line`: every ship cell not yet struck takes damage, and every other cell not yet fired
+ * on (and not a rock) is marked as a miss. Cells already fired on are left as they are.
+ */
 export function applyWorm(board: Board, line: readonly Coord[]): WormResult {
   const hits: WormResult['hits'] = []
+  const marks: Coord[] = []
   for (const coord of line) {
+    if (isStruck(board, coord) || isRock(board.rocks, coord)) continue
     const ship = shipAt(board, coord)
-    if (ship && !isStruck(board, coord)) hits.push({ coord, ship })
+    if (ship) hits.push({ coord, ship })
+    else marks.push(coord)
   }
-  const next = strike(
-    board,
-    hits.map((h) => h.coord),
-  )
+  const next = strike(board, [...hits.map((h) => h.coord), ...marks])
   const sunk = board.ships.filter((s) => !isSunk(board, s) && isSunk(next, s))
-  return { board: next, hits, sunk }
+  return { board: next, hits, marks, sunk }
 }
 
 export const wormTouches = (ship: PlacedShip, line: readonly Coord[]): boolean =>
@@ -118,15 +138,17 @@ function applyRecordEvent(boards: RecordBoards, e: MatchEvent): void {
     )
   } else if (e.type === 'worm-strike') {
     for (const h of e.hits) hit(h.side, [h.coord])
+    hit(e.target, e.marks)
   }
 }
 
 /**
  * Checks a finished match record against the per-team worm rules: worm sign right after a team's
  * 4th, 9th, ... move on the board it attacks, and the strike on that same line after its 5th,
- * 10th, ... move. No sign or strike line may cross a wreck. A strike turns from its warned line
- * only when a ship sank on that line in between, and is skipped only when no line is clear of
- * wrecks. Returns one message per violation (empty when the record is consistent).
+ * 10th, ... move. No sign or strike line may cross a rock or a wreck. A strike hits exactly the
+ * line's ship cells not yet struck and marks exactly its other cells not yet fired on. It turns
+ * from its warned line only when a ship sank on that line in between, and is skipped only when no
+ * line is clear of rocks and wrecks. Returns one message per violation (empty when the record is consistent).
  */
 export function wormRecordErrors(record: MatchRecord): string[] {
   const errors: string[] = []
@@ -170,6 +192,7 @@ export function wormRecordErrors(record: MatchRecord): string[] {
         fail(`unexpected worm sign by ${e.by} on ${e.target}`)
       }
       if (overlapsWreck(boards[e.target], e.line)) fail(`worm sign on ${e.target} crosses a wreck`)
+      if (overlapsRock(boards[e.target], e.line)) fail(`worm sign on ${e.target} crosses a rock`)
       sign[e.target] = e.line
       expectSign = null
     } else if (e.type === 'worm-strike' || e.type === 'worm-skip') {
@@ -198,11 +221,24 @@ export function wormRecordErrors(record: MatchRecord): string[] {
       }
       if (e.type === 'worm-strike') {
         if (overlapsWreck(board, e.line)) fail(`strike on ${e.target} crosses a wreck`)
+        if (overlapsRock(board, e.line)) fail(`strike on ${e.target} crosses a rock`)
         if (e.hits.some((h) => h.side !== e.target))
           fail(`strike on ${e.target} hit the other board`)
+        const swept = applyWorm(board, e.line)
+        if (!sameLine(swept.marks, e.marks)) {
+          fail(`strike on ${e.target} did not mark exactly the untouched empty sand`)
+        }
+        if (
+          !sameLine(
+            swept.hits.map((h) => h.coord),
+            e.hits.map((h) => h.coord),
+          )
+        ) {
+          fail(`strike on ${e.target} did not hit exactly the untouched ship cells`)
+        }
         applyRecordEvent(boards, e)
       } else if (!noLegalLine(e.target)) {
-        fail(`skip on ${e.target} while a line was clear of wrecks`)
+        fail(`skip on ${e.target} while a line was clear of rocks and wrecks`)
       }
       sign[e.target] = null
       expectStrike = null

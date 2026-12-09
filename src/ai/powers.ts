@@ -8,7 +8,7 @@ import {
   powerBlocked,
   powerOf,
   viewOf,
-  wreckBlocks,
+  thumperBlocked,
 } from '../game'
 import type { Difficulty } from './ai'
 import { chooseShot } from './ai'
@@ -97,11 +97,11 @@ export function isUsefulTarget(view: BoardView, power: PowerId, target: PowerTar
 
 /**
  * Every target the AI may aim at on `enemy`: it fires at least one new cell, and a Thumper's area
- * does not touch a sunken wreck (unless every centre does, see wreckBlocks).
+ * does not touch a sunken wreck (unless every centre does, see thumperBlocked).
  */
 export function legalPowerTargets(view: BoardView, enemy: Board, power: PowerId): PowerTarget[] {
   return powerTargets(power).filter(
-    (t) => isUsefulTarget(view, power, t) && !wreckBlocks(power, enemy, t),
+    (t) => isUsefulTarget(view, power, t) && !thumperBlocked(power, enemy, t),
   )
 }
 

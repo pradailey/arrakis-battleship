@@ -138,6 +138,11 @@ export function powerArea(power: PowerId, target: PowerTarget): Coord[] {
 
 /** Log, preview and tooltip text for a Thumper aimed so its area touches a sunken wreck. */
 export const WRECK_BLOCKED_TEXT = 'A sunken wreck blocks the worm'
+/** Preview and tooltip text for a Thumper aimed so its area touches a rock. */
+export const ROCK_BLOCKED_TEXT = 'Rock blocks the worm'
+
+/** Why a Thumper may not be aimed somewhere: a rock or a sunken wreck in its area. */
+export type ThumperBlock = 'rock' | 'wreck'
 
 /** Cells of `board`'s sunk ships, as "r,c" keys. */
 function wreckKeys(board: Board): Set<string> {
@@ -148,24 +153,42 @@ function wreckKeys(board: Board): Set<string> {
   return keys
 }
 
-const touchesWreck = (wrecks: ReadonlySet<string>, center: Coord): boolean =>
-  thumperArea(center).some(({ r, c }) => wrecks.has(`${r},${c}`))
+const touches = (keys: ReadonlySet<string>, center: Coord): boolean =>
+  thumperArea(center).some(({ r, c }) => keys.has(`${r},${c}`))
 
 /**
- * True if a Thumper centred on `center` may not be aimed there: its 3x3 area overlaps a cell of a
- * ship already sunk on the attacked `board`, and some other centre on the board is clear of
- * wrecks. When every centre touches a wreck, any centre is allowed (the wreck cells are already
- * struck, so the strike skips them). The Lasgun is never blocked.
+ * What blocks a Thumper centred on `target` on the attacked `board`, or null if it may be aimed
+ * there. Its 3x3 area may not include a rock or a cell of a ship already sunk (a rock is reported
+ * first). When every centre on the board touches a rock or a wreck, any centre is allowed and the
+ * strike skips those cells (rocks are never fired on, wrecks are already struck). The Lasgun is a
+ * beam, not a worm, and is never blocked.
  */
-export function wreckBlocks(power: PowerId, board: Board, target: PowerTarget): boolean {
-  if (power !== 'thumper') return false
+export function thumperBlock(
+  power: PowerId,
+  board: Board,
+  target: PowerTarget,
+): ThumperBlock | null {
+  if (power !== 'thumper') return null
+  const rocks = new Set(board.rocks.map(({ r, c }) => `${r},${c}`))
   const wrecks = wreckKeys(board)
-  if (wrecks.size === 0 || !touchesWreck(wrecks, target.coord)) return false
+  const onRock = touches(rocks, target.coord)
+  if (!onRock && !touches(wrecks, target.coord)) return null
+  const blocked = new Set([...rocks, ...wrecks])
   for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) if (!touchesWreck(wrecks, { r, c })) return true
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (!touches(blocked, { r, c })) return onRock ? 'rock' : 'wreck'
+    }
   }
-  return false
+  return null
 }
+
+/** True if a Thumper may not be aimed at `target` on `board` (see thumperBlock). */
+export const thumperBlocked = (power: PowerId, board: Board, target: PowerTarget): boolean =>
+  thumperBlock(power, board, target) !== null
+
+/** The preview text for a blocked Thumper target. */
+export const thumperBlockText = (block: ThumperBlock): string =>
+  block === 'rock' ? ROCK_BLOCKED_TEXT : WRECK_BLOCKED_TEXT
 
 /** True if `target` is shaped right for `power`: on the board, with a valid lasgun orientation. */
 export function validPowerTarget(power: PowerId, target: PowerTarget): boolean {

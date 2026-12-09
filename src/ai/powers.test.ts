@@ -9,7 +9,7 @@ import {
   powerRecordErrors,
   replayMatches,
   thumperArea,
-  wreckBlocks,
+  thumperBlocked,
 } from '../game'
 import type { FactionId } from '../game/faction'
 import type { ScoredTarget } from './powers'
@@ -130,13 +130,13 @@ describe('power target choice', () => {
     view[5]![6] = 'sunk'
     const legal = legalPowerTargets(view, player, 'thumper')
     expect(legal.length).toBeGreaterThan(0)
-    for (const t of legal) expect(wreckBlocks('thumper', player, t)).toBe(false)
+    for (const t of legal) expect(thumperBlocked('thumper', player, t)).toBe(false)
     for (let seed = 0; seed < 50; seed++) {
       const t = randomPowerTarget(view, player, 'thumper', createRng(seed))
-      expect(t && wreckBlocks('thumper', player, t)).toBe(false)
+      expect(t && thumperBlocked('thumper', player, t)).toBe(false)
     }
     const move = chooseAiMove({ ...s, player }, 'ai', 'hard', createRng(1))
-    if (move.kind === 'power') expect(wreckBlocks('thumper', player, move.target)).toBe(false)
+    if (move.kind === 'power') expect(thumperBlocked('thumper', player, move.target)).toBe(false)
   })
 
   it('returns no target when every cell has been fired at', () => {

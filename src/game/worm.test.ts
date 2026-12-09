@@ -121,13 +121,16 @@ describe('worm line choice', () => {
     }
   })
 
-  it('may still pick lines over rocks and over hit (but afloat) ships', () => {
+  it('never picks a line over a rock, but may pick one over a hit (but afloat) ship', () => {
     const rocks = [{ r: 0, c: 1 }]
     const board = strike({ ...emptyBoard(rocks), ships: [ship('a', 3, 1, 0)] }, [{ r: 1, c: 0 }])
     const legal = legalWormLines(board).map((l) => l.map(key).join(' '))
-    expect(legal).toContain('0,0 0,1 0,2')
+    expect(legal).not.toContain('0,0 0,1 0,2')
+    expect(legal).not.toContain('0,1 0,2 0,3')
+    expect(legal).not.toContain('0,1 1,1 2,1')
     expect(legal).toContain('1,0 1,1 1,2')
-    expect(legal).toHaveLength(160)
+    // 160 lines minus the 3 through the rock.
+    expect(legal).toHaveLength(157)
   })
 
   it('returns null without drawing when every line crosses a wreck', () => {

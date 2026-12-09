@@ -129,6 +129,7 @@ describe('shotQueue', () => {
       shot('ai', 1, 1, 'sunk'),
       {
         type: 'worm-strike',
+        marks: [],
         by: 'player',
         target: 'ai',
         line: [
@@ -319,6 +320,7 @@ describe('worm in the queue', () => {
   const warning: GameEvent = { type: 'worm-warning', by: 'ai', target: 'player', line }
   const strike = (sinks: boolean): GameEvent => ({
     type: 'worm-strike',
+    marks: [],
     by: 'ai',
     target: 'player',
     line,
@@ -429,6 +431,7 @@ describe('worm in the queue', () => {
     ]
     const turned: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'ai',
       target: 'player',
       line: newLine,
@@ -587,6 +590,7 @@ describe('sink effects for every cause', () => {
   it('a worm strike carries every ship it sinks', () => {
     const strike: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'player',
       target: 'ai',
       line: [{ r: 0, c: 0 }],

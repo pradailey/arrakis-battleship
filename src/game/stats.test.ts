@@ -86,6 +86,7 @@ describe('match stats', () => {
       shot(1, 'ai', 5, 5, 'hit'),
       {
         type: 'worm-strike',
+        marks: [],
         round: 5,
         by: 'ai',
         target: 'player',
@@ -101,6 +102,7 @@ describe('match stats', () => {
       },
       {
         type: 'worm-strike',
+        marks: [],
         round: 5,
         by: 'player',
         target: 'ai',

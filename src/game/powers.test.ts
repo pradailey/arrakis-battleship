@@ -20,7 +20,8 @@ import {
   POWERS,
   thumperArea,
   WRECK_BLOCKED_TEXT,
-  wreckBlocks,
+  thumperBlock,
+  thumperBlocked,
 } from './powers'
 import { powerRecordErrors, replayMatch, replayMatches } from './replay'
 import { matchStats } from './stats'
@@ -84,6 +85,18 @@ const quietCell = (i: number): Coord => ({ r: Math.floor(i / 10) % 3, c: i % 10 
 const must = (res: ReturnType<typeof playerPower>) => {
   if (!res.ok) throw new Error(`unexpected invalid move: ${res.reason}`)
   return res
+}
+
+/** The first centre `by`'s special may be aimed at (a Thumper's area clear of rocks and wrecks). */
+const openCentre = (s: GameState, by: Side): Coord => {
+  const enemy = by === 'player' ? s.ai : s.player
+  const power = s.match.factions[by] === 'fremen' ? 'thumper' : 'lasgun'
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (thumperBlock(power, enemy, { coord: { r, c } }) === null) return { r, c }
+    }
+  }
+  throw new Error('no open centre')
 }
 
 const powerEvent = (events: readonly GameEvent[]) => {
@@ -269,18 +282,17 @@ describe('charges and recharge', () => {
 })
 
 describe('Thumper Strike', () => {
-  it('hits ship segments in the 3x3 on the enemy board only, and ignores rocks', () => {
+  it('hits ship segments in the 3x3 on the enemy board only', () => {
     const s = setup({
       player: [ship('p1', 3, 4, 3)],
       ai: [ship('a1', 2, 3, 4, 'v'), ship('a2', 2, 9, 0)],
-      rocks: [{ r: 5, c: 5 }],
+      rocks: [{ r: 6, c: 5 }],
     })
     const res = must(playerPower(s, { coord: { r: 4, c: 4 } }))
     const e = powerEvent(res.events)
     expect(keys(e.area)).toEqual(keys(thumperArea({ r: 4, c: 4 })))
-    // 9 cells minus the rock: 8 new shots on the enemy board.
-    expect(e.shots).toHaveLength(8)
-    expect(e.shots.some((x) => x.coord.r === 5 && x.coord.c === 5)).toBe(false)
+    // The rock at (6,5) is just outside the area: all 9 cells are new shots on the enemy board.
+    expect(e.shots).toHaveLength(9)
     expect(
       e.shots
         .filter((x) => x.result !== 'miss')
@@ -292,7 +304,7 @@ describe('Thumper Strike', () => {
     expect(e.sunk.map((x) => `${x.side}:${x.ship.id}`)).toEqual(['ai:a1'])
     expect(res.state.player.struck).toEqual(s.player.struck)
     expect(isSunk(res.state.player, s.player.ships[0]!)).toBe(false)
-    expect(isStruck(res.state.ai, { r: 5, c: 5 })).toBe(false)
+    expect(isStruck(res.state.ai, { r: 6, c: 5 })).toBe(false)
     expect(res.state.powers.player).toEqual([
       { power: 'thumper', move: 11, round: s.round, target: { coord: { r: 4, c: 4 } }, hits: 2 },
     ])
@@ -517,10 +529,11 @@ describe('replay', () => {
         s = b.state
       }
       if (s.phase === 'over') continue
-      const p = must(playerPower(s, target))
+      const aim = { ...target, coord: openCentre(s, 'player') }
+      const p = must(playerPower(s, aim))
       s = p.state
       if (s.phase !== 'over')
-        s = must(aiPower(s, { coord: { r: 6, c: 6 }, orientation: 'h' })).state
+        s = must(aiPower(s, { coord: openCentre(s, 'ai'), orientation: 'h' })).state
       expect(s.match.events.filter((e) => e.type === 'power')).toHaveLength(
         s.phase === 'over' && s.powers.ai.length === 0 ? 1 : 2,
       )
@@ -556,7 +569,7 @@ describe('no worm over wrecks (Thumper)', () => {
       { r: 1, c: 2 },
       { r: 0, c: 2 },
     ]) {
-      expect(wreckBlocks('thumper', s.ai, { coord })).toBe(true)
+      expect(thumperBlocked('thumper', s.ai, { coord })).toBe(true)
       expect(playerPower(s, { coord })).toEqual({ ok: false, reason: 'wreck-blocked' })
     }
     // One cell further out, the area clears the wreck.
@@ -565,19 +578,19 @@ describe('no worm over wrecks (Thumper)', () => {
       { r: 0, c: 3 },
       { r: 2, c: 0 },
     ]) {
-      expect(wreckBlocks('thumper', s.ai, { coord })).toBe(false)
+      expect(thumperBlocked('thumper', s.ai, { coord })).toBe(false)
       expect(playerPower(s, { coord }).ok).toBe(true)
     }
   })
 
   it('only counts sunk ships: a hit ship that is still afloat does not block', () => {
     const s = setup({ ai: [ship('a1', 3, 0, 0), ship('a2', 2, 9, 5)], aiStruck: [{ r: 0, c: 0 }] })
-    expect(wreckBlocks('thumper', s.ai, { coord: { r: 1, c: 1 } })).toBe(false)
+    expect(thumperBlocked('thumper', s.ai, { coord: { r: 1, c: 1 } })).toBe(false)
   })
 
   it('never blocks the Lasgun', () => {
     const s = wrecked('harkonnen')
-    expect(wreckBlocks('lasgun', s.ai, { coord: { r: 0, c: 0 }, orientation: 'h' })).toBe(false)
+    expect(thumperBlocked('lasgun', s.ai, { coord: { r: 0, c: 0 }, orientation: 'h' })).toBe(false)
     expect(playerPower(s, { coord: { r: 0, c: 4 }, orientation: 'h' }).ok).toBe(true)
   })
 
@@ -599,7 +612,7 @@ describe('no worm over wrecks (Thumper)', () => {
     })
     for (let r = 0; r < BOARD_SIZE; r++) {
       for (let c = 0; c < BOARD_SIZE; c++)
-        expect(wreckBlocks('thumper', s.ai, { coord: { r, c } })).toBe(false)
+        expect(thumperBlocked('thumper', s.ai, { coord: { r, c } })).toBe(false)
     }
     const res = must(playerPower(s, { coord: { r: 5, c: 1 } }))
     const e = powerEvent(res.events)

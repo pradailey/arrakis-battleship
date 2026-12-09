@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, emptyBoard, isSunk, randomFleet } from './board'
+import { cellsOf, emptyBoard, isSunk, randomFleet, viewOf } from './board'
 import type { GameEvent, GameState, Move } from './game'
 import { restoreMatchFactions } from './faction'
 import { FLEET } from './fleet'
@@ -150,7 +150,7 @@ describe('sandworm', () => {
     }
   })
 
-  it('damages every ship segment in the line and nothing else', () => {
+  it('damages every ship segment in the line and marks the rest of it as misses', () => {
     const line = [
       { r: 3, c: 3 },
       { r: 3, c: 4 },
@@ -164,7 +164,17 @@ describe('sandworm', () => {
     expect(b.hits.map((h) => h.coord)).toEqual([{ r: 3, c: 5 }])
     expect(a.board.struck[3]?.[4]).toBe(true)
     expect(b.board.struck[3]?.[5]).toBe(true)
-    expect(a.board.struck[3]?.[3]).toBe(false)
+    // The empty sand in the line is marked as a miss, on either board, and nothing else changes.
+    expect(a.marks).toEqual([
+      { r: 3, c: 3 },
+      { r: 3, c: 5 },
+    ])
+    expect(b.marks).toEqual([
+      { r: 3, c: 3 },
+      { r: 3, c: 4 },
+    ])
+    expect(viewOf(a.board)[3]?.slice(3, 6)).toEqual(['miss', 'hit', 'miss'])
+    for (const res of [a, b]) expect(res.board.struck.flat().filter(Boolean)).toHaveLength(3)
   })
 
   it('does not double-count already-hit cells or re-sink sunk ships', () => {
@@ -279,6 +289,7 @@ describe('sandworm', () => {
     expect(
       describeEvent({
         type: 'worm-strike',
+        marks: [],
         by: 'ai',
         target: 'player',
         line,
@@ -314,11 +325,8 @@ describe('sandworm', () => {
     expect(res.events[0]?.type).toBe('worm-strike')
     expect(res.events.slice(1).every((e) => e.type === 'shot')).toBe(true)
     expect(res.events[0]).toMatchObject({ type: 'worm-strike', by: 'player', target: 'ai' })
-    // The attack saw the board as the worm left it.
-    const wormTook = s.ai.ships
-      .flatMap(cellsOf)
-      .some((c) => c.r === line[0]!.r && c.c === line[0]!.c)
-    expect(seen[0]).toBe(wormTook)
+    // The attack saw the board as the worm left it: the worm hit or marked every line cell.
+    expect(seen[0]).toBe(true)
     expect(res.state.moves.player).toBe(WORM_INTERVAL)
 
     // A shot, by contrast, lands before the strike it earns.

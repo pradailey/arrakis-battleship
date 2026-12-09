@@ -144,6 +144,7 @@ describe('sunk reveal timing', () => {
       { type: 'shot', by: 'player', coord: { r: 9, c: 9 }, result: 'miss' },
       {
         type: 'worm-strike',
+        marks: [],
         by: 'player',
         target: 'ai',
         line,
@@ -179,6 +180,7 @@ describe('sunk reveal timing', () => {
     const wreck = boardWith([orni], cellsOf(orni))
     const harmless: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'ai',
       target: 'player',
       line,

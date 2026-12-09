@@ -11,13 +11,13 @@ import {
   FACTION_WEAPON,
   powerArea,
   validPowerTarget,
-  wreckBlocks,
+  thumperBlock,
 } from './powers'
 import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import type { Board, Coord, InvalidReason, PlacedShip, ShotResult, Side } from './types'
 import type { MoveCounts } from './worm'
-import { applyWorm, opponent, overlapsWreck, pickWormLine, strikeEarned, warningDue } from './worm'
+import { applyWorm, lineBlocked, opponent, pickWormLine, strikeEarned, warningDue } from './worm'
 
 export type Phase = 'player-turn' | 'ai-turn' | 'over'
 export type Winner = Side | 'draw'
@@ -59,11 +59,13 @@ export type GameEvent =
       target: Side
       line: Coord[]
       hits: { side: Side; coord: Coord; ship: PlacedShip }[]
+      /** Empty sand on the `target` board the worm marked as a miss, in sweep order. */
+      marks: Coord[]
       sunk: { side: Side; ship: PlacedShip }[]
       warned?: Coord[]
     }
   /**
-   * The strike team `by` earned found no line that crosses no wreck, so it did not happen.
+   * The strike team `by` earned found no line clear of rocks and wrecks, so it did not happen.
    * `warned` is the sign it cancels (a ship sank on it after the call), or null if none was called.
    */
   | { type: 'worm-skip'; by: Side; target: Side; warned: Coord[] | null }
@@ -181,6 +183,7 @@ function toMatchEvent(event: GameEvent, round: number, state: GameState): MatchE
         target: event.target,
         line: event.line,
         hits: event.hits.map(({ side, coord }) => ({ side, coord })),
+        marks: event.marks,
         ...(event.warned ? { warned: event.warned } : {}),
       }
     case 'worm-skip':
@@ -224,8 +227,9 @@ export function wormStrikeDue(state: GameState, side: Side): boolean {
 
 /**
  * Lands the strike `side` has earned on the board it attacks, then runs the win check (the worm
- * can sink the last ship). The worm never crosses a wreck: if a ship sank on the warned line after
- * the sign was called, it turns to another legal line from the seeded RNG. With no legal line (or
+ * can sink the last ship). The worm never crosses a rock or a wreck: if a ship sank on the warned
+ * line after the sign was called, it turns to another legal line from the seeded RNG. It damages
+ * the line's ship cells and marks its untouched empty sand as misses. With no legal line (or
  * no sign, because none was legal when it was due) the strike is skipped. The sign is cleared
  * either way, so the team's next strike comes WORM_INTERVAL moves later. Does nothing if no strike
  * is due.
@@ -236,7 +240,7 @@ export function resolveWormStrike(state: GameState, side: Side, events: GameEven
   const warned = state.wormSign[target]
   const board = boardOf(state, target)
   const cleared = { ...state, wormSign: { ...state.wormSign, [target]: null } }
-  if (warned && !overlapsWreck(board, warned)) {
+  if (warned && !lineBlocked(board, warned)) {
     return landWormStrike(cleared, side, [...warned], null, events)
   }
   const rng = createRng(state.rngState)
@@ -263,6 +267,7 @@ function landWormStrike(
     target,
     line,
     hits: res.hits.map((h) => ({ side: target, ...h })),
+    marks: res.marks,
     sunk: res.sunk.map((ship) => ({ side: target, ship })),
     ...(warned ? { warned } : {}),
   })
@@ -271,7 +276,8 @@ function landWormStrike(
 
 /**
  * Calls worm sign on the opposing board when `side`'s next move will earn a strike. The line
- * crosses no wreck; if every line does, no sign is called and the strike will be skipped.
+ * crosses no rock and no wreck; if every line does, no sign is called and the strike will be
+ * skipped.
  */
 export function callWormSign(state: GameState, side: Side, events: GameEvent[]): GameState {
   if (!warningDue(state.moves[side])) return state
@@ -368,7 +374,8 @@ export function powerBlocked(state: GameState, side: Side): InvalidReason | null
  * A team's special attack, aimed at `target` on the board it attacks. It spends one charge, counts
  * as a move and resolves after any worm strike the same move earns. Rocks and cells already fired
  * on are skipped; every other cell in the area is fired on like a shot. It only ever damages the
- * enemy fleet. A Thumper may not be aimed so its area touches a sunken wreck (see wreckBlocks).
+ * enemy fleet. A Thumper may not be aimed so its area touches a rock or a sunken wreck (see
+ * thumperBlock).
  */
 export function powerMove(target: PowerTarget): Move {
   const used = (state: GameState, by: Side, hits: number): GameState => ({
@@ -389,7 +396,8 @@ export function powerMove(target: PowerTarget): Move {
       if (!validPowerTarget(power, target)) return 'out-of-bounds'
       const blocked = powerBlocked(state, by)
       if (blocked) return blocked
-      return wreckBlocks(power, boardOf(state, opponent(by)), target) ? 'wreck-blocked' : null
+      const block = thumperBlock(power, boardOf(state, opponent(by)), target)
+      return block === null ? null : block === 'rock' ? 'rock-blocked' : 'wreck-blocked'
     },
     resolve: (state, by, events) => {
       const power = powerOf(state, by)

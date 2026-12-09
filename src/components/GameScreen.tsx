@@ -14,7 +14,7 @@ import {
   powerOf,
   POWERS,
   WRECK_BLOCKED_TEXT,
-  wreckBlocks,
+  thumperBlocked,
   shipAt,
 } from '../game'
 import type { FactionId } from '../game/faction'
@@ -247,7 +247,7 @@ export function GameScreen(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [aimAt?.r, aimAt?.c, power, orientation],
   )
-  const aimBlocked = aimAt !== null && wreckBlocks(power, state.ai, targetAt(aimAt))
+  const aimBlocked = aimAt !== null && thumperBlocked(power, state.ai, targetAt(aimAt))
   // Specials only ever strike the enemy dunes, so only that board shows the preview.
   const enemyAim: Aim = special
     ? { area: aimArea ?? new Set(), name: powerName, blocked: aimBlocked }
