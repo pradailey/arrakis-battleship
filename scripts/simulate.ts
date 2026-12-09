@@ -33,6 +33,9 @@ let powerErrors = 0
 let badReplays = 0
 const strikes = { player: 0, ai: 0 }
 let wormHits = 0
+/** Strikes that turned from a sign a ship sank on, and strikes skipped for want of a clear line. */
+let wormTurns = 0
+let wormSkips = 0
 let wormFinishes = 0
 const powersUsed: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
 const powerHits: Record<FactionId, number> = { fremen: 0, harkonnen: 0 }
@@ -86,6 +89,9 @@ for (const [a, b] of pairs) {
         if (e.type === 'worm-strike') {
           strikes[e.by]++
           wormHits += e.hits.length
+          if (e.warned) wormTurns++
+        } else if (e.type === 'worm-skip') {
+          wormSkips++
         } else if (e.type === 'power') {
           const f = factionOf(e.by)
           powersUsed[f]++
@@ -109,6 +115,9 @@ console.log(
 )
 console.log(
   `Worm strikes (one per ${WORM_INTERVAL} moves per team): first AI ${strikes.player}, second AI ${strikes.ai}, ${wormHits} ship cells hit, ${wormFinishes} games ended by a worm`,
+)
+console.log(
+  `Worm lines never cross a wreck (checked in every record): ${wormTurns} strikes turned from a new wreck, ${wormSkips} skipped with no clear line`,
 )
 for (const f of FACTIONS) {
   console.log(

@@ -1,4 +1,4 @@
-import { cellsOf, isSunk, isStruck, shipAt, strike } from './board'
+import { cellsOf, emptyBoard, isSunk, isStruck, shipAt, strike } from './board'
 import type { MatchEvent, MatchRecord } from './match'
 import type { Rng } from './rng'
 import type { Board, Coord, PlacedShip, Side } from './types'
@@ -90,15 +90,44 @@ export const isMoveEvent = (e: MatchEvent): e is Extract<MatchEvent, { type: 'sh
 const sameLine = (a: readonly Coord[], b: readonly Coord[]) =>
   a.length === b.length && a.every((p, i) => p.r === b[i]?.r && p.c === b[i]?.c)
 
+/** Each board as the record has left it so far: the fleet plus every cell fired on or struck. */
+type RecordBoards = Record<Side, Board>
+
+function applyRecordEvent(boards: RecordBoards, e: MatchEvent): void {
+  const hit = (side: Side, coords: readonly Coord[]) => {
+    boards[side] = strike(boards[side], coords)
+  }
+  if (e.type === 'shot') hit(opponent(e.by), [e.coord])
+  else if (e.type === 'power') {
+    hit(
+      opponent(e.by),
+      e.shots.map((s) => s.coord),
+    )
+    hit(
+      e.by,
+      e.friendly.map((f) => f.coord),
+    )
+  } else if (e.type === 'worm-strike') {
+    for (const h of e.hits) hit(h.side, [h.coord])
+  }
+}
+
 /**
  * Checks a finished match record against the per-team worm rules: worm sign right after a team's
  * 4th, 9th, ... move on the board it attacks, and the strike on that same line after its 5th,
- * 10th, ... move. Returns one message per violation (empty when the record is consistent).
+ * 10th, ... move. No sign or strike line may cross a wreck. A strike turns from its warned line
+ * only when a ship sank on that line in between, and is skipped only when no line is clear of
+ * wrecks. Returns one message per violation (empty when the record is consistent).
  */
 export function wormRecordErrors(record: MatchRecord): string[] {
   const errors: string[] = []
   const moves: Record<Side, number> = { player: 0, ai: 0 }
   const sign: Record<Side, readonly Coord[] | null> = { player: null, ai: null }
+  const boards: RecordBoards = {
+    player: { ...emptyBoard(record.rocks), ships: [...record.fleets.player] },
+    ai: { ...emptyBoard(record.rocks), ships: [...record.fleets.ai] },
+  }
+  const noLegalLine = (side: Side) => !WORM_LINES.some((l) => !overlapsWreck(boards[side], l))
   let lastMover: Side | null = null
   let expectSign: Side | null = null
   let expectStrike: Side | null = null
@@ -110,7 +139,9 @@ export function wormRecordErrors(record: MatchRecord): string[] {
     index++
     if (isMoveEvent(e)) {
       if (expectStrike) fail(`${expectStrike} earned a strike that never landed`)
-      if (expectSign) fail(`${expectSign} never called worm sign`)
+      if (expectSign && !noLegalLine(opponent(expectSign))) {
+        fail(`${expectSign} never called worm sign`)
+      }
       lastMover = e.by
       moves[e.by]++
       const earned = strikeEarned(moves[e.by])
@@ -122,15 +153,17 @@ export function wormRecordErrors(record: MatchRecord): string[] {
       }
       earlyStrike = null
       expectSign = warningDue(moves[e.by]) ? e.by : null
+      applyRecordEvent(boards, e)
       continue
     }
     if (e.type === 'worm-warning') {
       if (expectSign !== lastMover || e.target !== opponent(e.by) || e.by !== lastMover) {
         fail(`unexpected worm sign by ${e.by} on ${e.target}`)
       }
+      if (overlapsWreck(boards[e.target], e.line)) fail(`worm sign on ${e.target} crosses a wreck`)
       sign[e.target] = e.line
       expectSign = null
-    } else if (e.type === 'worm-strike') {
+    } else if (e.type === 'worm-strike' || e.type === 'worm-skip') {
       const following = record.events[index + 1]
       const beforeSpecial =
         expectStrike === null &&
@@ -138,12 +171,30 @@ export function wormRecordErrors(record: MatchRecord): string[] {
         following.by === e.by &&
         strikeEarned(moves[e.by] + 1)
       if (beforeSpecial) earlyStrike = e.by
+      const kind = e.type === 'worm-strike' ? 'strike' : 'skip'
       if ((!beforeSpecial && expectStrike !== e.by) || e.target !== opponent(e.by)) {
-        fail(`unexpected worm strike by ${e.by} on ${e.target}`)
+        fail(`unexpected worm ${kind} by ${e.by} on ${e.target}`)
       }
       const called = sign[e.target]
-      if (!called || !sameLine(called, e.line)) fail(`strike on ${e.target} had no matching sign`)
-      if (e.hits.some((h) => h.side !== e.target)) fail(`strike on ${e.target} hit the other board`)
+      const board = boards[e.target]
+      const warned = e.type === 'worm-strike' ? (e.warned ?? e.line) : e.warned
+      if (warned === null) {
+        if (called) fail(`skip on ${e.target} ignored its worm sign`)
+      } else if (!called || !sameLine(called, warned)) {
+        fail(`${kind} on ${e.target} had no matching sign`)
+      }
+      const turned = e.type === 'worm-skip' ? e.warned !== null : e.warned !== undefined
+      if (turned && warned && !overlapsWreck(board, warned)) {
+        fail(`${kind} on ${e.target} left a sign that crosses no wreck`)
+      }
+      if (e.type === 'worm-strike') {
+        if (overlapsWreck(board, e.line)) fail(`strike on ${e.target} crosses a wreck`)
+        if (e.hits.some((h) => h.side !== e.target))
+          fail(`strike on ${e.target} hit the other board`)
+        applyRecordEvent(boards, e)
+      } else if (!noLegalLine(e.target)) {
+        fail(`skip on ${e.target} while a line was clear of wrecks`)
+      }
       sign[e.target] = null
       expectStrike = null
     }
