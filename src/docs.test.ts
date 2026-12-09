@@ -46,6 +46,18 @@ describe('README.md', () => {
     ['weapon bar', /weapon bar/i],
     ['Thumper Strike', /Thumper Strike/],
     ['Lasgun Strike', /Lasgun Strike/],
+    ['special charges', /one charge every 7 moves, up to 2 stored/],
+    ['sunk presentation', /top-down wreck[\s\S]*dashed outline[\s\S]*LOST TO THE DESERT/],
+    ['worm avoids wrecks', /sandworm never strikes a wreck/],
+    [
+      'battle log setting',
+      /battle log is off by default[\s\S]*\*\*Battle log\*\* switch in Settings/,
+    ],
+    ['faction-screen weapons', /faction card lists both of its weapons/],
+    [
+      'background scene',
+      /## Background[\s\S]*ornithopter on the left[\s\S]*reduced motion the scene is a still image/,
+    ],
   ])('covers %s', (_topic, pattern) => {
     expect(readme).toMatch(pattern)
   })

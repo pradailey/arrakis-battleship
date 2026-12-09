@@ -31,13 +31,16 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 
 - Pick **Fremen** or **House Harkonnen** after Start Match. The AI always commands the other side.
 - Each faction has its own ship art, board colours, fleet name and set of end messages. Your choice is saved for the next match.
+- Each faction card lists both of its weapons: the normal weapon ("Always available") and the special attack with a small diagram of its area (3×3 for the Thumper, a 9-cell line for the Lasgun) and its charge rule ("Earn a charge every 7 moves. Store up to 2.").
 
 ## Battle
 
 - On desktop the battle log, your board and the enemy board sit left to right, with your weapon bar under your board. On phones they stack (enemy board first, then your board and a collapsible log), the weapon bar sticks to the bottom of the screen, and nothing scrolls sideways.
 - Every shot flies as a projectile from your board to the target, then lands with its own effect and sound: a burst for a hit, a sand puff for a miss, and a stone crack for a wasted boulder shot. The AI's shots fly back the same way.
 - Hits show as a bold red X on a dark scorch, the same on both factions, so they stand out on ship art and sand. A hit plays a heavy explosion; a hit that sinks a ship plays the explosion first, then a sinking rumble as the wreck appears. The log and status line announce each shot only once its animation lands.
-- When a ship sinks, its hit markers give way to greyed-out ship art settled into the sand, on both boards. Your own ships afloat show their art on your board too.
+- When a ship sinks, on either board, its hit markers give way to a top-down wreck: a cracked, half-buried hull drawn from above, ringed by a dashed outline with a broken-hull marker in its middle. Every sinking (by a shot, the worm or a special) plays a bigger sink explosion, then the sand swallowing sound, and flashes "<SHIP> LOST TO THE DESERT" over that board. Two ships sunk in one turn flash one after the other. Your own ships afloat show their art on your board too.
+- The sandworm never strikes a wreck: its line of three cells is drawn only among lines that cross no sunken ship. If a ship sinks under worm sign before the strike, the worm turns to a clear line (or, with none left, the strike is skipped) and the log says so.
+- The battle log is off by default. Turn it on or off with the **Battle log** switch in Settings, on the start screen or mid-match; the choice is saved. With the log on, desktop shows three columns (log, your board, enemy board); with it off, two.
 - Reduced motion (from your system setting) swaps the flights for short flashes.
 
 ## Weapons and special attacks
@@ -51,6 +54,11 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 - The AI earns and stores charges for its own faction's special under the same rules.
 - Hovering, focusing or tapping either weapon button shows a tooltip in front of the boards with the weapon's name, a one-line description, its area and its availability.
 - Specials have their own short cinematic and sounds; reduced motion keeps the banner and impact flashes but drops the zoom, shake and sweep. See [DESIGN.md](DESIGN.md) for the rules, AI targeting and balance numbers.
+
+## Background
+
+- Every screen sits over a layered twilight desert: dunes, a low sun on the horizon and drifting sand, with an ornithopter on the left and two or three distant troops on the right. The figures hide whenever they would sit behind a board, panel or control, and text keeps its contrast over the scene.
+- With reduced motion the scene is a still image.
 
 ## End screens
 
