@@ -93,3 +93,44 @@ F1, F9, F2, F3, F5, F10, F4, F7 and F8 are already on `main`. The spec puts F14 
 - The game has only Easy and Hard AIs. The Medium power rule does not apply. Hard picks power targets from a probability heatmap that F11 builds.
 - Balance means the Fremen-vs-Harkonnen win rate in AI-vs-AI simulation at equal difficulty. F11 records it in `DESIGN.md`.
 - The worm counter replaces the global every-5-rounds worm. A team's 5th, 10th, … move calls a strike on the board that team attacks.
+
+---
+
+# Round 4 (F15–F20)
+
+Round 4 rules win where they conflict with earlier rounds. Every earlier feature is already on `main`.
+
+| Agent                      | Branch                        | Owns (files it may change)                                                                                                                                                                        |
+| -------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F15 sunk presentation      | `feat/sunk-presentation`      | `ShipArt.tsx` and wreck SVGs in `src/assets/ships/`, sunk outline and marker CSS, `src/audio/*` (only writer), `sunkReveal.ts` timing, a new sink-flash overlay component, `AUDIO_CREDITS.md`     |
+| F16 special recharge       | `feat/special-recharge`       | `src/game/powers.ts`, the power part of `game.ts`, `src/ai/powers.ts`, `WeaponBar.tsx` and a new tooltip portal, How to Play and tutorial copy, `DESIGN.md`, power parts of `scripts/simulate.ts` |
+| F19 worm avoids wrecks     | `feat/worm-avoids-wrecks`     | `src/game/worm.ts`, the worm part of `game.ts`, worm checks in `scripts/simulate.ts`                                                                                                              |
+| F18 log setting            | `feat/log-setting`            | `settingsStore.ts`, `VolumeControls.tsx` (settings panel), battle layout in `GameScreen.tsx`/`GameScreen.css`, `BattleLog.tsx`, the hidden live region                                            |
+| F17 faction-select weapons | `feat/faction-select-weapons` | `FactionSelect.tsx` and its CSS and tests                                                                                                                                                         |
+| F20 background scene       | `feat/background-scene`       | `SandBackground.tsx`, a new background CSS/SVG module, the desert rules in `src/index.css`, panel backings only where contrast fails                                                              |
+| B1 triage                  | `fix/triage-3`                | `BUGS.md`, regression tests, handoff fixes                                                                                                                                                        |
+
+## Waves
+
+1. **Wave G** (parallel, from current main): F19, F16, F15, F18.
+2. **Wave H** (parallel, from main with Wave G merged): F17, F20.
+3. **B1:** triage, handoff fixes, Round 4 smoke test, final BUGS.md. Then redeploy.
+
+## Merge order and why
+
+F19 → F16 → F15 → F18 → F17 → F20 → B1.
+
+This keeps the spec's relative order for the new items. F19 and F16 both edit `game.ts`, in separate parts (worm line choice and power charges), so F19 merges first and F16 rebases. F17 must read F16's constants, and F20 must be checked against F18's final two- and three-column layouts, so both wait for Wave H.
+
+## Known conflicts
+
+- `game.ts`: F19 (worm), then F16 (charges).
+- `GameScreen.tsx`: F18 owns the layout. F15 adds only the sink-flash overlay and F16 only the tooltip portal mount.
+- `src/audio/*`: F15 only. F16 replays the existing unlock cue and adds no new sounds.
+- `scripts/simulate.ts`: F19 (wreck-free worm lines), F16 (charges and balance).
+
+## Assumptions
+
+- There is still no Medium AI, so F16 implements the Easy and Hard charge rules.
+- The settings and sound panel is the existing volume panel. F18 adds the Battle log toggle there and to the start screen. Difficulty stays on the start screen.
+- If the 7-move recharge pushes either faction past about 55%, F16 reports the numbers and does not change the constant. The Lead then asks you.
