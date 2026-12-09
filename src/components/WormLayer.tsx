@@ -2,7 +2,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BOARD_SIZE, wormRow } from '../game'
 import type { ShotQueueItem } from '../game/shotQueue'
-import { durationForItem } from '../game/shotQueue'
+import { wormAnimationMs } from '../game/shotQueue'
 import './WormLayer.css'
 
 type WormItem = Extract<ShotQueueItem, { kind: 'worm-warning' | 'worm-strike' }>
@@ -152,7 +152,7 @@ export function WormLayer({
   const midX = (x0 + x1) / 2
   const midY = (y0 + y1) / 2
   const vars = {
-    '--worm-ms': `${durationForItem(item, reducedMotion)}ms`,
+    '--worm-ms': `${wormAnimationMs(item, reducedMotion)}ms`,
     '--worm-x': `${x0}px`,
     '--worm-y': `${y0}px`,
     '--worm-mid-x': `${midX}px`,
