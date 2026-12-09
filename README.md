@@ -101,6 +101,14 @@ npm run dev        # http://localhost:5173
 
 CI runs lint, type-check, unit tests, the 500-game simulation and the browser tests on every push, plus the game server's type-check, unit tests and 500-match simulation. Every push to `main` also deploys to GitHub Pages.
 
+## Playing a friend
+
+- On the start screen, press **Start Match** and choose **Play vs AI** or **Play a Friend**. When `VITE_MP_URL` is unset or the server is unreachable, **Play a Friend** shows as unavailable and single-player keeps working.
+- **Create Match** opens a room code and a **Copy Link** button (`/?room=CODE`) that takes your friend straight to the join screen with the code filled in.
+- **Join Match** trims spaces, auto-uppercases pasted codes, and reports invalid, full, expired, or unreachable rooms.
+- Once both players are in, the host picks a faction first (the guest sees the host's choice taken), both place fleets and press **Start Battle**, and the server picks who goes first.
+- Multiplayer wins, losses, and accuracy are stored separately from single-player stats, and finished multiplayer matches support replay from the move list sent at game over.
+
 ## Multiplayer server
 
 Online matches run on a small Cloudflare Worker in `server/` (`dune-battleship-mp`): one SQLite-backed Durable Object per room, named by the room code, talking to both players over WebSockets. The server is authoritative: it picks the seed, rocks, worm lines and first turn, validates every fleet and move with the same `src/game` rules as single-player, and never sends a ship's position before it sinks (full fleets arrive only at game over). Single-player needs no server.
@@ -144,7 +152,8 @@ src/game        Pure game rules: board, fleet, shots, turns, seeded sandworm, fa
 src/ai          Easy and Hard AI, special-attack heatmap targeting, AI-vs-AI simulator
 src/audio       AudioManager (Web Audio, music/SFX channels) and synthesized sounds
 src/hooks       Settings persistence, game loop, audio unlock, grid keyboard navigation
-src/components  Start screen, placement, battle screen, modals, volume controls
+src/components  Start screen, lobby, placement, battle screen, modals, volume controls
+src/mp          Local and networked MatchSession implementations, WebSocket transport, room client, MP replay
 src/assets      CC0 sound files
 src/shared      Multiplayer wire protocol (zod schemas) and the match session interface
 server          Cloudflare Worker + Durable Object game server, its tests and match simulation

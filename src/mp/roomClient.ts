@@ -1,6 +1,6 @@
 import type { Coord, PlacedShip } from '../game'
 import type { FactionId } from '../game/faction'
-import { PROTOCOL_VERSION } from '../shared/protocol'
+import { MP_SOCKET_PATH, PROTOCOL_VERSION } from '../shared/protocol'
 import type {
   ClientMessage,
   ErrorCode,
@@ -87,8 +87,8 @@ export class MpRoomClient {
 
   constructor(options: RoomClientOptions = {}) {
     this.transport = new MpTransport(options.socketFactory)
-    this.createPath = options.createPath ?? '/ws'
-    this.joinPath = options.joinPath ?? ((code) => `/ws?room=${encodeURIComponent(code)}`)
+    this.createPath = options.createPath ?? MP_SOCKET_PATH
+    this.joinPath = options.joinPath ?? ((code) => `${MP_SOCKET_PATH}/${encodeURIComponent(code)}`)
   }
 
   getState(): RoomState {

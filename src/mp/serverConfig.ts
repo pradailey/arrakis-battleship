@@ -46,14 +46,27 @@ export async function checkServerHealth(
   const timeoutMs = options.timeoutMs ?? 3000
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
+  const url = toHttpUrl(baseUrl, '/health')
   try {
-    const res = await fetchFn(toHttpUrl(baseUrl, '/health'), {
+    const res = await fetchFn(url, {
       method: 'GET',
       signal: controller?.signal,
     })
     return res.ok
   } catch {
-    return false
+    // If CORS headers are absent on /health, a no-cors request still distinguishes
+    // a reachable server (opaque response) from a genuinely unreachable one (throws).
+    if (controller?.signal.aborted) return false
+    try {
+      const opaque = await fetchFn(url, {
+        method: 'GET',
+        mode: 'no-cors',
+        signal: controller?.signal,
+      })
+      return opaque.type === 'opaque' || opaque.ok
+    } catch {
+      return false
+    }
   } finally {
     if (timer !== null) clearTimeout(timer)
   }
