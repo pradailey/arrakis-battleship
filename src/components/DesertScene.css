@@ -159,8 +159,15 @@
 
 .desert__spot--left {
   left: clamp(4px, 2cqw, 36px);
-  width: min(calc(var(--land) * 0.34), 30cqw);
-  aspect-ratio: 200 / 84;
+  width: min(calc(var(--land) * 0.33), 29cqw);
+  aspect-ratio: 180 / 100;
+}
+
+/* Portrait phones: rest the parked ornithopter on the lower-left dune crest, clear of the menu. */
+@container (orientation: portrait) {
+  .desert__spot--left {
+    bottom: calc(var(--horizon) - var(--land) * 0.25);
+  }
 }
 
 .desert__spot--right {
