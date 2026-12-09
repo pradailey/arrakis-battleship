@@ -35,3 +35,12 @@
 - Fix: none on this branch (worm code and its tests belong to F19).
 - Test: `e2e/worm.spec.ts`.
 - Severity: minor (flaky test). Status: open, handoff.
+
+### BUG-F16-05: Seeded end-screen e2e matches still vary with machine load (handoff)
+
+- Found by: F16, running the same seeds once with the default worker count and again with 8 workers, with Web Audio switched off in both runs.
+- What happened: the same seed gave different results under heavier load (seed 2: win, win, win, then a loss on the first match). On a loaded machine, "the headline never repeats in back-to-back matches" can lose a match and fail. It passed on its own and in CI.
+- Why (suspected): the scripted player in `e2e/endscreen.spec.ts` reads the board between fake-clock steps. Some updates seem to finish on real time, so under load the player sometimes reads the board before it has updated and picks a different cell. Switching off sound did not help, so the shared random numbers are not the cause.
+- Fix: none on this branch. Possible fix: have the scripted player wait until no shot or animation is pending before it fires.
+- Test: `e2e/endscreen.spec.ts`.
+- Severity: minor (flaky test). Status: open, handoff.
