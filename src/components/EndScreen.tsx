@@ -79,7 +79,7 @@ export function EndScreen({
     reason === 'opponent-left'
       ? 'Your opponent has left the room, so a rematch is not possible.'
       : connection !== 'connected'
-        ? 'You are offline. Rematch opens once you reconnect.'
+        ? 'The connection to the room dropped. Rematch opens if it comes back.'
         : !opponentConnected
           ? 'Your opponent is offline. Rematch opens if they reconnect.'
           : null
@@ -155,7 +155,8 @@ export function EndScreen({
         <p id={sublineId} className="endscreen__subline">
           {message.subline}
         </p>
-        {finalLine && <p className="endscreen__final">{finalLine}</p>}
+        {/* The last log line reports the game-over event, which contradicts a forfeit ending. */}
+        {finalLine && !ending && <p className="endscreen__final">{finalLine}</p>}
         <dl className="endscreen__stats" aria-label="Match stats">
           <div className="endscreen__stat">
             <dt>Shots</dt>

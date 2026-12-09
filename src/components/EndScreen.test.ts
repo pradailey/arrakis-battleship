@@ -147,6 +147,13 @@ describe('EndScreen multiplayer endings', () => {
     expect(html).toContain('Your opponent has left the room, so a rematch is not possible.')
   })
 
+  it('hides the final log line, which reports a sunk fleet, on forfeit and left endings', () => {
+    const finalLine = 'Victory. The enemy fleet is lost to the desert.'
+    expect(renderMp('player', { reason: 'opponent-left', finalLine })).not.toContain(finalLine)
+    expect(renderMp('player', { reason: 'forfeit-disconnect', finalLine })).not.toContain(finalLine)
+    expect(renderMp('player', { reason: 'fleet-sunk', finalLine })).toContain(finalLine)
+  })
+
   it('keeps Rematch live after a forfeit while the opponent is still connected', () => {
     const html = renderMp('player', { reason: 'forfeit-inactivity' })
     const rematch = button(html, 'Rematch')
@@ -161,7 +168,7 @@ describe('EndScreen multiplayer endings', () => {
     expect(away).toContain('Your opponent is offline. Rematch opens if they reconnect.')
     const offline = renderMp('ai', { reason: 'fleet-sunk', connection: 'reconnecting' })
     expect(button(offline, 'Rematch')).toContain('aria-disabled="true"')
-    expect(offline).toContain('You are offline.')
+    expect(offline).toContain('The connection to the room dropped.')
   })
 
   it('links the rematch note to the button and shows a requested rematch', () => {
