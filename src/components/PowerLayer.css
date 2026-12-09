@@ -410,11 +410,6 @@
   animation: power-flash var(--power-ms) ease-out both;
 }
 
-.power-own {
-  border: 2px dashed #f2c879;
-  background: rgb(242 200 121 / 25%);
-}
-
 @keyframes power-flash {
   from {
     opacity: 1;
