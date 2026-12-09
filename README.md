@@ -99,7 +99,43 @@ npm run dev        # http://localhost:5173
 | `npx playwright install chromium && npm run e2e` | Browser tests (audio unlock, input locking, settings, mobile) |
 | `npm run lint`                                   | ESLint + Prettier check                                       |
 
-CI runs lint, type-check, unit tests, the 500-game simulation and the browser tests on every push. Every push to `main` also deploys to GitHub Pages.
+CI runs lint, type-check, unit tests, the 500-game simulation and the browser tests on every push, plus the game server's type-check, unit tests and 500-match simulation. Every push to `main` also deploys to GitHub Pages.
+
+## Multiplayer server
+
+Online matches run on a small Cloudflare Worker in `server/` (`dune-battleship-mp`): one SQLite-backed Durable Object per room, named by the room code, talking to both players over WebSockets. The server is authoritative: it picks the seed, rocks, worm lines and first turn, validates every fleet and move with the same `src/game` rules as single-player, and never sends a ship's position before it sinks (full fleets arrive only at game over). Single-player needs no server.
+
+```sh
+npm ci                       # root deps (the server imports src/game and src/shared)
+cd server
+npm ci
+npm run dev                  # wrangler dev: ws://localhost:8787/ws (create) and /ws/<CODE> (join)
+npm run typecheck && npm test
+npm run simulate -- 500      # 500 server-run matches between two scripted clients
+```
+
+Point the frontend at a server with the build-time variable `VITE_MP_URL` (the base URL, without `/ws`), for example `VITE_MP_URL=ws://localhost:8787 npm run dev`. Without it the client falls back to the deployed server, `wss://dune-battleship-mp.<account>.workers.dev` (the Lead fills in the account subdomain after the first deploy).
+
+Settings are Worker variables in `server/wrangler.jsonc` (override per environment with `wrangler deploy --var` or the dashboard):
+
+| Variable               | Default                                                                   | Meaning                                      |
+| ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
+| `ALLOWED_ORIGINS`      | `http://localhost:5173,http://localhost:4173,https://pradailey.github.io` | Sites allowed to open a socket (exact)       |
+| `MAX_MESSAGE_BYTES`    | `8192`                                                                    | Largest client message                       |
+| `RATE_LIMIT_MESSAGES`  | `40` per `RATE_LIMIT_WINDOW_MS` (`10000`)                                 | Messages per socket per window               |
+| `ROOM_IDLE_TTL_MS`     | `900000` (15 min)                                                         | Unused rooms expire                          |
+| `FINISHED_ROOM_TTL_MS` | `300000` (5 min)                                                          | Finished rooms are deleted                   |
+| `TURN_TIMEOUT_MS`      | `120000`                                                                  | Idle turn is skipped; 3 in a row forfeits    |
+| `RECONNECT_GRACE_MS`   | `60000`                                                                   | Seat held for a dropped player, then forfeit |
+
+Deploy (needs `npx wrangler login` with the owner's Cloudflare account; works on the Workers Free plan):
+
+```sh
+cd server
+npx wrangler deploy          # prints https://dune-battleship-mp.<account>.workers.dev
+```
+
+Then build the site with `VITE_MP_URL=wss://dune-battleship-mp.<account>.workers.dev` (a repository variable for the Pages workflow) and keep `ALLOWED_ORIGINS` in step with every site URL that serves the game.
 
 ## Project layout
 
@@ -110,6 +146,8 @@ src/audio       AudioManager (Web Audio, music/SFX channels) and synthesized sou
 src/hooks       Settings persistence, game loop, audio unlock, grid keyboard navigation
 src/components  Start screen, placement, battle screen, modals, volume controls
 src/assets      CC0 sound files
+src/shared      Multiplayer wire protocol (zod schemas) and the match session interface
+server          Cloudflare Worker + Durable Object game server, its tests and match simulation
 e2e             Playwright browser tests
 ```
 
