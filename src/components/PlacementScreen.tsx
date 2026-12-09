@@ -110,6 +110,75 @@ function shipGridArea(ship: PlacedShip): CSSProperties {
   }
 }
 
+export type PlacementShipLayerProps = {
+  ships: readonly PlacedShip[]
+  selectedId: string | null
+  dragShipId: string | null
+  previewCandidate: PlacedShip | null
+  faction: FactionId
+}
+
+export function PlacementShipLayer({
+  ships,
+  selectedId,
+  dragShipId,
+  previewCandidate,
+  faction,
+}: PlacementShipLayerProps) {
+  const selectedPlacedShip = selectedId ? (ships.find((s) => s.id === selectedId) ?? null) : null
+  return (
+    <div className="placement__ship-layer" aria-hidden="true">
+      {ships.map((ship) => {
+        const isDragging = dragShipId === ship.id
+        const isSelected = selectedId === ship.id
+        return (
+          <div
+            key={ship.id}
+            className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
+            data-ship-id={ship.id}
+            data-orientation={ship.orientation}
+            style={shipGridArea(ship)}
+          >
+            <ShipArt
+              type={shipTypeOf(ship)}
+              length={ship.size}
+              orientation={ship.orientation}
+              state="normal"
+              faction={faction}
+              decorative
+              className="placement__ship-art"
+            />
+          </div>
+        )
+      })}
+      {selectedPlacedShip && !dragShipId && (
+        <div
+          className="placement__selection-outline"
+          data-ship-id={selectedPlacedShip.id}
+          data-orientation={selectedPlacedShip.orientation}
+          style={shipGridArea(selectedPlacedShip)}
+        />
+      )}
+      {previewCandidate && (
+        <div
+          className="placement__ship placement__ship--ghost"
+          style={shipGridArea(previewCandidate)}
+        >
+          <ShipArt
+            type={shipTypeOf(previewCandidate)}
+            length={previewCandidate.size}
+            orientation={previewCandidate.orientation}
+            state="normal"
+            faction={faction}
+            decorative
+            className="placement__ship-art"
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function PlacementScreen({
   rocks,
   faction = DEFAULT_FACTION,
@@ -491,55 +560,13 @@ export function PlacementScreen({
   }
 
   const shipLayer = (
-    <div className="placement__ship-layer" aria-hidden="true">
-      {placement.ships.map((ship) => {
-        const isDragging = dragVisual?.shipId === ship.id
-        const isSelected = placement.selectedId === ship.id
-        return (
-          <div
-            key={ship.id}
-            className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
-            data-ship-id={ship.id}
-            data-orientation={ship.orientation}
-            style={shipGridArea(ship)}
-          >
-            <ShipArt
-              type={shipTypeOf(ship)}
-              length={ship.size}
-              orientation={ship.orientation}
-              state="normal"
-              faction={faction}
-              decorative
-              className="placement__ship-art"
-            />
-          </div>
-        )
-      })}
-      {selectedPlacedShip && !dragVisual && (
-        <div
-          className="placement__selection-outline"
-          data-ship-id={selectedPlacedShip.id}
-          data-orientation={selectedPlacedShip.orientation}
-          style={shipGridArea(selectedPlacedShip)}
-        />
-      )}
-      {activePreview && !activePreview.error && (
-        <div
-          className="placement__ship placement__ship--ghost"
-          style={shipGridArea(activePreview.candidate)}
-        >
-          <ShipArt
-            type={shipTypeOf(activePreview.candidate)}
-            length={activePreview.candidate.size}
-            orientation={activePreview.candidate.orientation}
-            state="normal"
-            faction={faction}
-            decorative
-            className="placement__ship-art"
-          />
-        </div>
-      )}
-    </div>
+    <PlacementShipLayer
+      ships={placement.ships}
+      selectedId={placement.selectedId}
+      dragShipId={dragVisual?.shipId ?? null}
+      previewCandidate={activePreview && !activePreview.error ? activePreview.candidate : null}
+      faction={faction}
+    />
   )
 
   const allPlaced = isFleetComplete(placement.ships)
