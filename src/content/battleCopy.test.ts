@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { HowToPlay } from '../components/HowToPlay'
 import { PlacementGuide } from '../components/PlacementGuide'
 import { POWER_MAX_CHARGES, POWER_RECHARGE_MOVES, WRECK_BLOCKED_TEXT } from '../game/powers'
-import { BATTLE_TIP, WEAPON_RULES } from './battleCopy'
+import { BATTLE_TIP, specialReadyCopy, WEAPON_RULES } from './battleCopy'
 import { RETIRED_CONTROL_WORDS } from './placementCopy'
 
 const noop = () => {}
@@ -54,5 +54,25 @@ describe('weapon bar copy', () => {
     for (const line of WEAPON_RULES) expect(readme).toContain(line)
     for (const line of [...WEAPON_RULES, BATTLE_TIP])
       expect(line).not.toMatch(RETIRED_CONTROL_WORDS)
+  })
+})
+
+describe('specialReadyCopy', () => {
+  it('formats ready and full copy for both factions', () => {
+    expect(specialReadyCopy('thumper', 1, false)).toEqual({
+      heading: 'SPECIAL WEAPON READY',
+      detail: 'Thumper Strike · 1/2 charges',
+      announcement: 'Special weapon ready: Thumper Strike (1/2 charges).',
+    })
+    expect(specialReadyCopy('lasgun', 2, false)).toEqual({
+      heading: 'SPECIAL WEAPON READY',
+      detail: 'Lasgun Strike · 2/2 charges',
+      announcement: 'Special weapon ready: Lasgun Strike (2/2 charges).',
+    })
+    expect(specialReadyCopy('thumper', 2, true)).toEqual({
+      heading: 'CHARGES FULL',
+      detail: 'Thumper Strike · 2/2 charges',
+      announcement: 'Thumper Strike charges full (2/2 charges).',
+    })
   })
 })

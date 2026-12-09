@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { randomFleet } from './board'
+import { FLEET } from './fleet'
 import type { GameEvent } from './game'
+import { aiFire, newGame, playerFire, playerPower } from './game'
+import { createRng } from './rng'
 import {
   advanceQueue,
   createShotQueue,
@@ -14,10 +18,13 @@ import {
   IMPACT_MS,
   REDUCED_FLIGHT_MS,
   REDUCED_SINKING_MS,
+  REDUCED_SPECIAL_READY_MS,
   SINK_DELAY_MS,
   SINKING_MS,
   SINKING_SOUND,
   shotSoundFor,
+  SPECIAL_READY_MS,
+  specialReadyForMove,
   turnLabel,
   isWormHitPending,
   REDUCED_WORM_MS,
@@ -30,6 +37,7 @@ import {
   WORM_WARNING_MS,
 } from './shotQueue'
 import type { QueueSound, QueueStep, ShotQueueState } from './shotQueue'
+import { unplayedEvents } from './sunkReveal'
 
 const shot = (
   by: 'player' | 'ai',
@@ -682,5 +690,125 @@ describe('sink effects for every cause', () => {
         { side: 'ai', name: 'Ornithopter' },
       ],
     })
+  })
+})
+
+describe('special-ready notice', () => {
+  const safeCell = (board: ReturnType<typeof newGame>['ai'], skip = 0) => {
+    const occupied = new Set(
+      board.ships.flatMap((s) =>
+        Array.from({ length: s.size }, (_, i) =>
+          s.orientation === 'h'
+            ? `${s.origin.r},${s.origin.c + i}`
+            : `${s.origin.r + i},${s.origin.c}`,
+        ),
+      ),
+    )
+    const rocks = new Set(board.rocks.map((r) => `${r.r},${r.c}`))
+    let seen = 0
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        if (board.struck[r]![c] || occupied.has(`${r},${c}`) || rocks.has(`${r},${c}`)) continue
+        if (seen++ === skip) return { r, c }
+      }
+    }
+    throw new Error('no safe empty cell left')
+  }
+
+  it('triggers only on player moves 7, 14, and 21 (with full at cap), never on other moves or AI moves', () => {
+    const ships = randomFleet(createRng(11), FLEET, [])
+    let state = newGame(ships, 7, { rocks: [], playerFaction: 'fremen' })
+    const seen: { move: number; charges: number; full: boolean; power: string }[] = []
+
+    for (let move = 1; move <= 22; move++) {
+      const pBefore = state
+      const pRes = playerFire(state, safeCell(state.ai))
+      if (!pRes.ok) throw new Error(pRes.reason)
+      const notice = specialReadyForMove(pBefore, pRes.state, pRes.events)
+      if (notice) seen.push({ move, ...notice })
+      state = pRes.state
+
+      const aiBefore = state
+      const aiRes = aiFire(state, safeCell(state.player))
+      if (!aiRes.ok) throw new Error(aiRes.reason)
+      // Never fires for AI moves, even on AI moves 7, 14, and 21.
+      expect(specialReadyForMove(aiBefore, aiRes.state, aiRes.events)).toBeNull()
+      state = aiRes.state
+    }
+
+    expect(seen).toEqual([
+      { move: 7, power: 'thumper', charges: 1, full: false },
+      { move: 14, power: 'thumper', charges: 2, full: false },
+      { move: 21, power: 'thumper', charges: 2, full: true },
+    ])
+  })
+
+  it('does not trigger when the player fires a special on a 7th move', () => {
+    const ships = randomFleet(createRng(11), FLEET, [])
+    let state = newGame(ships, 7, { rocks: [], playerFaction: 'harkonnen' })
+    for (let move = 1; move <= 13; move++) {
+      const p = playerFire(state, safeCell(state.ai))
+      if (!p.ok) throw new Error(p.reason)
+      const a = aiFire(p.state, safeCell(p.state.player))
+      if (!a.ok) throw new Error(a.reason)
+      state = a.state
+    }
+    // Move 14 is a special attack: spends a charge and earns none, so no notice.
+    const res = playerPower(state, { coord: { r: 0, c: 0 }, orientation: 'h' })
+    if (!res.ok) throw new Error(res.reason)
+    expect(specialReadyForMove(state, res.state, res.events)).toBeNull()
+  })
+
+  it('queues behind a worm-warning banner on move 14 and plays powerUnlocked when it starts', () => {
+    const warning: GameEvent = {
+      type: 'worm-warning',
+      by: 'player',
+      target: 'ai',
+      line: [
+        { r: 0, c: 0 },
+        { r: 0, c: 1 },
+        { r: 0, c: 2 },
+      ],
+    }
+    const events: GameEvent[] = [shot('player', 1, 1, 'miss'), warning]
+    const notice = { power: 'thumper' as const, charges: 2, full: false }
+
+    let step = enqueueEvents(createShotQueue(), events, notice)
+    expect(step.state.active?.kind).toBe('shot')
+    expect(step.state.pending.map((i) => i.kind)).toEqual(['worm-warning', 'special-ready'])
+    // unplayedEvents ignores the UI-only special-ready item so the log slice stays aligned.
+    expect(unplayedEvents(events, step.state)).toHaveLength(2)
+
+    // Flight -> impact -> worm-warning
+    step = advanceQueue(step.state)
+    step = advanceQueue(step.state)
+    expect(step.state.active?.kind).toBe('worm-warning')
+    expect(step.sound).toBe('wormWarning')
+    expect(unplayedEvents(events, step.state)).toHaveLength(1)
+
+    // worm-warning -> special-ready (plays powerUnlocked)
+    step = advanceQueue(step.state)
+    expect(step.state.active).toMatchObject({
+      kind: 'special-ready',
+      power: 'thumper',
+      charges: 2,
+      full: false,
+    })
+    expect(step.sound).toBe('powerUnlocked')
+    expect(durationForItem(step.state.active!, false)).toBe(SPECIAL_READY_MS)
+    expect(durationForItem(step.state.active!, true)).toBe(REDUCED_SPECIAL_READY_MS)
+    expect(turnLabel(step.state, { canFire: false, over: false })).toBe('Special weapon ready!')
+    expect(unplayedEvents(events, step.state)).toHaveLength(0)
+
+    // special-ready -> idle
+    step = advanceQueue(step.state)
+    expect(step.state.active).toBeNull()
+    expect(isQueueBusy(step.state)).toBe(false)
+  })
+
+  it('uses "Charges full." as the turn label for the full variant', () => {
+    const step = enqueueEvents(createShotQueue(), [], { power: 'lasgun', charges: 2, full: true })
+    expect(step.sound).toBe('powerUnlocked')
+    expect(turnLabel(step.state, { canFire: false, over: false })).toBe('Charges full.')
   })
 })
