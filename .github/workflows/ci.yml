@@ -19,6 +19,28 @@ jobs:
       - run: npm test
       - run: npm run simulate -- 500
 
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      # The server imports src/game and src/shared, which need the root dependencies (zod).
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run typecheck
+        working-directory: server
+      - run: npm test
+        working-directory: server
+      - run: npm run simulate -- 500
+        working-directory: server
+
   e2e:
     runs-on: ubuntu-latest
     steps:
