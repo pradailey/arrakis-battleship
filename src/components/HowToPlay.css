@@ -301,3 +301,14 @@
     --cell: 14px;
   }
 }
+
+@media (max-width: 360px) {
+  .help .help__nav {
+    gap: 0.25rem;
+  }
+  .help__dot {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.8rem;
+  }
+}

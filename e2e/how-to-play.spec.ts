@@ -153,3 +153,13 @@ test('390px touch: every step fits the screen, scrolls inside the modal and swip
   expect(await visibleStep(page)).toBe('start')
   await context.close()
 })
+
+test('320px: the step buttons stay on one row', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const { modal } = await openHelp(page)
+  const tops = await modal
+    .locator('.help__dot')
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+  expect(tops).toHaveLength(TITLES.length)
+  expect(new Set(tops).size).toBe(1)
+})
