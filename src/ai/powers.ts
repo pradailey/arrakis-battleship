@@ -1,14 +1,14 @@
 import type { Board, BoardView, Coord, GameState, PowerId, PowerTarget, Rng, Side } from '../game'
 import {
   BOARD_SIZE,
-  hitsOwnFleet,
-  isStruck,
   isSunk,
+  movesUntilCharge,
+  POWER_MAX_CHARGES,
   powerArea,
   powerBlocked,
   powerOf,
-  shipAt,
   viewOf,
+  wreckBlocks,
 } from '../game'
 import type { Difficulty } from './ai'
 import { chooseShot } from './ai'
@@ -20,14 +20,10 @@ export type AiMove =
 /** Placements that cover a known hit are this much likelier than ones that don't. */
 const HIT_WEIGHT = 12
 /**
- * Hard only fires the thumper over its own ships if the area's expected enemy hits beat the best
- * clean area by more than the own cells it would lose plus this margin.
+ * Hard holds a charge until a target is expected to hit at least this many ship cells, or until
+ * holding it would waste the next charge (see holdWastesCharge).
  */
-export const FRIENDLY_MARGIN = 1
-/** Hard holds its special until a target is expected to hit at least this many ship cells... */
 export const HARD_MIN_GAIN = 2.2
-/** ...or until it has made this many moves, whichever comes first. */
-export const HARD_LATEST_MOVE = 18
 
 const cellAt = (view: BoardView, { r, c }: Coord) => view[r]?.[c]
 
@@ -99,67 +95,59 @@ export function isUsefulTarget(view: BoardView, power: PowerId, target: PowerTar
   return powerArea(power, target).some((cell) => cellAt(view, cell) === 'unknown')
 }
 
-/** The user's own afloat ship cells the power would take (thumper only). */
-export function friendlyLoss(own: Board, power: PowerId, target: PowerTarget): number {
-  if (!hitsOwnFleet(power)) return 0
-  return powerArea(power, target).filter((cell) => shipAt(own, cell) && !isStruck(own, cell)).length
+/**
+ * Every target the AI may aim at on `enemy`: it fires at least one new cell, and a Thumper's area
+ * does not touch a sunken wreck (unless every centre does, see wreckBlocks).
+ */
+export function legalPowerTargets(view: BoardView, enemy: Board, power: PowerId): PowerTarget[] {
+  return powerTargets(power).filter(
+    (t) => isUsefulTarget(view, power, t) && !wreckBlocks(power, enemy, t),
+  )
 }
 
-export type ScoredTarget = { target: PowerTarget; gain: number; friendly: number }
+export type ScoredTarget = { target: PowerTarget; gain: number }
 
-/** Expected new enemy hits for every useful target, from the heatmap. */
-export function scoreTargets(view: BoardView, heat: number[][], own: Board, power: PowerId) {
-  return powerTargets(power)
-    .filter((t) => isUsefulTarget(view, power, t))
-    .map((target): ScoredTarget => {
-      const gain = powerArea(power, target).reduce(
-        (sum, cell) => sum + (cellAt(view, cell) === 'unknown' ? (heat[cell.r]?.[cell.c] ?? 0) : 0),
-        0,
-      )
-      return { target, gain, friendly: friendlyLoss(own, power, target) }
-    })
+/** Expected new enemy hits for every legal target, from the heatmap. */
+export function scoreTargets(view: BoardView, heat: number[][], enemy: Board, power: PowerId) {
+  return legalPowerTargets(view, enemy, power).map((target): ScoredTarget => {
+    const gain = powerArea(power, target).reduce(
+      (sum, cell) => sum + (cellAt(view, cell) === 'unknown' ? (heat[cell.r]?.[cell.c] ?? 0) : 0),
+      0,
+    )
+    return { target, gain }
+  })
 }
 
-const best = (scored: readonly ScoredTarget[]): ScoredTarget | null =>
+/** Hard's pick: the target with the most expected new hits. */
+export const bestPowerTarget = (scored: readonly ScoredTarget[]): ScoredTarget | null =>
   scored.reduce<ScoredTarget | null>((a, b) => (a === null || b.gain > a.gain ? b : a), null)
 
 /**
- * Hard's pick: the target with the most expected new hits. For the thumper, areas over its own
- * afloat ships are avoided unless they beat the best clean area by more than the cells it would
- * lose plus FRIENDLY_MARGIN.
- */
-export function bestPowerTarget(scored: readonly ScoredTarget[]): ScoredTarget | null {
-  const top = best(scored)
-  if (!top || top.friendly === 0) return top
-  const clean = best(scored.filter((s) => s.friendly === 0))
-  if (!clean) return top
-  return top.gain > clean.gain + top.friendly + FRIENDLY_MARGIN ? top : clean
-}
-
-/**
- * Easy's pick: a random target that fires at least one new cell. It knows nothing about where the
- * enemy ships are, but it does not plant a thumper on its own ships or half off the board while
- * any other legal target is left (it falls back to any legal target). Without that, Easy Fremen
- * lose about 61% of Easy-vs-Easy matches (see DESIGN.md).
+ * Easy's pick: a random legal target. It knows nothing about where the enemy ships are, but it
+ * does not plant a thumper half off the board while a full 3x3 area is left (it falls back to any
+ * legal target). Without that, Easy Fremen lose about 61% of Easy-vs-Easy matches (see DESIGN.md).
  */
 export function randomPowerTarget(
   view: BoardView,
-  own: Board,
+  enemy: Board,
   power: PowerId,
   rng: Rng,
 ): PowerTarget | null {
-  const useful = powerTargets(power).filter((t) => isUsefulTarget(view, power, t))
-  const sensible = useful.filter(
-    (t) => powerArea(power, t).length === 9 && friendlyLoss(own, power, t) === 0,
-  )
-  const pool = sensible.length > 0 ? sensible : useful
+  const legal = legalPowerTargets(view, enemy, power)
+  const full = legal.filter((t) => powerArea(power, t).length === 9)
+  const pool = full.length > 0 ? full : legal
   return pool[rng.int(pool.length)] ?? null
 }
 
+/** True if `side` holds the most charges and its next move would earn one, which would be lost. */
+export const holdWastesCharge = (state: GameState, side: Side): boolean =>
+  state.charges[side] >= POWER_MAX_CHARGES && movesUntilCharge(state.moves[side]) === 1
+
 /**
- * The AI's move for `side`: its faction's special once it is unlocked (after its 10th move) and
- * unspent, otherwise a normal shot. Easy fires the special at a random legal target as soon as it
- * can (see randomPowerTarget). Hard waits for a target worth HARD_MIN_GAIN expected hits (or until HARD_LATEST_MOVE).
+ * The AI's move for `side`: its faction's special while it holds a charge (one per
+ * POWER_RECHARGE_MOVES moves, as for the user), otherwise a normal shot. Easy fires each charge at
+ * a random legal target as soon as it has one (see randomPowerTarget). Hard fires at the best
+ * heatmap target once it is worth HARD_MIN_GAIN expected hits, or when holding would waste a charge.
  */
 export function chooseAiMove(
   state: GameState,
@@ -168,19 +156,17 @@ export function chooseAiMove(
   rng: Rng,
 ): AiMove {
   const enemy = side === 'player' ? state.ai : state.player
-  const own = side === 'player' ? state.player : state.ai
   const view = viewOf(enemy)
   if (powerBlocked(state, side) === null) {
     const power = powerOf(state, side)
     if (difficulty === 'easy') {
-      const target = randomPowerTarget(view, own, power, rng)
+      const target = randomPowerTarget(view, enemy, power, rng)
       if (target) return { kind: 'power', target }
     } else {
       const pick = bestPowerTarget(
-        scoreTargets(view, shipHeatmap(view, afloatSizes(enemy)), own, power),
+        scoreTargets(view, shipHeatmap(view, afloatSizes(enemy)), enemy, power),
       )
-      const late = state.moves[side] + 1 >= HARD_LATEST_MOVE
-      if (pick && (pick.gain >= HARD_MIN_GAIN || late))
+      if (pick && (pick.gain >= HARD_MIN_GAIN || holdWastesCharge(state, side)))
         return { kind: 'power', target: pick.target }
     }
   }
