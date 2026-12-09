@@ -157,8 +157,10 @@ test('losing shows the sandworm over shifting sand, and Main menu works from the
 test('the headline never repeats in back-to-back matches, even across a reload', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
-  await start(page, 23)
+  // Three whole matches, each now with several specials and their animations.
+  test.setTimeout(300_000)
+  // Seed 34: the hunt strategy wins three Easy matches in a row under the 7-move recharge.
+  await start(page, 34)
   const seen: string[] = []
   for (let match = 0; match < 3; match++) {
     await playToEnd(page, 'hunt')
@@ -216,7 +218,7 @@ test.describe('on a phone', () => {
 
   for (const { result, seed, strategy, difficulty, scene } of [
     { result: 'lose', seed: 5, strategy: 'sweep', difficulty: 'Hard', scene: '.endscene__worm' },
-    { result: 'win', seed: 11, strategy: 'hunt', difficulty: 'Easy', scene: '.endscene__sun' },
+    { result: 'win', seed: 12, strategy: 'hunt', difficulty: 'Easy', scene: '.endscene__sun' },
   ] as const) {
     test(`the ${result} scene stays in view above the panel on a phone`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
