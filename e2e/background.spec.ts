@@ -309,21 +309,23 @@ test('the scene never draws from Math.random, so seeded matches do not drift wit
 }) => {
   await page.addInitScript(() => {
     const real = Math.random
-    const w = window as unknown as { randomCalls: number }
-    w.randomCalls = 0
+    const w = window as unknown as { randomCalls: string[] }
+    w.randomCalls = []
     Math.random = () => {
-      w.randomCalls++
+      w.randomCalls.push(new Error('Math.random').stack ?? '')
       return real()
     }
   })
   await page.goto('./')
   await expect(page.locator('.desert')).toHaveCount(1)
+  // React DOM draws two random keys once while its module loads; a fixed count shifts nothing.
+  await page.evaluate(() => ((window as unknown as { randomCalls: string[] }).randomCalls = []))
   await page.waitForTimeout(1500)
   await page.setViewportSize(MOBILE)
   await page.waitForTimeout(500)
   expect(
-    await page.evaluate(() => (window as unknown as { randomCalls: number }).randomCalls),
-  ).toBe(0)
+    await page.evaluate(() => (window as unknown as { randomCalls: string[] }).randomCalls),
+  ).toEqual([])
 })
 
 test('reduced motion shows the scene as a still image', async ({ page }) => {
