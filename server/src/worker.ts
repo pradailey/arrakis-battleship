@@ -56,7 +56,10 @@ export async function handleRequest(
 ): Promise<Response> {
   const r = route(new URL(request.url).pathname)
   if (r.kind === 'health') {
-    return Response.json({ ok: true, protocolVersion: PROTOCOL_VERSION })
+    const origin = request.headers.get('Origin')
+    const headers: Record<string, string> = { Vary: 'Origin' }
+    if (origin && isOriginAllowed(origin, config)) headers['Access-Control-Allow-Origin'] = origin
+    return Response.json({ ok: true, protocolVersion: PROTOCOL_VERSION }, { headers })
   }
   if (r.kind === 'not-found') return new Response('Not found', { status: 404 })
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {

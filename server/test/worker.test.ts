@@ -61,6 +61,21 @@ describe('worker routing', () => {
     expect(seen).toHaveLength(0)
   })
 
+  it('lets the site read the health check cross-origin, but not other sites', async () => {
+    const { rooms } = fakeRooms(() => 200)
+    const ask = (origin: string) =>
+      handleRequest(
+        new Request('https://mp.example/health', { headers: { Origin: origin } }),
+        rooms,
+        DEFAULT_CONFIG,
+      )
+    const site = DEFAULT_CONFIG.allowedOrigins[0]!
+    expect((await ask(site)).headers.get('Access-Control-Allow-Origin')).toBe(site)
+    expect(
+      (await ask('https://evil.example')).headers.get('Access-Control-Allow-Origin'),
+    ).toBeNull()
+  })
+
   it('requires a WebSocket upgrade from an allowed origin', async () => {
     const { rooms, seen } = fakeRooms(() => 200)
     expect(
