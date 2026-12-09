@@ -231,6 +231,11 @@ for (const [label, viewport] of VIEWPORTS) {
     await page.goto('./')
     const start = await checkScreen(page, info, label, 'start')
     if (label === 'desktop') expect(start.every((f) => f.shown)).toBe(true)
+    const thopter = start.find((f) => f.figure === 'ornithopter')
+    expect(thopter?.shown, `${label} start: ornithopter should be visible at left edge`).toBe(true)
+    expect(
+      await page.locator('[data-figure="ornithopter"] [data-part="wing"]').count(),
+    ).toBeGreaterThanOrEqual(4)
 
     await page.getByRole('button', { name: 'Settings' }).click()
     await checkScreen(page, info, label, 'start-settings')
@@ -347,6 +352,7 @@ test('reduced motion shows the scene as a still image', async ({ page }) => {
   expect(second.running).toBe(0)
   expect(second.sand).toBe(first.sand)
   const a = await page.locator('.desert').screenshot()
+  await expect(page.locator('.desert__spot--left')).toHaveAttribute('data-fit', 'shown')
   await page.waitForTimeout(800)
   expect((await page.locator('.desert').screenshot()).equals(a)).toBe(true)
 })
