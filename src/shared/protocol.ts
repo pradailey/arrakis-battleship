@@ -27,6 +27,18 @@ export const MAX_CONSECUTIVE_SKIPS = 3
 export const RECONNECT_GRACE_MS = 60 * 1000
 export const MAX_CLIENT_MESSAGE_BYTES = 8 * 1024
 
+/**
+ * WebSocket path on the game server. Open `/ws` to create a room (the server picks the code), or
+ * `/ws/<CODE>` to join or reconnect to that room.
+ */
+export const MP_SOCKET_PATH = '/ws'
+
+/** The WebSocket URL for creating a room (no code) or joining/reconnecting to `roomCode`. */
+export function roomSocketUrl(serverUrl: string, roomCode?: string): string {
+  const base = serverUrl.replace(/\/+$/, '')
+  return roomCode ? `${base}${MP_SOCKET_PATH}/${roomCode}` : `${base}${MP_SOCKET_PATH}`
+}
+
 // ---------------------------------------------------------------------------
 // Primitives & shared domain schemas
 // ---------------------------------------------------------------------------
@@ -596,6 +608,18 @@ export const pongMessageSchema = z.strictObject({
   serverTime: timestampSchema,
 })
 
+/**
+ * Why the server closed a room that never reached (or never left) a battle: idle past its TTL, the
+ * opponent left, or the opponent's reconnect grace ran out before the battle began.
+ */
+export const roomClosedReasonSchema = z.enum(['expired', 'opponent-left', 'opponent-disconnected'])
+export type RoomClosedReason = z.infer<typeof roomClosedReasonSchema>
+
+export const roomClosedMessageSchema = z.strictObject({
+  type: z.literal('room-closed'),
+  reason: roomClosedReasonSchema,
+})
+
 export const serverMessageSchema = z.discriminatedUnion('type', [
   roomCreatedMessageSchema,
   roomJoinedMessageSchema,
@@ -614,6 +638,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   stateSyncMessageSchema,
   errorMessageSchema,
   pongMessageSchema,
+  roomClosedMessageSchema,
 ])
 export type ServerMessage = z.infer<typeof serverMessageSchema>
 

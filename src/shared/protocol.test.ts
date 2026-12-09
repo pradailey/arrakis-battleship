@@ -860,3 +860,21 @@ describe('session type compatibility with src/game', () => {
     expect(sessionEvent.type).toBe('shot')
   })
 })
+
+describe('room-closed message and socket URLs (server additions)', () => {
+  it('accepts each close reason and rejects unknown ones', async () => {
+    const { parseServerMessage } = await import('./protocol')
+    for (const reason of ['expired', 'opponent-left', 'opponent-disconnected'] as const) {
+      expect(parseServerMessage({ type: 'room-closed', reason }).success).toBe(true)
+    }
+    expect(parseServerMessage({ type: 'room-closed', reason: 'bored' }).success).toBe(false)
+    expect(parseServerMessage({ type: 'room-closed', reason: 'expired', extra: 1 }).success).toBe(false)
+  })
+
+  it('builds create and join socket URLs from a server base URL', async () => {
+    const { MP_SOCKET_PATH, roomSocketUrl } = await import('./protocol')
+    expect(MP_SOCKET_PATH).toBe('/ws')
+    expect(roomSocketUrl('wss://mp.example.dev/')).toBe('wss://mp.example.dev/ws')
+    expect(roomSocketUrl('ws://localhost:8787', 'ABCDE2')).toBe('ws://localhost:8787/ws/ABCDE2')
+  })
+})
