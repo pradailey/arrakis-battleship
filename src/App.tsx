@@ -2,34 +2,76 @@ import { useCallback, useEffect, useState } from 'react'
 import { audio } from './audio'
 import { FactionSelect } from './components/FactionSelect'
 import { GameScreen } from './components/GameScreen'
+import type { LobbyMode } from './components/LobbyScreen'
+import { LobbyScreen } from './components/LobbyScreen'
 import { PlacementScreen } from './components/PlacementScreen'
 import { SandBackground } from './components/SandBackground'
+import type { MpAvailability } from './components/StartScreen'
 import { StartScreen } from './components/StartScreen'
-import type { PlacedShip } from './game'
-import { randomSeed, rocksForSeed, seedClearOf, seedFromQuery } from './game'
+import type { MatchRecord, PlacedShip } from './game'
+import { randomSeed, rocksForSeed, seedClearOf, seedFromQuery, shotTally } from './game'
 import type { FactionId } from './game/faction'
 import { loadFaction, saveFaction } from './hooks/factionStore'
+import { loadMultiplayerStats, recordMultiplayerResult } from './hooks/mpStatsStore'
 import { browserStorage } from './hooks/settingsStore'
 import type { MatchWinner } from './hooks/statsStore'
 import { loadFactionStats, recordFactionResult } from './hooks/statsStore'
 import { useAudioUnlock } from './hooks/useAudioUnlock'
 import { useSettings } from './hooks/useSettings'
+import type { RoomState } from './mp/roomClient'
+import { MpRoomClient } from './mp/roomClient'
+import { roomCodeFromQuery } from './mp/roomCode'
+import { checkServerHealth, getMpServerUrl } from './mp/serverConfig'
 
 type Screen =
   | { name: 'menu' }
   | { name: 'faction' }
   | { name: 'placement'; seed: number }
   | { name: 'game'; ships: PlacedShip[]; seed: number; id: number; faction: FactionId }
+  | { name: 'mp'; lobbyMode: LobbyMode; initialCode?: string }
 
 export default function App() {
+  const mpUrl = getMpServerUrl()
+  const initialRoomCode = roomCodeFromQuery(window.location.search)
   const [settings, updateSettings] = useSettings()
-  const [screen, setScreen] = useState<Screen>({ name: 'menu' })
+  const [screen, setScreen] = useState<Screen>(() =>
+    initialRoomCode && mpUrl
+      ? { name: 'mp', lobbyMode: 'join', initialCode: initialRoomCode }
+      : { name: 'menu' },
+  )
   const [lastFleet, setLastFleet] = useState<PlacedShip[]>([])
   const [faction, setFactionState] = useState<FactionId>(() => loadFaction(browserStorage()))
   const [stats, setStats] = useState(() => loadFactionStats(browserStorage()))
+  const [mpStats, setMpStats] = useState(() => loadMultiplayerStats(browserStorage()))
+  const [mpAvailability, setMpAvailability] = useState<MpAvailability>(() =>
+    mpUrl ? 'checking' : 'unavailable',
+  )
   // `?seed=N` fixes the first match's seed (boulders, enemy fleet, worms) so it can be replayed.
   const [fixedSeed, setFixedSeed] = useState(() => seedFromQuery(window.location.search))
   useAudioUnlock()
+
+  const [roomClient] = useState(() => new MpRoomClient())
+  const [roomState, setRoomState] = useState<RoomState>(() => roomClient.getState())
+
+  useEffect(() => {
+    const unsub = roomClient.subscribe(setRoomState)
+    return () => {
+      unsub()
+      roomClient.dispose()
+    }
+  }, [roomClient])
+
+  useEffect(() => {
+    if (!mpUrl) return
+    let active = true
+    void checkServerHealth(mpUrl).then((ok) => {
+      if (active) setMpAvailability(ok ? 'available' : 'unavailable')
+    })
+    return () => {
+      active = false
+    }
+  }, [mpUrl])
+
   const toPlacement = () => {
     setScreen({ name: 'placement', seed: fixedSeed ?? seedClearOf(lastFleet, randomSeed) })
     setFixedSeed(null)
@@ -48,6 +90,22 @@ export default function App() {
     setStats(recordFactionResult(browserStorage(), matchFaction, winner))
   }, [])
 
+  const handleMpGameOver = useCallback((winner: MatchWinner, record: MatchRecord | null) => {
+    const tally = record ? shotTally(record, 'player') : { shots: 0, hits: 0 }
+    setMpStats(recordMultiplayerResult(browserStorage(), winner, tally.shots, tally.hits))
+  }, [])
+
+  const leaveMultiplayer = useCallback(() => {
+    roomClient.leaveRoom()
+    setScreen({ name: 'menu' })
+  }, [roomClient])
+
+  const mySeat = roomState.seat
+  const oppSeat = mySeat === 'host' ? 'guest' : 'host'
+  const myMpFaction: FactionId = (mySeat ? roomState.factions[mySeat] : null) ?? faction
+  const myReady = mySeat ? roomState.ready[mySeat] : false
+  const oppReady = mySeat ? roomState.ready[oppSeat] : false
+
   return (
     <div className="app">
       <SandBackground />
@@ -56,6 +114,8 @@ export default function App() {
           settings={settings}
           onSettings={updateSettings}
           onStart={() => setScreen({ name: 'faction' })}
+          onStartFriend={() => setScreen({ name: 'mp', lobbyMode: 'choice' })}
+          mpAvailability={mpAvailability}
         />
       )}
       {screen.name === 'faction' && (
@@ -97,6 +157,71 @@ export default function App() {
           onMenu={() => setScreen({ name: 'menu' })}
         />
       )}
+      {screen.name === 'mp' &&
+        (roomState.stage === 'battle' && roomState.session ? (
+          <GameScreen
+            key={`${roomState.roomCode ?? 'mp'}-${roomState.seed ?? 0}`}
+            session={roomState.session}
+            settings={settings}
+            onSettings={updateSettings}
+            onGameOver={handleMpGameOver}
+            onPlayAgain={() => {}}
+            onMenu={leaveMultiplayer}
+          />
+        ) : roomState.stage === 'placement' && roomState.seed !== null ? (
+          <PlacementScreen
+            key={`mp-${roomState.seed}`}
+            rocks={roomState.rocks}
+            faction={myMpFaction}
+            waitingForOpponent={myReady}
+            opponentReady={oppReady}
+            backLabel="Leave"
+            mpError={roomState.errorMessage}
+            onBack={leaveMultiplayer}
+            onConfirm={(ships) => {
+              setLastFleet(ships)
+              roomClient.submitFleetAndReady(ships)
+            }}
+          />
+        ) : roomState.stage === 'faction' && mySeat ? (
+          <FactionSelect
+            selected={faction}
+            stats={stats}
+            multiplayer={{
+              seat: mySeat,
+              factions: roomState.factions,
+              errorMessage: roomState.errorMessage,
+            }}
+            onSelect={selectFaction}
+            onBack={leaveMultiplayer}
+            onContinue={(chosen) => {
+              selectFaction(chosen)
+              roomClient.selectFaction(chosen)
+            }}
+          />
+        ) : (
+          <LobbyScreen
+            mode={screen.lobbyMode}
+            room={roomState}
+            initialCode={screen.initialCode}
+            mpStats={mpStats}
+            onModeChange={(lobbyMode) => setScreen({ name: 'mp', lobbyMode })}
+            onCreateMatch={() => {
+              if (mpUrl) roomClient.createRoom(mpUrl)
+            }}
+            onJoinMatch={(code) => {
+              if (mpUrl) roomClient.joinRoom(mpUrl, code)
+            }}
+            onCancel={() => {
+              roomClient.leaveRoom()
+              setScreen({ name: 'mp', lobbyMode: 'choice' })
+            }}
+            onBack={() => {
+              roomClient.leaveRoom()
+              setScreen({ name: 'menu' })
+            }}
+          />
+        ))}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { audioCounters, instrumentAudio } from './helpers.ts'
 async function gotoPlacement(page: Page, faction?: 'Fremen' | 'House Harkonnen', url = './') {
   await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   if (faction) {
     await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
   }

@@ -49,6 +49,12 @@ type Props = {
   rocks: readonly Coord[]
   faction?: FactionId
   initialShips?: readonly PlacedShip[]
+  /** Multiplayer: true after local player submits fleet and waits for opponent. */
+  waitingForOpponent?: boolean
+  /** Multiplayer: true when opponent has already locked in their fleet. */
+  opponentReady?: boolean
+  backLabel?: string
+  mpError?: string | null
   onBack: () => void
   onConfirm: (ships: PlacedShip[]) => void
 }
@@ -182,6 +188,10 @@ export function PlacementScreen({
   rocks,
   faction = DEFAULT_FACTION,
   initialShips = [],
+  waitingForOpponent = false,
+  opponentReady = false,
+  backLabel = 'Back',
+  mpError = null,
   onBack,
   onConfirm,
 }: Props) {
@@ -570,8 +580,16 @@ export function PlacementScreen({
 
   const allPlaced = isFleetComplete(placement.ships)
   const remaining = shipsRemaining(placement.ships)
+  const effectiveStarting = starting && !mpError
+  const locked = effectiveStarting || waitingForOpponent
+
+  useEffect(() => {
+    if (!mpError) return
+    startedRef.current = false
+  }, [mpError])
 
   const handleStartBattle = () => {
+    if (waitingForOpponent) return
     const ships = placementRef.current.ships
     if (!canStartBattle(ships, startedRef.current)) {
       if (startedRef.current) return
@@ -585,33 +603,57 @@ export function PlacementScreen({
     setDragVisual(null)
     setStarting(true)
     audio.play('confirm')
-    setMessage('Fleet locked. The battle begins.')
+    setMessage(
+      backLabel === 'Leave'
+        ? 'Fleet locked. Waiting for opponent.'
+        : 'Fleet locked. The battle begins.',
+    )
     const fleet = [...ships]
     startTimerRef.current = window.setTimeout(() => onConfirm(fleet), START_BATTLE_DELAY_MS)
   }
 
-  // Once the battle is starting, swallow every input on the screen so placement is locked.
-  const blockWhileStarting = (e: { stopPropagation: () => void; preventDefault?: () => void }) => {
-    if (!startedRef.current) return
+  // Once the battle is starting (or waiting in MP), swallow grid/dock input; allow header Leave in MP.
+  const blockWhileStarting = (e: {
+    target?: EventTarget | null
+    stopPropagation: () => void
+    preventDefault?: () => void
+  }) => {
+    if (!startedRef.current && !waitingForOpponent) return
+    if (
+      waitingForOpponent &&
+      e.target instanceof Element &&
+      e.target.closest('.placement__header')
+    ) {
+      return
+    }
     e.stopPropagation()
     e.preventDefault?.()
   }
 
   return (
     <div
-      className={`screen placement${starting ? ' is-starting' : ''}`}
+      className={`screen placement${locked ? ' is-starting' : ''}`}
       data-faction={faction}
       style={factionCssVars(faction) as CSSProperties}
-      aria-busy={starting}
+      aria-busy={locked}
       onClickCapture={blockWhileStarting}
       onPointerDownCapture={blockWhileStarting}
       onKeyDownCapture={(e) => {
-        if (startedRef.current) e.stopPropagation()
+        if (startedRef.current || waitingForOpponent) {
+          if (
+            waitingForOpponent &&
+            e.target instanceof Element &&
+            e.target.closest('.placement__header')
+          ) {
+            return
+          }
+          e.stopPropagation()
+        }
       }}
     >
       <header className="screen__header placement__header">
         <SoundButton sound="back" className="btn btn--small" onClick={onBack}>
-          Back
+          {backLabel}
         </SoundButton>
         <h2>Deploy your fleet</h2>
         <span className="faction-pill">{labels.player}</span>
@@ -672,21 +714,25 @@ export function PlacementScreen({
           </div>
 
           <p className="dock__message" role="status" aria-live="polite">
-            {message}
+            {mpError ?? message}
           </p>
 
           <div className="dock__start">
             <SoundButton
               sound={null}
               className="btn btn--primary"
-              aria-disabled={!allPlaced || starting}
+              aria-disabled={!allPlaced || locked}
               aria-describedby={startHintId}
               onClick={handleStartBattle}
             >
-              Start Battle
+              {waitingForOpponent ? 'Waiting for opponent…' : 'Start Battle'}
             </SoundButton>
             <p id={startHintId} className="dock__start-hint" data-remaining={remaining}>
-              {startBattleHint(remaining, starting)}
+              {waitingForOpponent
+                ? 'Fleet locked. Waiting for opponent…'
+                : opponentReady && allPlaced
+                  ? 'Opponent is ready. Press Start Battle.'
+                  : startBattleHint(remaining, starting)}
             </p>
           </div>
         </aside>

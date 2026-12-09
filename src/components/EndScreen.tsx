@@ -7,6 +7,8 @@ import { cellsOf, coordLabel, matchStats } from '../game'
 import { fleetLabels } from '../game/faction'
 import { loadLastEndHeadline, saveLastEndHeadline } from '../hooks/endMessageStore'
 import { browserStorage } from '../hooks/settingsStore'
+import type { RematchStatus } from '../hooks/useMatchSession'
+import type { GameOverReason } from '../shared/protocol'
 import { CarvedLine, CarvedText } from './CarvedText'
 import './EndScreen.css'
 import { EndScene } from './EndScene'
@@ -17,6 +19,12 @@ type Props = {
   record: MatchRecord
   /** The last battle-log line, shown under the headline. */
   finalLine?: string
+  /** Ending reason for multiplayer variants (F8 handles forfeit/left copy). */
+  reason?: GameOverReason | null
+  isMultiplayer?: boolean
+  rematchStatus?: RematchStatus
+  onRematch?: () => void
+  onLeave?: () => void
   onPlayAgain: () => void
   onMenu: () => void
 }
@@ -30,7 +38,18 @@ let lastHeadlineThisVisit: string | null = null
 const resultOf = (winner: Winner): EndResult =>
   winner === 'player' ? 'win' : winner === 'ai' ? 'lose' : 'draw'
 
-export function EndScreen({ winner, record, finalLine, onPlayAgain, onMenu }: Props) {
+export function EndScreen({
+  winner,
+  record,
+  finalLine,
+  reason,
+  isMultiplayer = false,
+  rematchStatus = 'idle',
+  onRematch,
+  onLeave,
+  onPlayAgain,
+  onMenu,
+}: Props) {
   const result = resultOf(winner)
   const [message] = useState(() =>
     pickEndMessage(record.factions.player, result, Math.random, {
@@ -81,6 +100,7 @@ export function EndScreen({ winner, record, finalLine, onPlayAgain, onMenu }: Pr
     <div
       className={`endscreen endscreen--${result}`}
       data-result={result}
+      data-reason={reason ?? undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby={headlineId}
@@ -132,12 +152,36 @@ export function EndScreen({ winner, record, finalLine, onPlayAgain, onMenu }: Pr
           sunk: {stats.enemyShipsSunk} of {stats.enemyFleetSize}. {labels.ai}.
         </p>
         <div className="endscreen__actions">
-          <SoundButton sound="confirm" className="btn btn--primary" onClick={onPlayAgain}>
-            Play again
-          </SoundButton>
-          <SoundButton sound="back" className="btn" onClick={onMenu}>
-            Main menu
-          </SoundButton>
+          {isMultiplayer ? (
+            <>
+              <SoundButton
+                sound="confirm"
+                className="btn btn--primary"
+                aria-disabled={rematchStatus === 'requested-by-me' || undefined}
+                onClick={() => {
+                  if (rematchStatus !== 'requested-by-me') onRematch?.()
+                }}
+              >
+                {rematchStatus === 'requested-by-me'
+                  ? 'Waiting for opponent…'
+                  : rematchStatus === 'requested-by-opponent'
+                    ? 'Accept Rematch'
+                    : 'Rematch'}
+              </SoundButton>
+              <SoundButton sound="back" className="btn" onClick={onLeave ?? onMenu}>
+                Leave
+              </SoundButton>
+            </>
+          ) : (
+            <>
+              <SoundButton sound="confirm" className="btn btn--primary" onClick={onPlayAgain}>
+                Play again
+              </SoundButton>
+              <SoundButton sound="back" className="btn" onClick={onMenu}>
+                Main menu
+              </SoundButton>
+            </>
+          )}
         </div>
         <details className="endscreen__reveal">
           <summary>Enemy fleet positions</summary>

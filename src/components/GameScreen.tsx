@@ -1,42 +1,52 @@
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
-import type { Board, Coord, Orientation, PlacedShip, PowerTarget } from '../game'
+import type { Board, Coord, MatchRecord, Orientation, PlacedShip, PowerTarget } from '../game'
 import {
   boulderState,
+  cellsOf,
   coordLabel,
-  describeEvent,
+  FACTION_POWER,
   isRock,
   movesUntilCharge,
   movesUntilStrike,
   powerArea,
-  powerOf,
   POWERS,
-  thumperBlock,
-  thumperBlockText,
+  sameCoord,
   shipAt,
+  thumperBlockText,
 } from '../game'
 import type { FactionId } from '../game/faction'
-import { DEFAULT_FACTION, fleetLabels, matchFactions } from '../game/faction'
+import { DEFAULT_FACTION, FACTION_INFO, fleetLabels } from '../game/faction'
 import {
   activePower,
   isCoordInFlight,
   isPowerCellPending,
   isWormHitPending,
   shownWormSign,
-  turnLabel,
 } from '../game/shotQueue'
-import { endHoldMs, loggedEvents, revealedSunkShips, unplayedEvents } from '../game/sunkReveal'
+import { endHoldMs } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
-import { useGame } from '../hooks/useGame'
+import { useMatchSession } from '../hooks/useMatchSession'
+import { LocalMatchSession } from '../mp/localSession'
+import {
+  describeSessionEvent,
+  loggedSessionEvents,
+  revealedOpponentSunkShips,
+  revealedOwnSunkShips,
+  sessionTurnLabel,
+  thumperBlockOnOpponent,
+  unplayedSessionEvents,
+} from '../mp/sessionAdapters'
+import type { MatchSession, OpponentBoardView } from '../shared/session'
 import { factionCssVars } from '../theme'
 import { BattleLog, BattleLogAnnouncer } from './BattleLog'
-import { HowToPlay } from './HowToPlay'
 import { EndScreen } from './EndScreen'
+import './GameScreen.css'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
-import './GameScreen.css'
+import { HowToPlay } from './HowToPlay'
 import { PowerLayer } from './PowerLayer'
 import { ProjectileLayer } from './Projectile'
 import { SinkFlash } from './SinkFlash'
@@ -47,17 +57,31 @@ import type { WeaponSlot } from './WeaponBar'
 import { WeaponBar } from './WeaponBar'
 import { WormLayer } from './WormLayer'
 
-type Props = {
+type CommonProps = {
+  settings: Settings
+  onSettings: (patch: Partial<Settings>) => void
+  onGameOver?: (winner: MatchWinner, record: MatchRecord | null) => void
+  onPlayAgain: () => void
+  onMenu: () => void
+}
+
+type LocalProps = CommonProps & {
+  session?: undefined
   ships: readonly PlacedShip[]
   seed: number
   faction?: FactionId
   difficulty: Difficulty
-  settings: Settings
-  onSettings: (patch: Partial<Settings>) => void
-  onGameOver?: (winner: MatchWinner) => void
-  onPlayAgain: () => void
-  onMenu: () => void
 }
+
+type SessionProps = CommonProps & {
+  session: MatchSession
+  ships?: undefined
+  seed?: undefined
+  faction?: undefined
+  difficulty?: undefined
+}
+
+type Props = LocalProps | SessionProps
 
 const keyOf = ({ r, c }: Coord) => `${r},${c}`
 const shipClass = (ship: PlacedShip) => `ship--${ship.id.replace(/-[ab]$/, '')}`
@@ -72,22 +96,20 @@ type Aim = {
   readonly blocked?: string | null
 } | null
 
-function cellInfo(
+function ownCellInfo(
   board: Board,
   coord: Coord,
-  own: boolean,
   worm: Set<string>,
   lastShot: string | null,
   inFlight: boolean,
   revealed: ReadonlySet<string>,
-  aim: Aim = null,
 ): CellInfo {
   const struck = !inFlight && board.struck[coord.r]?.[coord.c] === true
   const ship = shipAt(board, coord)
   const sunk = ship ? revealed.has(ship.id) : false
   const classes: string[] = []
   let content = null
-  let state = own ? (ship ? ship.name : 'empty sand') : 'unknown'
+  let state = ship ? ship.name : 'empty sand'
   let rock = false
   if (isRock(board.rocks, coord)) {
     classes.push('cell--rock')
@@ -98,23 +120,70 @@ function cellInfo(
   } else if (struck && ship) {
     classes.push(sunk ? 'cell--sunk cell--revealed' : 'cell--hit')
     content = sunk ? null : <HitMarker />
-    state = sunk
-      ? `${ship.name}, lost to the desert`
-      : own
-        ? `${ship.name}, spice spilled`
-        : 'spice spilled'
+    state = sunk ? `${ship.name}, lost to the desert` : `${ship.name}, spice spilled`
   } else if (struck) {
     classes.push('cell--miss')
     content = <MissMarker />
     state = 'shifting sands'
   }
-  if (ship && own && !sunk) classes.push('cell--ship', shipClass(ship))
+  if (ship && !sunk) classes.push('cell--ship', shipClass(ship))
   if (worm.has(keyOf(coord))) {
     classes.push('cell--worm')
     state += ', worm sign'
   }
   if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
-  if (!own && !struck) classes.push('cell--target')
+  return {
+    className: classes.join(' '),
+    label: `${coordLabel(coord)}, ${state}`,
+    content,
+    disabled: false,
+    rock,
+  }
+}
+
+function enemyCellInfo(
+  board: OpponentBoardView,
+  coord: Coord,
+  worm: Set<string>,
+  lastShot: string | null,
+  inFlight: boolean,
+  revealed: ReadonlySet<string>,
+  aim: Aim = null,
+): CellInfo {
+  const struck = !inFlight && board.struck[coord.r]?.[coord.c] === true
+  const cellView = board.view[coord.r]?.[coord.c] ?? 'unknown'
+  const sunkShip = board.sunkShips.find(
+    (s) => revealed.has(s.id) && cellsOf(s).some((c) => sameCoord(c, coord)),
+  )
+  const classes: string[] = []
+  let content = null
+  let state = 'unknown'
+  let rock = false
+  if (isRock(board.rocks, coord)) {
+    classes.push('cell--rock')
+    if (struck) classes.push('cell--wasted')
+    content = <RockMarker wasted={struck} />
+    state = boulderState(board.rocks, coord, struck)
+    rock = true
+  } else if (struck && sunkShip) {
+    classes.push('cell--sunk cell--revealed')
+    content = null
+    state = `${sunkShip.name}, lost to the desert`
+  } else if (struck && (cellView === 'hit' || cellView === 'sunk')) {
+    classes.push('cell--hit')
+    content = <HitMarker />
+    state = 'spice spilled'
+  } else if (struck) {
+    classes.push('cell--miss')
+    content = <MissMarker />
+    state = 'shifting sands'
+  }
+  if (worm.has(keyOf(coord))) {
+    classes.push('cell--worm')
+    state += ', worm sign'
+  }
+  if (lastShot === keyOf(coord) && !inFlight) classes.push('cell--last')
+  if (!struck) classes.push('cell--target')
   if (aim?.area.has(keyOf(coord))) {
     classes.push(aim.blocked ? 'cell--aim cell--aim-blocked' : 'cell--aim')
     state += aim.blocked ? `, ${aim.blocked}` : `, in the ${aim.name} area`
@@ -124,18 +193,43 @@ function cellInfo(
     label: `${coordLabel(coord)}, ${state}`,
     content,
     // Any cell can centre a special, even one already fired on.
-    disabled: !own && struck && !aim,
+    disabled: struck && !aim,
     rock,
   }
 }
 
 export function GameScreen(props: Props) {
-  const { state, fire, firePower, queue, busy, inputLocked, reducedMotion } = useGame(
-    props.ships,
-    props.difficulty,
-    props.seed,
-    props.faction,
-  )
+  const localSession = useMemo(() => {
+    if (props.session) return null
+    return new LocalMatchSession({
+      playerShips: props.ships,
+      difficulty: props.difficulty,
+      seed: props.seed,
+      playerFaction: props.faction ?? DEFAULT_FACTION,
+    })
+  }, [props.session, props.ships, props.difficulty, props.seed, props.faction])
+
+  useEffect(() => {
+    return () => {
+      localSession?.dispose()
+    }
+  }, [localSession])
+
+  const session: MatchSession = props.session ?? localSession!
+  const {
+    state,
+    fire,
+    firePower,
+    requestRematch,
+    leave,
+    rematchStatus,
+    liveAnnouncement,
+    queue,
+    busy,
+    inputLocked,
+    reducedMotion,
+  } = useMatchSession(session)
+
   const [showVolume, setShowVolume] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const settingsRef = useRef<HTMLDivElement | null>(null)
@@ -144,8 +238,10 @@ export function GameScreen(props: Props) {
   const boardsRef = useRef<HTMLDivElement | null>(null)
   const enemyBoardRef = useRef<HTMLElement | null>(null)
   const ownBoardRef = useRef<HTMLElement | null>(null)
-  const factions = matchFactions(props.faction ?? DEFAULT_FACTION)
+  const factions = state.factions
+  const isMultiplayer = state.mode === 'network'
   const labels = fleetLabels(factions.player)
+  const enemyHeading = isMultiplayer ? `Opponent (${FACTION_INFO[factions.ai].name})` : labels.ai
   const aiSign = shownWormSign(queue, state.wormSign.ai, 'ai')
   const playerSign = shownWormSign(queue, state.wormSign.player, 'player')
   const wormOnAi = useMemo(() => new Set((aiSign ?? []).map(keyOf)), [aiSign])
@@ -155,9 +251,9 @@ export function GameScreen(props: Props) {
   useEffect(() => {
     if (state.phase === 'over' && state.winner && !recordedRef.current) {
       recordedRef.current = true
-      onGameOver?.(state.winner)
+      onGameOver?.(state.winner, state.matchRecord)
     }
-  }, [state.phase, state.winner, onGameOver])
+  }, [state.phase, state.winner, state.matchRecord, onGameOver])
 
   // The settings panel floats over the enemy board: a press outside it or Escape closes it.
   useEffect(() => {
@@ -186,9 +282,9 @@ export function GameScreen(props: Props) {
     return () => clearTimeout(id)
   }, [settled, reducedMotion])
 
-  const unplayed = unplayedEvents(state.events, queue)
-  const revealedAi = revealedSunkShips(state.ai, 'ai', unplayed)
-  const revealedPlayer = revealedSunkShips(state.player, 'player', unplayed)
+  const unplayed = unplayedSessionEvents(state.events, queue)
+  const revealedAi = revealedOpponentSunkShips(state.opponentBoard, unplayed)
+  const revealedPlayer = revealedOwnSunkShips(state.ownBoard, unplayed)
   const revealedAiIds = new Set(revealedAi.map((s) => s.id))
   const revealedPlayerIds = new Set(revealedPlayer.map((s) => s.id))
 
@@ -203,12 +299,17 @@ export function GameScreen(props: Props) {
   const lastAiShot = lastShotBy('ai')
 
   // Text never runs ahead of the animation: a sinking shot is logged as its wreck appears.
-  const logged = loggedEvents(state.events, queue).length
+  const logged = loggedSessionEvents(state.events, queue).length
   const log = useMemo(
-    () => state.events.slice(0, logged).reverse().map(describeEvent),
+    () => state.events.slice(0, logged).reverse().map(describeSessionEvent),
     [state.events, logged],
   )
-  const latest = log.length > 0 ? log[0] : 'Choose a target on the enemy dunes.'
+  const initialLatest = isMultiplayer
+    ? state.phase === 'player-turn'
+      ? 'You go first. Choose a target on the enemy dunes.'
+      : 'Opponent goes first.'
+    : 'Choose a target on the enemy dunes.'
+  const latest = log.length > 0 ? log[0] : initialLatest
   const wormStatus = (side: 'player' | 'ai') => {
     const n = movesUntilStrike(state.moves[side])
     return `${n} move${n === 1 ? '' : 's'}`
@@ -222,8 +323,8 @@ export function GameScreen(props: Props) {
   const quake = !reducedMotion && wormItem?.kind === 'worm-strike' && wormItem.phase === 'surface'
   const signSide = wormItem?.target ?? (playerSign ? 'player' : aiSign ? 'ai' : null)
   const signOn = signSide === 'player' ? 'your dunes' : signSide === 'ai' ? 'the enemy dunes' : null
-  const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
-    board.ships.length - revealed.length
+  const ownRemaining = state.ownBoard.ships.length - revealedPlayer.length
+  const enemyRemaining = state.opponentBoard.fleetSize - revealedAi.length
   const canFire = !inputLocked
   const logOn = props.settings.battleLog
 
@@ -235,7 +336,7 @@ export function GameScreen(props: Props) {
   const [orientation, setOrientation] = useState<Orientation>('h')
   const [tipPing, setTipPing] = useState(0)
   const pointerType = useRef('mouse')
-  const power = powerOf(state, 'player')
+  const power = FACTION_POWER[factions.player]
   const powerName = POWERS[power].name
   const movesLeft = movesUntilCharge(state.moves.player)
   const charges = state.charges.player
@@ -249,7 +350,8 @@ export function GameScreen(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [aimAt?.r, aimAt?.c, power, orientation],
   )
-  const aimBlock = aimAt === null ? null : thumperBlock(power, state.ai, targetAt(aimAt))
+  const aimBlock =
+    aimAt === null ? null : thumperBlockOnOpponent(power, state.opponentBoard, targetAt(aimAt))
   const aimBlockText = aimBlock === null ? null : thumperBlockText(aimBlock)
   const aimBlocked = aimBlockText !== null
   // Specials only ever strike the enemy dunes, so only that board shows the preview.
@@ -316,19 +418,44 @@ export function GameScreen(props: Props) {
     isWormHitPending(queue, side, c) ||
     isPowerCellPending(queue, side, c)
 
-  const turnText = turnLabel(queue, { canFire, over: state.phase === 'over' && !busy })
+  const turnText = sessionTurnLabel(queue, {
+    canFire,
+    over: state.phase === 'over' && !busy,
+    mode: state.mode,
+  })
+
+  const connectionLabel =
+    state.connection === 'disconnected'
+      ? 'Disconnected'
+      : state.connection === 'reconnecting'
+        ? 'Reconnecting…'
+        : !state.opponentConnected
+          ? 'Opponent disconnected'
+          : 'Connected'
+  const connectionTone =
+    state.connection === 'disconnected'
+      ? 'bad'
+      : state.connection === 'reconnecting' || !state.opponentConnected
+        ? 'warn'
+        : 'ok'
+
+  const handleLeave = () => {
+    if (isMultiplayer) leave()
+    props.onMenu()
+  }
 
   return (
     <div
       className="screen game"
       data-log={logOn ? 'on' : 'off'}
+      data-mode={state.mode}
       data-faction={factions.player}
       style={factionCssVars(factions.player) as CSSProperties}
     >
       <div className="game__frame">
         <header className="screen__header game__header">
-          <SoundButton sound="back" className="btn btn--small" onClick={props.onMenu}>
-            Main menu
+          <SoundButton sound="back" className="btn btn--small" onClick={handleLeave}>
+            {isMultiplayer ? 'Leave' : 'Main menu'}
           </SoundButton>
           <div className="game__status">
             <span>Round {state.round}</span>
@@ -337,6 +464,17 @@ export function GameScreen(props: Props) {
                 ? `Worm sign on ${signOn}!`
                 : `Your worm in ${wormStatus('player')}, enemy's in ${wormStatus('ai')}`}
             </span>
+            {isMultiplayer && (
+              <span
+                className={`mp-conn mp-conn--${connectionTone}`}
+                data-testid="connection-indicator"
+                data-connection={state.connection}
+                aria-label={`Connection status: ${connectionLabel}`}
+              >
+                <span className="mp-conn__dot" aria-hidden="true" />
+                {connectionLabel}
+              </span>
+            )}
           </div>
           <div className="header-audio" ref={settingsRef}>
             <SoundButton
@@ -394,6 +532,11 @@ export function GameScreen(props: Props) {
           </strong>{' '}
           {latest}
         </p>
+        {isMultiplayer && (
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {liveAnnouncement}
+          </p>
+        )}
         {!logOn && <BattleLogAnnouncer entries={log} />}
 
         {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
@@ -411,7 +554,7 @@ export function GameScreen(props: Props) {
             }
           >
             <h3>
-              <span>{labels.ai}</span> <small>{remaining(state.ai, revealedAi)} ships left</small>
+              <span>{enemyHeading}</span> <small>{enemyRemaining} ships left</small>
             </h3>
             <Grid
               label={
@@ -423,10 +566,9 @@ export function GameScreen(props: Props) {
               className={special ? `grid-wrap--aiming grid-wrap--${power}` : ''}
               shipLayer={<SunkShipLayer ships={revealedAi} faction={factions.ai} />}
               cell={(c) =>
-                cellInfo(
-                  state.ai,
+                enemyCellInfo(
+                  state.opponentBoard,
                   c,
-                  false,
                   wormOnAi,
                   lastPlayerShot,
                   pendingOn('ai', c),
@@ -472,8 +614,7 @@ export function GameScreen(props: Props) {
             }
           >
             <h3>
-              <span>{labels.player}</span>{' '}
-              <small>{remaining(state.player, revealedPlayer)} ships left</small>
+              <span>{labels.player}</span> <small>{ownRemaining} ships left</small>
             </h3>
             <Grid
               label="Your dunes"
@@ -482,14 +623,13 @@ export function GameScreen(props: Props) {
                 <SunkShipLayer
                   ships={revealedPlayer}
                   faction={factions.player}
-                  afloat={state.player.ships.filter((s) => !revealedPlayerIds.has(s.id))}
+                  afloat={state.ownBoard.ships.filter((s) => !revealedPlayerIds.has(s.id))}
                 />
               }
               cell={(c) =>
-                cellInfo(
-                  state.player,
+                ownCellInfo(
+                  state.ownBoard,
                   c,
-                  true,
                   wormOnPlayer,
                   lastAiShot,
                   pendingOn('player', c),
@@ -528,11 +668,16 @@ export function GameScreen(props: Props) {
 
       {showHelp && <HowToPlay onClose={() => setShowHelp(false)} faction={factions.player} />}
 
-      {settled && endReady && state.winner && (
+      {settled && endReady && state.winner && state.matchRecord && (
         <EndScreen
           winner={state.winner}
-          record={state.match}
+          record={state.matchRecord}
           finalLine={log[0]}
+          reason={state.gameOverReason}
+          isMultiplayer={isMultiplayer}
+          rematchStatus={rematchStatus}
+          onRematch={requestRematch}
+          onLeave={handleLeave}
           onPlayAgain={props.onPlayAgain}
           onMenu={props.onMenu}
         />

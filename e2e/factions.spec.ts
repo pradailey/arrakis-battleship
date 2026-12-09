@@ -8,6 +8,7 @@ test('faction select supports keyboard, Back navigation, persistence, and corrup
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
 
   const fremen = page.getByRole('radio', { name: /^Fremen\./ })
   const harkonnen = page.getByRole('radio', { name: /^House Harkonnen\./ })
@@ -35,12 +36,14 @@ test('faction select supports keyboard, Back navigation, persistence, and corrup
   // Reload remembers Harkonnen
   await page.reload()
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await expect(harkonnen).toBeChecked()
 
   // Corrupted storage falls back to Fremen
   await page.evaluate((k) => localStorage.setItem(k, '{not-valid-faction'), FACTION_KEY)
   await page.reload()
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await expect(fremen).toBeChecked()
 
   // Neither faction card clips keyboard focus outlines
@@ -83,6 +86,7 @@ test('an unselected faction card has the same dim border for both factions (BUG-
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   const card = (name: RegExp) => page.getByRole('radio', { name })
   const border = (name: RegExp) => card(name).evaluate((el) => getComputedStyle(el).borderTopColor)
   const fremen = /^Fremen\./

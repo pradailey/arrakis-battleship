@@ -1,0 +1,158 @@
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.lobby__body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.lobby__card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.4rem;
+}
+
+.lobby__intro {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.lobby__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.lobby__waiting {
+  text-align: center;
+}
+
+.lobby__label {
+  margin: 0;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lobby__code {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--amber);
+  background: rgb(14 8 16 / 82%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(1.9rem, 8vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  color: var(--gold);
+  user-select: all;
+}
+
+.lobby__copy-row {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.lobby__status {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.lobby__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lobby__input {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgb(14 8 16 / 86%);
+  color: var(--gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+  min-height: 52px;
+}
+
+.lobby__input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--amber);
+}
+
+.lobby__input[aria-invalid='true'] {
+  border-color: var(--hit);
+}
+
+.lobby__hint {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.lobby__error {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgb(232 70 30 / 65%);
+  background: rgb(72 16 14 / 75%);
+  color: #ffd0c4;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.lobby__stats {
+  margin: 0.25rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--panel-border);
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Start screen mode picker ("Play vs AI" / "Play a Friend") */
+.menu__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem;
+}
+
+.menu__mp-note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .lobby__card {
+    padding: 1rem;
+  }
+
+  .lobby__copy-row .btn {
+    flex: 1 1 130px;
+  }
+}
