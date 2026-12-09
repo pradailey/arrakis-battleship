@@ -134,3 +134,40 @@ This keeps the spec's relative order for the new items. F19 and F16 both edit `g
 - There is still no Medium AI, so F16 implements the Easy and Hard charge rules.
 - The settings and sound panel is the existing volume panel. F18 adds the Battle log toggle there and to the start screen. Difficulty stays on the start screen.
 - If the 7-move recharge pushes either faction past about 55%, F16 reports the numbers and does not change the constant. The Lead then asks you.
+
+---
+
+# Round 5 (F21–F24)
+
+Round 5 rules win where they conflict with earlier rounds. Every earlier feature is on `main`; Round 4's B1 (`fix/triage-3`) merges before any Round 5 branch.
+
+| Agent                    | Branch                      | Owns (files it may change)                                                                                                                                                                                            |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F24 rotate box           | `fix/rotate-box`            | Placement selection and preview overlay (placement board, tray, drag preview) and its CSS and tests                                                                                                                   |
+| F21 worm marks and rocks | `feat/worm-marks-and-rocks` | `src/game/worm.ts`, worm and Thumper-targeting parts of `game.ts` and `powers.ts`, `src/ai`, `WormLayer.tsx`, worm items in `shotQueue.ts`, worm copy, match stats, `DESIGN.md`, worm checks in `scripts/simulate.ts` |
+| F23 UI cleanup           | `feat/ui-cleanup`           | `FactionSelect.tsx`, the factions ship note, `ControlsHint.tsx` and its mount and CSS                                                                                                                                 |
+| F22 How to Play          | `feat/how-to-play`          | `HowToPlay.tsx`, new help demo components, `src/assets/help`, `PlacementGuide.tsx` and tutorial copy, README How to Play                                                                                              |
+| B1 triage                | `fix/triage-4`              | `BUGS.md`, regression tests, handoff fixes                                                                                                                                                                            |
+
+## Waves
+
+1. **Wave I** (parallel, from current main): F24, F21, F23, F22. Each rebases on the latest `main` before its final test run.
+2. **B1:** triage, handoff fixes, Round 5 smoke test, final BUGS.md. Then redeploy.
+
+## Merge order and why
+
+F24 → F21 → F23 → F22 → B1.
+
+This is the spec's relative order. All four run at once because they own separate files. F22 merges last so its pictures use the final art and F21's rules; it describes those rules from the spec while F21 builds them.
+
+## Known conflicts
+
+- `GameScreen.tsx`: F23 removes the controls box mount; F24 may touch the placement board. F23 rebases after F24.
+- `battleCopy.ts`: F21 (worm and Thumper lines). F22 reads constants but does not edit it.
+- How to Play copy: F22 only. F21 and F23 do not edit it.
+
+## Assumptions
+
+- There is still no Medium AI. F21's known-empty rule applies to Easy and Hard.
+- "The Thumper's worm" is the Thumper Strike's 3×3 area, so its empty cells already show misses; F21 adds the rock block.
+- If the new worm rules push either faction past about 55%, F21 reports the numbers and does not change any constant.
