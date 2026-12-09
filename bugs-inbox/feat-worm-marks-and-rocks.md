@@ -35,3 +35,21 @@
 - Fix: already fixed on main by B1 in ddd8013 ("fire the debris shot at an unshot boulder"); seen only before F21 rebased onto 29e256a.
 - Test: the same spec, now clicking an unshot boulder.
 - Severity: minor. Status: fixed (by B1), handoff closed.
+
+## F21-5 Seeded end-screen win test lost after worms began marking sand
+
+- Found by: F21, `npm run e2e` after rebasing onto 29e256a.
+- Symptom: e2e/endscreen.spec.ts "winning shows the sunrise screen with stats, focus on the headline and an announcement" ended on the lose screen.
+- Root cause: the test seeds Math.random (11) and relies on that match being a win. Worm marks give both sides new known-empty cells, so the same seed now plays out differently and the AI won. Not a product bug.
+- Fix: aad0522. Seed 12 wins under F21 (checked against seeds 11-22: only 11 loses).
+- Test: the same spec, still checking the win screen, stats, focus and announcement.
+- Severity: minor. Status: fixed.
+
+## F21-6 Handoff: unseeded end-screen background test can sample the Victory headline mid-fade
+
+- Found by: F21, one `npm run e2e` run of 134 (passed on the rerun and in the run before).
+- Symptom: e2e/background.spec.ts "end screen keeps the scene and fits both sizes" reported "Victory. DAWN OVER THE SIETCH..." at 1.52:1 contrast, with the same ratio on a plain backing.
+- Root cause (likely): the match is unseeded, so it ends in a win or a loss at random; on a win the headline's CSS fade (real time, while the test runs a fake clock) can still be partway in when contrast is sampled. Not caused by F21's files; not chased per the brief.
+- Fix: none. Suggested: seed the match, or wait for the headline's animation to finish before sampling.
+- Test: none.
+- Severity: minor. Status: open, handoff.
