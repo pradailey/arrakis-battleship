@@ -71,7 +71,8 @@ test.describe('desktop', () => {
   }) => {
     test.setTimeout(240_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto('./')
+    // Seed 5 keeps every rock out of the bottom-right corner the Thumper is fired at below.
+    await page.goto('./?seed=5')
     await startBattle(page, 'Fremen')
     await expect(normal(page)).toContainText('Maula Pistol')
     await expect(special(page)).toContainText('Thumper Strike')
