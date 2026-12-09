@@ -143,7 +143,7 @@ export const FACTION_THEMES: Readonly<Record<FactionId, FactionTheme>> = {
       '--theme-sunk-bg': 'repeating-linear-gradient(45deg, #3b1d14 0 4px, #24100b 4px 8px)',
       '--theme-worm-ring': '#ff5a2a',
       '--theme-rock-bg': 'linear-gradient(160deg, #6e5847, #47362b)',
-      '--theme-btn-primary-bg': 'linear-gradient(180deg, #2d74b8, #194775)',
+      '--theme-btn-primary-bg': 'linear-gradient(180deg, #26669f, #173f68)',
       '--theme-btn-primary-border': '#88c5ff',
     },
     hit: HIT_MARKER,

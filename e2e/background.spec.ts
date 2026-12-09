@@ -151,12 +151,10 @@ async function textContrast(page: Page): Promise<TextSample[]> {
 }
 
 async function expectReadableText(page: Page, where: string) {
-  // Text that fails even on the plain night backdrop (a theme colour choice) is not caused by the
-  // scene, so it only fails here when the scene pulls it lower than the plain backdrop does.
-  const weak = (await textContrast(page)).filter(
-    (s) => s.overScene && s.ratio < s.needed && s.ratio < s.plainRatio - 0.1,
-  )
-  expect(weak, `${where}: text below WCAG AA contrast over the background`).toEqual([])
+  // Every visible text must pass, whether the scene shows through or it sits on an opaque panel
+  // or button (BUG-F20-6, BUG-F20-7: theme colours below AA on their own backing).
+  const weak = (await textContrast(page)).filter((s) => s.ratio < s.needed)
+  expect(weak, `${where}: text below WCAG AA contrast`).toEqual([])
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -298,6 +296,8 @@ test('end screen keeps the scene and fits both sizes', async ({ page }, info) =>
   // CSS fades run on real time, while the fake clock also holds back animation frames.
   await page.waitForTimeout(800)
   await page.clock.runFor(2000)
+  await page.getByText('Enemy fleet positions').click()
+  await expect(page.locator('.endscreen__reveal li').first()).toBeVisible()
   await checkScreen(page, info, 'desktop', 'end')
   await page.setViewportSize(MOBILE)
   await page.clock.runFor(1000)

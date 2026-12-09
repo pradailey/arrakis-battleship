@@ -96,7 +96,7 @@ button {
 }
 
 .btn--primary {
-  background: linear-gradient(180deg, #e2792c, #a43d14);
+  background: linear-gradient(180deg, #a84a16, #7a2a0c);
   border-color: #ffb45c;
   color: #fff6e8;
   font-weight: 600;
@@ -722,6 +722,11 @@ input[type='range'] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
 }
 
+/* Only the chosen card wears its faction border; the other one recedes the same way for both. */
+.faction-card:not(.is-selected) {
+  border-color: rgb(201 169 138 / 26%);
+}
+
 .faction-card:hover {
   border-color: var(--theme-accent, var(--amber));
   box-shadow: 0 0 22px var(--theme-accent-glow, rgb(240 160 48 / 30%));
@@ -855,7 +860,7 @@ input[type='range'] {
 }
 
 [data-faction] .btn--primary {
-  background: var(--theme-btn-primary-bg, linear-gradient(180deg, #e2792c, #a43d14));
+  background: var(--theme-btn-primary-bg, linear-gradient(180deg, #a84a16, #7a2a0c));
   border-color: var(--theme-btn-primary-border, #ffb45c);
   border-radius: var(--theme-panel-radius, 10px);
 }
