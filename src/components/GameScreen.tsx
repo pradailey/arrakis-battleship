@@ -37,6 +37,7 @@ import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
 import './GameScreen.css'
 import { PowerLayer } from './PowerLayer'
 import { ProjectileLayer } from './Projectile'
+import { SinkFlash } from './SinkFlash'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
 import type { WeaponSlot } from './WeaponBar'
@@ -382,6 +383,7 @@ export function GameScreen(props: Props) {
               }}
               onCellClick={onEnemyCell}
             />
+            <SinkFlash active={queue.active} side="ai" reducedMotion={reducedMotion} />
           </section>
           {/* Under your board on desktop, a sticky bottom bar on phones. */}
           <div className="weapon-bar-slot" data-slot="weapon-bar" data-aiming={canFire}>
@@ -439,6 +441,7 @@ export function GameScreen(props: Props) {
                 )
               }
             />
+            <SinkFlash active={queue.active} side="player" reducedMotion={reducedMotion} />
           </section>
           <BattleLog entries={log} />
           <WormLayer
