@@ -1,6 +1,6 @@
 import type { CSSProperties, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BOARD_SIZE, wormRow } from '../game'
+import { BOARD_SIZE, wormLineName } from '../game'
 import type { ShotQueueItem } from '../game/shotQueue'
 import { wormAnimationMs } from '../game/shotQueue'
 import './WormLayer.css'
@@ -196,7 +196,7 @@ export function WormLayer({
       {phase === 'sign' && (
         <div key={`sign-${item.id}`} className="worm-sign" data-testid="worm-sign">
           <strong>Worm sign</strong>
-          <span>near row {wormRow(item.line)}</span>
+          <span>near {wormLineName(item.line)}</span>
         </div>
       )}
       {phase === 'approach' &&

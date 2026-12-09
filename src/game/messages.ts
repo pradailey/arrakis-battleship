@@ -2,7 +2,7 @@ import { wormCancelLine, wormSkipLine, wormSweepLine, wormTurnLine } from '../co
 import type { GameEvent } from './game'
 import { NORMAL_WEAPONS } from './powers'
 import type { Coord } from './types'
-import { wormRow } from './worm'
+import { wormLineName } from './worm'
 
 export const HIT_TEXT = 'Spice spilled'
 export const MISS_TEXT = 'Shifting sands'
@@ -26,14 +26,16 @@ export function describeEvent(event: GameEvent): string {
     case 'worm-warning': {
       const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
       const when = event.by === 'player' ? 'your next move' : "the enemy's next move"
-      return `Worm sign near row ${wormRow(event.line)} on ${dunes}: it strikes after ${when}.`
+      return `Worm sign near ${wormLineName(event.line)} on ${dunes}: it strikes after ${when}.`
     }
     case 'worm-strike': {
       const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
       const sunk = event.sunk.map(
         (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
       )
-      const turned = event.warned ? [wormTurnLine(wormRow(event.warned), wormRow(event.line))] : []
+      const turned = event.warned
+        ? [wormTurnLine(wormLineName(event.warned), wormLineName(event.line))]
+        : []
       const swept = wormSweepLine(
         wormLineName(event.line),
         dunes,
@@ -44,7 +46,7 @@ export function describeEvent(event: GameEvent): string {
     }
     case 'worm-skip': {
       const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
-      return event.warned ? wormCancelLine(dunes, wormRow(event.warned)) : wormSkipLine(dunes)
+      return event.warned ? wormCancelLine(dunes, wormLineName(event.warned)) : wormSkipLine(dunes)
     }
     case 'power':
       return describePower(event)
@@ -53,13 +55,6 @@ export function describeEvent(event: GameEvent): string {
       if (event.winner === 'ai') return 'Defeat. Your fleet is lost to the desert.'
       return 'The worm takes everyone. No one rules the dunes today.'
   }
-}
-
-/** `row 4` for a horizontal worm line, `column B` for a vertical one. */
-function wormLineName(line: readonly Coord[]): string {
-  const first = line[0] ?? { r: 0, c: 0 }
-  const vertical = line.length > 1 && line[1]!.c === first.c
-  return vertical ? `column ${coordLabel(first).charAt(0)}` : `row ${first.r + 1}`
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
