@@ -1,6 +1,6 @@
 import { cellsOf } from './board'
 import type { MatchRecord } from './match'
-import { shotTally } from './match'
+import { shotTally, wormTally } from './match'
 import type { PowerId } from './powers'
 import { FACTION_POWER } from './powers'
 import type { Coord, Side } from './types'
@@ -33,6 +33,11 @@ export type MatchStats = Readonly<{
     /** New hits on the enemy fleet, over every use. */
     hits: number
   }>
+  /**
+   * The worms the player's moves called onto the enemy dunes: ship cells they hit and empty cells
+   * they marked. Neither counts as the player's shots, hits or misses.
+   */
+  worm: Readonly<{ hits: number; marks: number }>
 }>
 
 const keyOf = ({ r, c }: Coord) => `${r},${c}`
@@ -101,5 +106,6 @@ export function matchStats(record: MatchRecord): MatchStats {
     enemyFleetSize: record.fleets.ai.length,
     turns: roundsPlayed(record),
     power: powerStats(record),
+    worm: wormTally(record, 'player'),
   }
 }

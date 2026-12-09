@@ -5,10 +5,13 @@ import { FLEET } from './fleet'
 import type { GameState } from './game'
 import { aiFire, newGame, playerFire } from './game'
 import type { MatchEvent, MatchRecord } from './match'
+import { wormTally } from './match'
 import { rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import { accuracyPercent, matchStats, roundsPlayed, shipsSunkOn } from './stats'
-import type { PlacedShip } from './types'
+import type { PlacedShip, Side } from './types'
+
+const other = (side: Side): Side => (side === 'player' ? 'ai' : 'player')
 
 const ship = (id: string, size: number, r: number, c: number, o: 'h' | 'v' = 'h'): PlacedShip => ({
   id,
@@ -51,7 +54,39 @@ describe('match stats', () => {
       enemyFleetSize: 2,
       turns: 0,
       power: { id: 'thumper', used: false, uses: 0, move: null, hits: 0 },
+      worm: { hits: 0, marks: 0 },
     })
+  })
+
+  it('keeps worm hits and worm-marked sand out of shots, hits, misses and accuracy', () => {
+    const worm = (by: Side, marks: number, hits: number): MatchEvent => ({
+      type: 'worm-strike',
+      round: 1,
+      by,
+      target: other(by),
+      line: [
+        { r: 2, c: 1 },
+        { r: 2, c: 2 },
+        { r: 2, c: 3 },
+      ],
+      hits: [
+        { side: other(by), coord: { r: 2, c: 2 } },
+        { side: other(by), coord: { r: 2, c: 3 } },
+      ].slice(0, hits),
+      marks: [{ r: 2, c: 1 }].slice(0, marks),
+    })
+    const shots = [shot(1, 'player', 0, 5, 'miss'), shot(1, 'player', 7, 0, 'hit')]
+    const without = matchStats(record(shots))
+    const withWorms = matchStats(record([...shots, worm('player', 1, 2), worm('ai', 1, 0)]))
+    expect(withWorms).toMatchObject({ shots: 2, hits: 1, misses: 1, accuracy: 50 })
+    expect({ ...withWorms, worm: without.worm, enemyShipsSunk: 0 }).toEqual({
+      ...without,
+      enemyShipsSunk: 0,
+    })
+    // The player's worm is recorded on its own; the enemy's worm is not the player's.
+    expect(withWorms.worm).toEqual({ hits: 2, marks: 1 })
+    // The worm's hits still count toward sinking ships: a1 (2,2)-(2,3) is gone.
+    expect(withWorms.enemyShipsSunk).toBe(1)
   })
 
   it('counts rock shots as misses in shots and accuracy', () => {
@@ -161,6 +196,8 @@ describe('match stats', () => {
         s = res.state
       }
       const stats = matchStats(s.match)
+      // Worms marked sand and hit ships in these games, yet the player's numbers are only shots.
+      expect(stats.worm).toEqual(wormTally(s.match, 'player'))
       expect(stats.shots).toBe(playerShots)
       expect(stats.hits).toBe(playerHits)
       expect(stats.misses).toBe(playerShots - playerHits)
