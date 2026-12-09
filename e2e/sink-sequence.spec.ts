@@ -125,7 +125,7 @@ async function start(page: Page) {
   await startBattle(page)
 }
 
-const SINK_DELAY_MS = 900
+const SINK_DELAY_MS = 1600
 
 test('a sinking hit plays the explosion, then the sinking sound as the wreck appears', async ({
   page,

@@ -75,6 +75,7 @@ export class FakeAudioContext {
       type: 'sine',
       frequency: new FakeParam(440),
       detune: new FakeParam(0),
+      playbackRate: new FakeParam(1),
       start(when = 0) {
         record.buffer = node.buffer
         record.when = when

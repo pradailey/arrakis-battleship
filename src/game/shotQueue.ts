@@ -134,11 +134,11 @@ export const WORM_SURFACE_MS = 1100
 export const WORM_SUBMERGE_MS = 500
 export const GAME_OVER_MS = 280
 /**
- * How long a sinking shot's impact lasts: the length of the hit explosion
- * (`HEAVY_EXPLOSION_SECONDS` in src/audio/synth.ts). The sinking sound starts when it ends, so the
+ * How long a sinking shot's impact lasts: the length of the sink explosion
+ * (`SINK_EXPLOSION_SECONDS` in src/audio/synth.ts). The sinking sound starts when it ends, so the
  * two never overlap. Reduced motion keeps this gap, because it times sound, not motion.
  */
-export const SINK_DELAY_MS = 900
+export const SINK_DELAY_MS = 1600
 /** The sinking phase covers the wreck's 600 ms settle-into-sand transition (SunkReveal.css). */
 export const SINKING_MS = 650
 
