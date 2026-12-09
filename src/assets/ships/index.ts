@@ -7,6 +7,14 @@ import harkonnenCarryall from './harkonnen-carryall.svg'
 import harkonnenHarvester from './harkonnen-harvester.svg'
 import harkonnenOrnithopter from './harkonnen-ornithopter.svg'
 import harkonnenSandcrawler from './harkonnen-sandcrawler.svg'
+import fremenCarryallWreck from './fremen-carryall-wreck.svg'
+import fremenHarvesterWreck from './fremen-harvester-wreck.svg'
+import fremenOrnithopterWreck from './fremen-ornithopter-wreck.svg'
+import fremenSandcrawlerWreck from './fremen-sandcrawler-wreck.svg'
+import harkonnenCarryallWreck from './harkonnen-carryall-wreck.svg'
+import harkonnenHarvesterWreck from './harkonnen-harvester-wreck.svg'
+import harkonnenOrnithopterWreck from './harkonnen-ornithopter-wreck.svg'
+import harkonnenSandcrawlerWreck from './harkonnen-sandcrawler-wreck.svg'
 
 /** One design per ship size. Both Spice Harvesters in a fleet share the `harvester` design. */
 export type ShipType = 'ornithopter' | 'harvester' | 'carryall' | 'sandcrawler'
@@ -48,6 +56,27 @@ export const SHIP_ART: Record<Faction, Record<ShipType, string>> = {
     carryall: harkonnenCarryall,
     sandcrawler: harkonnenSandcrawler,
   },
+}
+
+/** Top-down wrecks: the hull cracked in two, half-buried, with a sand drift across it. */
+export const WRECK_ART: Record<Faction, Record<ShipType, string>> = {
+  fremen: {
+    ornithopter: fremenOrnithopterWreck,
+    harvester: fremenHarvesterWreck,
+    carryall: fremenCarryallWreck,
+    sandcrawler: fremenSandcrawlerWreck,
+  },
+  harkonnen: {
+    ornithopter: harkonnenOrnithopterWreck,
+    harvester: harkonnenHarvesterWreck,
+    carryall: harkonnenCarryallWreck,
+    sandcrawler: harkonnenSandcrawlerWreck,
+  },
+}
+
+/** The art a ship shows: its wreck once sunk, otherwise the healthy hull. */
+export function shipArtFor(faction: Faction, type: ShipType, sunk: boolean): string {
+  return (sunk ? WRECK_ART : SHIP_ART)[faction][type]
 }
 
 /** Maps a fleet ship (for example `harvester-b`) to its art design, falling back to its size. */

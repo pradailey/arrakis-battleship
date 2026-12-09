@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" data-faction="fremen" data-ship="ornithopter" data-state="wreck">
+  <defs>
+    <g id="h" stroke="#3b2614" stroke-width="3" stroke-linejoin="round">
+    <g fill="#f3e6c4" fill-opacity=".92">
+      <ellipse cx="72" cy="26" rx="12" ry="24" transform="rotate(-22 72 26)"/>
+      <ellipse cx="72" cy="74" rx="12" ry="24" transform="rotate(22 72 74)"/>
+      <ellipse cx="114" cy="25" rx="14" ry="25" transform="rotate(18 114 25)"/>
+      <ellipse cx="114" cy="75" rx="14" ry="25" transform="rotate(-18 114 75)"/>
+    </g>
+    <path d="M72 12 75 40M72 88 75 60M118 10 112 40M118 90 112 60" fill="none" stroke-width="1.5"/>
+    <rect x="26" y="32" width="34" height="11" rx="5.5" fill="#8a6a3c"/>
+    <rect x="26" y="57" width="34" height="11" rx="5.5" fill="#8a6a3c"/>
+    <path d="M10 50Q14 42 40 42L150 40Q174 40 176 50Q174 60 150 60L40 58Q14 58 10 50Z" fill="#c9a46a"/>
+    <ellipse cx="164" cy="50" rx="24" ry="15" fill="#3f7f8c"/>
+    <ellipse cx="170" cy="45" rx="8" ry="4" fill="#bfe3e6" stroke="none"/>
+    <circle class="emblem-fremen" cx="106" cy="50" r="7" fill="#efd9a8"/>
+    <circle cx="106" cy="50" r="2.5" fill="#3b2614" stroke="none"/>
+  </g>
+    <clipPath id="a"><path d="M0 0L120 0L113 16L126 30L115 44L128 58L114 72L125 86L120 100L0 100Z"/></clipPath>
+    <clipPath id="b"><path d="M200 0L125 0L118 16L131 30L120 44L133 58L119 72L130 86L125 100L200 100Z"/></clipPath>
+  </defs>
+  <use href="#h" clip-path="url(#a)"/>
+  <g class="wreck-bow" transform="rotate(6.4 120 50) translate(4 0)"><use href="#h" clip-path="url(#b)"/></g>
+  <g fill="#2a1a0d" stroke="none">
+    <ellipse cx="120" cy="50" rx="22" ry="34" opacity=".5"/>
+    <ellipse cx="54" cy="44" rx="16" ry="12" opacity=".35"/>
+  </g>
+  <path class="wreck-crack" d="M120 0L113 16L126 30L115 44L128 58L114 72L125 86L120 100M125 0L118 16L131 30L120 44L133 58L119 72L130 86L125 100" fill="none" stroke="#2a1a0d" stroke-width="4" stroke-linejoin="bevel"/>
+  <g stroke="#9c6f3a" stroke-width="2.5" stroke-linejoin="round">
+    <path class="wreck-buried" d="M0 100V74Q25 68 50 78Q75 62 100 72Q125 68 150 78Q175 62 200 72V100ZM0 0H14Q34 22 28 50Q36 78 14 100H0Z" fill="#d6ad72"/>
+    <path class="wreck-drift" d="M54 0Q70 26 62 50T74 100H106Q94 74 100 50T88 0Z" fill="#e3c38c"/>
+    <path d="M66 20q10 6 20 0M68 46q10 6 20 0M72 74q10 6 20 0" fill="none"/>
+  </g>
+</svg>

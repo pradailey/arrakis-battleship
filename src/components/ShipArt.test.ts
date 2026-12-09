@@ -9,6 +9,7 @@ import {
   SHIP_ART,
   SHIP_TYPES,
   SHIP_TYPE_NAMES,
+  WRECK_ART,
   shipTypeOf,
 } from '../assets/ships'
 import { FLEET, type Orientation } from '../game'
@@ -60,7 +61,36 @@ describe('ShipArt', () => {
         expect(label).toContain(
           { normal: 'intact', damaged: 'damaged', sunk: 'lost to the desert' }[state],
         )
-        expect(attr(html, 'href')).toBe(SHIP_ART[faction][type])
+        expect(attr(html, 'href')).toBe((state === 'sunk' ? WRECK_ART : SHIP_ART)[faction][type])
+      }
+    },
+  )
+
+  it.each(FLEET.flatMap((ship) => FACTIONS.map((faction) => ({ ship, faction }))))(
+    'draws sunk $ship.id / $faction as an aerial wreck with a dashed outline and a centre marker',
+    ({ ship, faction }) => {
+      const type = shipTypeOf(ship)
+      for (const orientation of ORIENTATIONS) {
+        const html = render({ type, length: ship.size, orientation, state: 'sunk', faction })
+        const href = attr(html.slice(html.indexOf('<image')), 'href')
+        expect(href).toBe(WRECK_ART[faction][type])
+        expect(href).not.toBe(SHIP_ART[faction][type])
+
+        const outline = html.slice(html.indexOf('ship-art__outline'))
+        const rects = [...outline.matchAll(/<rect[^>]*>/g)].map((m) => m[0]).slice(0, 2)
+        expect(rects).toHaveLength(2)
+        for (const rect of rects) {
+          expect(attr(rect, 'width')).toBe(String(ship.size * 100 - 8))
+          expect(attr(rect, 'height')).toBe('92')
+          expect(attr(rect, 'fill')).toBe('none')
+        }
+        expect(rects.some((r) => attr(r, 'stroke-dasharray'))).toBe(true)
+        expect(new Set(rects.map((r) => attr(r, 'stroke'))).size).toBe(2)
+
+        const marker = html.slice(html.indexOf('ship-art__marker'))
+        expect(marker).toContain(`translate(${(ship.size * 100) / 2} 50)`)
+        expect(marker).toMatch(/<circle/)
+        expect(marker).toMatch(/<path/)
       }
     },
   )
@@ -155,28 +185,14 @@ describe('ShipArt', () => {
     const normal = render({ ...base, state: 'normal' })
     const damaged = render({ ...base, state: 'damaged' })
     const sunk = render({ ...base, state: 'sunk' })
-    expect(normal).not.toMatch(/ship-art__(crack|smoke|sand)/)
+    expect(normal).not.toMatch(/ship-art__(crack|smoke|outline|marker)/)
     expect(damaged).toContain('ship-art__crack')
     expect(damaged).toContain('ship-art__smoke')
-    expect(damaged).not.toContain('ship-art__sand')
-    expect(sunk).toContain('ship-art__sand')
+    expect(damaged).not.toMatch(/ship-art__(outline|marker)/)
+    expect(sunk).toContain('ship-art__outline')
+    expect(sunk).toContain('ship-art__marker')
     expect(sunk).not.toContain('ship-art__crack')
-  })
-
-  it('keeps the upper hull of a sunk ship clear of sand so its silhouette stays readable', () => {
-    for (const type of SHIP_TYPES) {
-      const html = render({
-        type,
-        length: DESIGN_LENGTH[type],
-        orientation: 'h',
-        state: 'sunk',
-        faction: 'fremen',
-      })
-      const sand = html.slice(html.indexOf('ship-art__sand'))
-      const starts = [...sand.matchAll(/<path d="M0 (\d+)/g)].map((m) => Number(m[1]))
-      expect(starts.length).toBeGreaterThan(0)
-      for (const y of starts) expect(y).toBeGreaterThanOrEqual(65)
-    }
+    expect(sunk).not.toContain('ship-art__smoke')
   })
 
   it.each(STATES)(
@@ -259,15 +275,32 @@ describe('shipTypeOf', () => {
 describe('ship SVG assets', () => {
   const files = readdirSync(ASSET_DIR).filter((f) => f.endsWith('.svg'))
 
-  it('has one design per ship size for each faction', () => {
+  it('has one design and one wreck per ship size for each faction', () => {
     expect(files.sort()).toEqual(
-      FACTIONS.flatMap((f) => SHIP_TYPES.map((t) => `${f}-${t}.svg`)).sort(),
+      FACTIONS.flatMap((f) =>
+        SHIP_TYPES.flatMap((t) => [`${f}-${t}.svg`, `${f}-${t}-wreck.svg`]),
+      ).sort(),
     )
+  })
+
+  const wrecks = files.filter((f) => f.endsWith('-wreck.svg'))
+
+  it.each(wrecks)('%s is a cracked, half-buried, sand-drifted top-down wreck', (file) => {
+    const svg = readFileSync(join(ASSET_DIR, file), 'utf8')
+    expect(svg).toContain('data-state="wreck"')
+    for (const part of ['wreck-crack', 'wreck-buried', 'wreck-drift', 'wreck-bow'])
+      expect(svg).toContain(`class="${part}"`)
+    // The sand bank stays on the lower hull, and the drift is a narrow band, so the shape reads.
+    const bank = svg.match(/class="wreck-buried" d="M0 100V(\d+)/)?.[1]
+    expect(Number(bank)).toBeGreaterThanOrEqual(65)
+    const drift = svg.match(/class="wreck-drift" d="([^"]+)"/)?.[1] ?? ''
+    const xs = [...drift.matchAll(/[MQTH](\d+)/g)].map((m) => Number(m[1]))
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(60)
   })
 
   it.each(files)('%s is small, self-contained and drawn to its length', (file) => {
     const svg = readFileSync(join(ASSET_DIR, file), 'utf8')
-    const [faction, type] = file.replace('.svg', '').split('-') as [
+    const [faction, type] = file.replace(/(-wreck)?\.svg$/, '').split('-') as [
       string,
       keyof typeof DESIGN_LENGTH,
     ]

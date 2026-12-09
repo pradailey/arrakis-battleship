@@ -115,26 +115,40 @@ test('a hit is louder and longer than a miss or a rock shot, and stays under ful
   expect(hit.seconds).toBeLessThan(0.9)
 })
 
-test('a sinking hit plays the explosion, then the sinking sound, without clipping', async ({
+test('a sinking hit plays the sink explosion, then the sinking sound, without clipping', async ({
   page,
 }) => {
   const sink = await render(page, [{ id: 'sink', at: 0 }], full)
   expect(sink.peakDb).toBeLessThan(-1)
   expect(sink.seconds).toBeGreaterThan(1)
+  const blast = await render(page, [{ id: 'sinkExplosion', at: 0 }], full)
+  expect(blast.peakDb).toBeLessThan(-1)
 
-  // Sinking sound cued at the end of the explosion, as the shot queue does (SINK_DELAY_MS).
+  // Sinking sound cued at the end of the sink explosion, as the shot queue does (SINK_DELAY_MS).
   const sequence = await render(
     page,
     [
-      { id: 'hit', at: 0 },
-      { id: 'sink', at: 0.9 },
+      { id: 'sinkExplosion', at: 0 },
+      { id: 'sink', at: 1.6 },
     ],
     full,
-    0.9,
+    1.6,
   )
   expect(sequence.peakDb).toBeLessThan(-0.5)
-  expect(sequence.seconds).toBeGreaterThan(2)
+  expect(sequence.seconds).toBeGreaterThan(2.5)
   expect(sequence.peakAfter).toBeGreaterThan(0.1)
+})
+
+test('the sink explosion is bigger and longer than a plain hit, with a long debris tail', async ({
+  page,
+}) => {
+  const hit = await render(page, [{ id: 'hit', at: 0 }], full)
+  const blast = await render(page, [{ id: 'sinkExplosion', at: 0 }], full, 1)
+  expect(blast.seconds).toBeGreaterThan(hit.seconds + 0.5)
+  expect(blast.rmsDb).toBeGreaterThan(hit.rmsDb)
+  expect(blast.peakDb).toBeGreaterThan(hit.peakDb - 3)
+  // Still audible a second in, after the hit's whole explosion would have ended.
+  expect(blast.peakAfter).toBeGreaterThan(0.01)
 })
 
 test('rapid hits fade out the previous explosion instead of stacking into clipping', async ({
@@ -152,7 +166,7 @@ test('rapid hits fade out the previous explosion instead of stacking into clippi
   expect(burst.seconds).toBeLessThan(single.seconds + 0.4)
 })
 
-test('SFX volume scales the hit and sink, and mute silences both', async ({ page }) => {
+test('SFX volume scales the hit and sink, and mute silences every sink sound', async ({ page }) => {
   const hit = await render(page, [{ id: 'hit', at: 0 }], full)
   const half = await render(page, [{ id: 'hit', at: 0 }], { ...full, sfxVolume: 50 })
   // volumeToGain(50) = 0.25, about -12 dB.
@@ -161,7 +175,8 @@ test('SFX volume scales the hit and sink, and mute silences both', async ({ page
 
   const cues = [
     { id: 'hit', at: 0 },
-    { id: 'sink', at: 0.9 },
+    { id: 'sinkExplosion', at: 0.9 },
+    { id: 'sink', at: 2.5 },
   ]
   for (const levels of [
     { ...full, muted: true },

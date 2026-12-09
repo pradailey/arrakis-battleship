@@ -1,24 +1,27 @@
 import type { GameEvent, Phase, Winner } from './game'
 import type { NormalWeaponId, PowerId } from './powers'
 import { POWERS } from './powers'
-import type { Coord, ShotResult, Side } from './types'
+import type { Coord, PlacedShip, ShotResult, Side } from './types'
 import { sameCoord } from './board'
 
 /** Visual impact category for a landed projectile. */
 export type ImpactKind = 'ship' | 'sand' | 'rock'
 
 /**
- * A shot flies, then lands. A shot that sinks a ship has a third phase: once the explosion has
- * finished, the wreck settles into the sand while the sinking sound plays.
+ * A shot flies, then lands. A shot that sinks a ship lands with the sink explosion and has a third
+ * phase: once the explosion has finished, the wreck settles into the sand while the sinking sound
+ * plays.
  */
 export type ShotAnimPhase = 'flight' | 'impact' | 'sinking'
 
 /**
  * A worm strike plays in three phases: sand ripples run toward the line while the rumble builds
  * ('approach'), the screen shakes as the worm surfaces and sweeps the 3 cells with a roar
- * ('surface'), and it sinks back while the damage shows ('submerge').
+ * ('surface'), and it sinks back while the damage shows ('submerge'). A strike that sinks a ship
+ * submerges with the sink explosion, then its wreck settles while the sinking sound plays
+ * ('sinking').
  */
-export type WormAnimPhase = 'approach' | 'surface' | 'submerge'
+export type WormAnimPhase = 'approach' | 'surface' | 'submerge' | 'sinking'
 
 /**
  * A special attack plays a cinematic beat (vignette, slow zoom and banner, with the stinger), a
@@ -42,12 +45,16 @@ export type QueueSound =
   | 'hit'
   | 'miss'
   | 'rock'
+  | 'sinkExplosion'
   | 'sink'
   | 'wormWarning'
   | 'wormApproach'
   | 'wormAttack'
   | 'win'
   | 'lose'
+
+/** A ship an animation sinks, on the board it sits on. */
+export type SunkShip = { readonly side: Side; readonly id: string; readonly name: string }
 
 export type ShotQueueItem =
   | {
@@ -61,6 +68,8 @@ export type ShotQueueItem =
       readonly phase: ShotAnimPhase
       /** The shooter's weapon: a fast Maula dart or a slower artillery arc. */
       readonly weapon?: NormalWeaponId
+      /** The ship this shot sinks, if any. */
+      readonly sunk: readonly SunkShip[]
     }
   | {
       readonly kind: 'power'
@@ -74,6 +83,8 @@ export type ShotQueueItem =
       /** New cells fired on the target board. They stay hidden until the impact phase. */
       readonly shots: readonly Coord[]
       readonly sinks: boolean
+      /** Every ship the attack sinks, on either board, in the order they sank. */
+      readonly sunk: readonly SunkShip[]
       /** False when the match ended before the attack could land: only the beat plays. */
       readonly landed: boolean
       readonly phase: PowerAnimPhase
@@ -92,8 +103,10 @@ export type ShotQueueItem =
       readonly line: readonly Coord[]
       /** Ship cells the worm damages. They stay hidden until the worm has swept past them. */
       readonly hits: readonly Coord[]
-      /** True if the strike sinks a ship: the sinking sound plays as the worm submerges. */
+      /** True if the strike sinks a ship: the sink explosion plays as the worm submerges. */
       readonly sinks: boolean
+      /** Every ship the strike sinks, in the order they sank. */
+      readonly sunk: readonly SunkShip[]
       readonly phase: WormAnimPhase
       /** The sign the worm turned away from because a ship sank on it. */
       readonly warned?: readonly Coord[]
@@ -141,11 +154,11 @@ export const WORM_SURFACE_MS = 1100
 export const WORM_SUBMERGE_MS = 500
 export const GAME_OVER_MS = 280
 /**
- * How long a sinking shot's impact lasts: the length of the hit explosion
- * (`HEAVY_EXPLOSION_SECONDS` in src/audio/synth.ts). The sinking sound starts when it ends, so the
+ * How long a sinking shot's impact lasts: the length of the sink explosion
+ * (`SINK_EXPLOSION_SECONDS` in src/audio/synth.ts). The sinking sound starts when it ends, so the
  * two never overlap. Reduced motion keeps this gap, because it times sound, not motion.
  */
-export const SINK_DELAY_MS = 900
+export const SINK_DELAY_MS = 1600
 /** The sinking phase covers the wreck's 600 ms settle-into-sand transition (SunkReveal.css). */
 export const SINKING_MS = 650
 
@@ -158,14 +171,17 @@ export const REDUCED_WORM_PHASE_MS = 250
 export const REDUCED_GAME_OVER_MS = 140
 export const REDUCED_SINKING_MS = 250
 
+/** The bigger blast that plays when a shot, the worm or a special attack sinks a ship. */
+export const SINK_EXPLOSION_SOUND: QueueSound = 'sinkExplosion'
+
 export const SHOT_RESULT_SOUND: Readonly<Record<ShotResult, QueueSound>> = {
   miss: 'miss',
   rock: 'rock',
   hit: 'hit',
-  sunk: 'hit',
+  sunk: SINK_EXPLOSION_SOUND,
 }
 
-/** Played when a sinking shot's explosion ends, together with the sunk reveal. */
+/** Played when the sink explosion ends, together with the sunk reveal. */
 export const SINKING_SOUND: QueueSound = 'sink'
 
 export const SHOT_RESULT_IMPACT: Readonly<Record<ShotResult, ImpactKind>> = {
@@ -175,7 +191,7 @@ export const SHOT_RESULT_IMPACT: Readonly<Record<ShotResult, ImpactKind>> = {
   sunk: 'ship',
 }
 
-/** Maps a resolved shot outcome to the impact sound played on landing. A sinking shot explodes. */
+/** Maps a resolved shot outcome to the impact sound played on landing. A sinking shot gets the sink explosion. */
 export function shotSoundFor(result: ShotResult): QueueSound {
   return SHOT_RESULT_SOUND[result]
 }
@@ -233,15 +249,15 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
     case 'worm-skip':
       return reducedMotion ? REDUCED_WORM_MS : WORM_WARNING_MS
     case 'worm-strike':
-      if (item.phase === 'submerge' && item.sinks) {
-        return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
-      }
+      if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
+      // The sinking sound waits for the sink explosion, as after a sinking shot.
+      if (item.phase === 'submerge' && item.sinks) return SINK_DELAY_MS
       if (reducedMotion) return REDUCED_WORM_PHASE_MS
       if (item.phase === 'approach') return WORM_APPROACH_MS
       return item.phase === 'surface' ? WORM_SURFACE_MS : WORM_SUBMERGE_MS
     case 'power':
       if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
-      // Like a sinking shot, the sinking sound waits for the impact sound to finish.
+      // Like a sinking shot, the sinking sound waits for the sink explosion to finish.
       if (item.phase === 'impact' && item.sinks) return SINK_DELAY_MS
       if (reducedMotion) return REDUCED_POWER_PHASE_MS
       if (item.phase === 'cinematic') return POWER_CINEMATIC_MS
@@ -298,6 +314,12 @@ function startSoundFor(item: ShotQueueItem): QueueSound | null {
   }
 }
 
+const sunkShip = (side: Side, ship: PlacedShip): SunkShip => ({
+  side,
+  id: ship.id,
+  name: ship.name,
+})
+
 function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
   switch (event.type) {
     case 'shot':
@@ -311,6 +333,10 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         impact: impactForResult(event.result),
         phase: 'flight',
         ...(event.weapon ? { weapon: event.weapon } : {}),
+        sunk:
+          event.result === 'sunk' && event.ship
+            ? [sunkShip(event.by === 'player' ? 'ai' : 'player', event.ship)]
+            : [],
       }
     case 'power':
       return {
@@ -323,6 +349,7 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         area: event.area,
         shots: event.shots.map((s) => s.coord),
         sinks: event.sunk.length > 0,
+        sunk: event.sunk.map((s) => sunkShip(s.side, s.ship)),
         landed: event.landed,
         phase: 'cinematic',
       }
@@ -336,6 +363,7 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         line: event.line,
         hits: event.hits.map((h) => h.coord),
         sinks: event.sunk.length > 0,
+        sunk: event.sunk.map((s) => sunkShip(s.side, s.ship)),
         phase: 'approach',
         ...(event.warned ? { warned: event.warned } : {}),
       }
@@ -374,10 +402,12 @@ export function enqueueEvents(queue: ShotQueueState, events: readonly GameEvent[
 
 /**
  * Advances the active item when its current phase finishes.
- * A shot in `'flight'` transitions to `'impact'` and emits its landing sound. A sinking shot then
- * moves from `'impact'` to `'sinking'` and emits the sinking sound. A worm strike moves from
- * `'approach'` to `'surface'` (attack roar) to `'submerge'` (sinking sound if it sank a ship). Any
- * other active item completes and promotes the next pending item.
+ * A shot in `'flight'` transitions to `'impact'` and emits its landing sound (the sink explosion if
+ * it sinks a ship). A sinking shot then moves from `'impact'` to `'sinking'` and emits the sinking
+ * sound. A worm strike moves from `'approach'` to `'surface'` (attack roar) to `'submerge'` (the
+ * sink explosion if it sank a ship) and then, if it did, to `'sinking'` (sinking sound). A special
+ * attack that sinks a ship lands with the sink explosion instead of its own impact sound. Any other
+ * active item completes and promotes the next pending item.
  */
 export function advanceQueue(queue: ShotQueueState): QueueStep {
   const { active, pending, nextId } = queue
@@ -395,11 +425,20 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
       sound: SINKING_SOUND,
     }
   }
-  if (active.kind === 'worm-strike' && active.phase !== 'submerge') {
+  if (
+    active.kind === 'worm-strike' &&
+    (active.phase === 'approach' || active.phase === 'surface')
+  ) {
     const surfacing = active.phase === 'approach'
     return {
       state: { active: { ...active, phase: surfacing ? 'surface' : 'submerge' }, pending, nextId },
-      sound: surfacing ? 'wormAttack' : active.sinks ? SINKING_SOUND : null,
+      sound: surfacing ? 'wormAttack' : active.sinks ? SINK_EXPLOSION_SOUND : null,
+    }
+  }
+  if (active.kind === 'worm-strike' && active.phase === 'submerge' && active.sinks) {
+    return {
+      state: { active: { ...active, phase: 'sinking' }, pending, nextId },
+      sound: SINKING_SOUND,
     }
   }
   if (active.kind === 'power') {
@@ -407,7 +446,12 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
     if (phase) {
       return {
         state: { active: { ...active, phase }, pending, nextId },
-        sound: phase === 'sinking' ? SINKING_SOUND : POWER_SOUNDS[active.power][phase],
+        sound:
+          phase === 'sinking'
+            ? SINKING_SOUND
+            : phase === 'impact' && active.sinks
+              ? SINK_EXPLOSION_SOUND
+              : POWER_SOUNDS[active.power][phase],
       }
     }
   }
@@ -429,7 +473,9 @@ const queuedItems = (queue: ShotQueueState): readonly ShotQueueItem[] =>
 
 /** A worm strike that has not yet swept its line: still approaching or surfacing, or queued. */
 const isStrikeUnswept = (item: ShotQueueItem, target: Side): boolean =>
-  item.kind === 'worm-strike' && item.target === target && item.phase !== 'submerge'
+  item.kind === 'worm-strike' &&
+  item.target === target &&
+  (item.phase === 'approach' || item.phase === 'surface')
 
 /** True while a queued worm strike on `target` will damage `coord` but has not swept past it yet. */
 export function isWormHitPending(queue: ShotQueueState, target: Side, coord: Coord): boolean {

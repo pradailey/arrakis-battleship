@@ -48,8 +48,9 @@ describe('shotQueue', () => {
     expect(shotSoundFor('hit')).toBe('hit')
     expect(shotSoundFor('miss')).toBe('miss')
     expect(shotSoundFor('rock')).toBe('rock')
-    // A sinking shot explodes first; the sinking sound follows in its own phase.
-    expect(shotSoundFor('sunk')).toBe('hit')
+    // A sinking shot lands with the bigger sink explosion; the sinking sound follows in its own phase.
+    expect(shotSoundFor('sunk')).toBe('sinkExplosion')
+    expect(shotSoundFor('sunk')).not.toBe(shotSoundFor('hit'))
     expect(SINKING_SOUND).toBe('sink')
   })
 
@@ -165,7 +166,15 @@ describe('shotQueue', () => {
       'worm:submerge',
       'game-over',
     ])
-    expect(sounds).toEqual(['launch', 'hit', 'sink', 'wormApproach', 'wormAttack', null, 'lose'])
+    expect(sounds).toEqual([
+      'launch',
+      'sinkExplosion',
+      'sink',
+      'wormApproach',
+      'wormAttack',
+      null,
+      'lose',
+    ])
   })
 
   it('locks input during flight, impact, worm events, and AI turn, then unlocks on idle player turn', () => {
@@ -228,11 +237,11 @@ describe('hit and sink sound sequence', () => {
     expect(endedAt).toBe(FLIGHT_MS + IMPACT_MS)
   })
 
-  it('a sinking hit plays the explosion first, then the sinking sound once the explosion ends', () => {
+  it('a sinking hit plays the sink explosion first, then the sinking sound once it ends', () => {
     const { log, endedAt } = playOut([shot('player', 0, 0, 'sunk')])
     expect(log).toEqual([
       { at: 0, sound: 'launch' },
-      { at: FLIGHT_MS, sound: 'hit' },
+      { at: FLIGHT_MS, sound: 'sinkExplosion' },
       { at: FLIGHT_MS + SINK_DELAY_MS, sound: 'sink' },
     ])
     expect(endedAt).toBe(FLIGHT_MS + SINK_DELAY_MS + SINKING_MS)
@@ -240,7 +249,7 @@ describe('hit and sink sound sequence', () => {
 
   it('keeps the explosion-to-sinking gap under reduced motion, and shortens only the visuals', () => {
     const { log, endedAt } = playOut([shot('ai', 4, 4, 'sunk')], true)
-    expect(log.map((e) => e.sound)).toEqual(['launch', 'hit', 'sink'])
+    expect(log.map((e) => e.sound)).toEqual(['launch', 'sinkExplosion', 'sink'])
     expect(log[2]!.at - log[1]!.at).toBe(SINK_DELAY_MS)
     expect(endedAt - log[2]!.at).toBe(REDUCED_SINKING_MS)
   })
@@ -272,21 +281,23 @@ describe('hit and sink sound sequence', () => {
 
     const { log } = playOut(volley)
     expect(log.map((e) => e.sound)).toEqual([
-      ...['launch', 'hit', 'sink'],
+      ...['launch', 'sinkExplosion', 'sink'],
       ...['launch', 'hit'],
       ...['launch', 'hit'],
-      ...['launch', 'hit', 'sink'],
-      ...['launch', 'hit', 'sink'],
+      ...['launch', 'sinkExplosion', 'sink'],
+      ...['launch', 'sinkExplosion', 'sink'],
     ])
     const at = (sound: QueueSound) => log.filter((e) => e.sound === sound).map((e) => e.at)
     const gaps = (times: number[]) => times.slice(1).map((t, i) => t - times[i]!)
     // Explosions are at least a flight and an impact apart; sinking sounds a whole turn apart.
-    expect(Math.min(...gaps(at('hit')))).toBeGreaterThanOrEqual(FLIGHT_MS + IMPACT_MS)
+    const blasts = [...at('hit'), ...at('sinkExplosion')].sort((a, b) => a - b)
+    expect(Math.min(...gaps(blasts))).toBeGreaterThanOrEqual(FLIGHT_MS + IMPACT_MS)
     expect(Math.min(...gaps(at('sink')))).toBeGreaterThan(FLIGHT_MS + SINK_DELAY_MS)
-    // Every sinking sound comes a full explosion after the hit before it.
+    // Every sinking sound comes a full sink explosion after the blast before it.
     for (const t of at('sink')) {
-      const hitBefore = Math.max(...at('hit').filter((h) => h < t))
-      expect(t - hitBefore).toBe(SINK_DELAY_MS)
+      const blastBefore = Math.max(...blasts.filter((h) => h < t))
+      expect(at('sinkExplosion')).toContain(blastBefore)
+      expect(t - blastBefore).toBe(SINK_DELAY_MS)
     }
   })
 })
@@ -325,12 +336,19 @@ describe('worm in the queue', () => {
       'miss',
       'wormApproach',
       'wormAttack',
+      'sinkExplosion',
       'sink',
     ])
     const wormAt = (sound: QueueSound) => log.find((e) => e.sound === sound)!.at
     expect(wormAt('wormAttack') - wormAt('wormApproach')).toBe(WORM_APPROACH_MS)
-    expect(wormAt('sink') - wormAt('wormAttack')).toBe(WORM_SURFACE_MS)
+    // The worm's kill gets the sink explosion as it submerges, then the sand once that ends.
+    expect(wormAt('sinkExplosion') - wormAt('wormAttack')).toBe(WORM_SURFACE_MS)
+    expect(wormAt('sink') - wormAt('sinkExplosion')).toBe(SINK_DELAY_MS)
     expect(endedAt - wormAt('sink')).toBe(SINKING_MS)
+
+    const quiet = playOut([strike(false)])
+    expect(quiet.log.map((e) => e.sound)).toEqual(['wormApproach', 'wormAttack'])
+    expect(quiet.endedAt).toBe(WORM_APPROACH_MS + WORM_SURFACE_MS + WORM_SUBMERGE_MS)
 
     let q = enqueueEvents(createShotQueue(), [strike(false)]).state
     for (const phase of ['approach', 'surface', 'submerge']) {
@@ -443,6 +461,7 @@ describe('turnLabel', () => {
       area: [{ r: 4, c: 4 }],
       shots: [{ r: 4, c: 4 }],
       sinks: false,
+      sunk: [],
       landed: true,
       phase: 'cinematic',
     },
@@ -473,5 +492,101 @@ describe('turnLabel', () => {
       { type: 'worm-warning', by: 'ai', target: 'player', line },
     ]).state
     expect(turnLabel(warn, busy)).toBe('Worm sign!')
+  })
+})
+
+describe('sink effects for every cause', () => {
+  const hull = (id: string, name: string, r: number) => ({
+    id,
+    name,
+    size: 2,
+    origin: { r, c: 0 },
+    orientation: 'h' as const,
+  })
+  const crawler = hull('s', 'Sandcrawler', 0)
+  const thopter = hull('o', 'Ornithopter', 2)
+  const power = (sunk: { side: 'player' | 'ai'; ship: typeof crawler }[]): GameEvent => ({
+    type: 'power',
+    by: 'player',
+    power: 'thumper',
+    target: { coord: { r: 1, c: 1 } },
+    area: [{ r: 1, c: 1 }],
+    shots: [{ coord: { r: 1, c: 1 }, result: sunk.length ? 'sunk' : 'hit' }],
+    sunk,
+    landed: true,
+  })
+
+  it('a sinking shot carries the ship it sinks, on the board it was fired at', () => {
+    const fired: GameEvent = {
+      type: 'shot',
+      by: 'player',
+      coord: { r: 0, c: 1 },
+      result: 'sunk',
+      ship: crawler,
+    }
+    const item = enqueueEvents(createShotQueue(), [fired]).state.active!
+    expect(item).toMatchObject({
+      kind: 'shot',
+      sunk: [{ side: 'ai', id: 's', name: 'Sandcrawler' }],
+    })
+    const plain = enqueueEvents(createShotQueue(), [shot('ai', 0, 1, 'hit')]).state.active!
+    expect(plain).toMatchObject({ kind: 'shot', sunk: [] })
+  })
+
+  it('a special attack that sinks ships lands with the sink explosion, then the sand', () => {
+    const { log } = playOut([
+      power([
+        { side: 'ai', ship: crawler },
+        { side: 'player', ship: thopter },
+      ]),
+    ])
+    const sounds = log.map((e) => e.sound)
+    expect(sounds).not.toContain('thumperImpact')
+    const blast = sounds.indexOf('sinkExplosion')
+    expect(blast).toBeGreaterThan(-1)
+    expect(sounds.slice(blast)).toEqual(['sinkExplosion', 'sink'])
+    expect(log[blast + 1]!.at - log[blast]!.at).toBeGreaterThanOrEqual(SINK_DELAY_MS)
+    const item = enqueueEvents(createShotQueue(), [
+      power([
+        { side: 'ai', ship: crawler },
+        { side: 'player', ship: thopter },
+      ]),
+    ]).state.active!
+    expect(item).toMatchObject({
+      kind: 'power',
+      sunk: [
+        { side: 'ai', name: 'Sandcrawler' },
+        { side: 'player', name: 'Ornithopter' },
+      ],
+    })
+  })
+
+  it('a special attack that sinks nothing keeps its own impact sound and no sink sounds', () => {
+    const sounds = playOut([power([])]).log.map((e) => e.sound)
+    expect(sounds).toContain('thumperImpact')
+    expect(sounds).not.toContain('sinkExplosion')
+    expect(sounds).not.toContain('sink')
+  })
+
+  it('a worm strike carries every ship it sinks', () => {
+    const strike: GameEvent = {
+      type: 'worm-strike',
+      by: 'player',
+      target: 'ai',
+      line: [{ r: 0, c: 0 }],
+      hits: [],
+      sunk: [
+        { side: 'ai', ship: crawler },
+        { side: 'ai', ship: thopter },
+      ],
+    }
+    const item = enqueueEvents(createShotQueue(), [strike]).state.active!
+    expect(item).toMatchObject({
+      kind: 'worm-strike',
+      sunk: [
+        { side: 'ai', name: 'Sandcrawler' },
+        { side: 'ai', name: 'Ornithopter' },
+      ],
+    })
   })
 })

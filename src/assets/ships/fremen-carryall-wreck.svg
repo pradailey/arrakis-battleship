@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" data-faction="fremen" data-ship="carryall" data-state="wreck">
+  <defs>
+    <g id="h" stroke="#3b2614" stroke-width="3" stroke-linejoin="round">
+    <g fill="#f3e6c4" fill-opacity=".92">
+      <ellipse cx="130" cy="25" rx="34" ry="23" transform="rotate(-14 130 25)"/>
+      <ellipse cx="130" cy="75" rx="34" ry="23" transform="rotate(14 130 75)"/>
+      <ellipse cx="262" cy="25" rx="40" ry="24" transform="rotate(12 262 25)"/>
+      <ellipse cx="262" cy="75" rx="40" ry="24" transform="rotate(-12 262 75)"/>
+    </g>
+    <path d="M102 20H160M230 18H296M102 80H160M230 82H296" fill="none" stroke-width="1.5"/>
+    <g fill="#8a6a3c">
+      <rect x="48" y="27" width="40" height="12" rx="6"/>
+      <rect x="48" y="61" width="40" height="12" rx="6"/>
+      <rect x="306" y="27" width="40" height="12" rx="6"/>
+      <rect x="306" y="61" width="40" height="12" rx="6"/>
+    </g>
+    <path d="M8 50Q12 38 44 38H356Q384 38 388 50Q384 62 356 62H44Q12 62 8 50Z" fill="#c9a46a"/>
+    <path d="M12 50 2 38M12 50 2 62" fill="none"/>
+    <rect x="164" y="32" width="64" height="36" rx="8" fill="none" stroke="#3f7f8c" stroke-width="4" stroke-dasharray="8 5"/>
+    <ellipse cx="368" cy="50" rx="22" ry="13" fill="#3f7f8c"/>
+    <ellipse cx="374" cy="46" rx="8" ry="4" fill="#bfe3e6" stroke="none"/>
+    <circle class="emblem-fremen" cx="196" cy="50" r="9" fill="#efd9a8"/>
+    <circle cx="196" cy="50" r="3" fill="#3b2614" stroke="none"/>
+  </g>
+    <clipPath id="a"><path d="M0 0L240 0L233 16L246 30L235 44L248 58L234 72L245 86L240 100L0 100Z"/></clipPath>
+    <clipPath id="b"><path d="M400 0L245 0L238 16L251 30L240 44L253 58L239 72L250 86L245 100L400 100Z"/></clipPath>
+  </defs>
+  <use href="#h" clip-path="url(#a)"/>
+  <g class="wreck-bow" transform="rotate(3.2 240 50) translate(4 0)"><use href="#h" clip-path="url(#b)"/></g>
+  <g fill="#2a1a0d" stroke="none">
+    <ellipse cx="240" cy="50" rx="22" ry="34" opacity=".5"/>
+    <ellipse cx="108" cy="44" rx="16" ry="12" opacity=".35"/>
+  </g>
+  <path class="wreck-crack" d="M240 0L233 16L246 30L235 44L248 58L234 72L245 86L240 100M245 0L238 16L251 30L240 44L253 58L239 72L250 86L245 100" fill="none" stroke="#2a1a0d" stroke-width="4" stroke-linejoin="bevel"/>
+  <g stroke="#9c6f3a" stroke-width="2.5" stroke-linejoin="round">
+    <path class="wreck-buried" d="M0 100V74Q25 68 50 78Q75 62 100 72Q125 68 150 78Q175 62 200 72Q225 68 250 78Q275 62 300 72Q325 68 350 78Q375 62 400 72V100ZM0 0H14Q34 22 28 50Q36 78 14 100H0Z" fill="#d6ad72"/>
+    <path class="wreck-drift" d="M108 0Q124 26 116 50T128 100H160Q148 74 154 50T142 0Z" fill="#e3c38c"/>
+    <path d="M120 20q10 6 20 0M122 46q10 6 20 0M126 74q10 6 20 0" fill="none"/>
+  </g>
+</svg>

@@ -204,6 +204,84 @@ export const heavyExplosion: Synth = (ctx, out, when = ctx.currentTime) => {
   }
 }
 
+/** Every layer of `sinkBlast` has stopped by this time. */
+export const SINK_EXPLOSION_SECONDS = 1.6
+
+/**
+ * Ship sunk: the synthesized part of the bigger blast, layered over a pitched-down explosion file.
+ * A deep falling boom, a shockwave that sweeps from a crack down to a low pressure thud, and a long
+ * tail of debris raining back onto the sand. Lower, longer and wider than a hit's `heavyExplosion`.
+ */
+export const sinkBlast: Synth = (ctx, out, when = ctx.currentTime) => {
+  const boom = ctx.createOscillator()
+  boom.type = 'sine'
+  boom.frequency.setValueAtTime(72, when)
+  boom.frequency.exponentialRampToValueAtTime(19, when + 1.1)
+  const boomEnv = envelope(ctx, when, 0.6, 0.006, 1.15)
+  boom.connect(boomEnv).connect(out)
+  boom.start(when)
+  boom.stop(when + 1.2)
+
+  const sub = ctx.createOscillator()
+  sub.type = 'triangle'
+  sub.frequency.setValueAtTime(44, when + 0.03)
+  sub.frequency.exponentialRampToValueAtTime(22, when + 0.9)
+  const subEnv = envelope(ctx, when + 0.03, 0.3, 0.02, 0.9)
+  sub.connect(subEnv).connect(out)
+  sub.start(when + 0.03)
+  sub.stop(when + 1)
+
+  // Shockwave: a bright crack whose band sweeps down fast, then a second, low pressure wave.
+  const crack = noise(ctx)
+  const crackBp = filter(ctx, 'bandpass', 3600, 0.9)
+  crackBp.frequency.setValueAtTime(3600, when)
+  crackBp.frequency.exponentialRampToValueAtTime(160, when + 0.4)
+  const crackEnv = envelope(ctx, when, 0.5, 0.002, 0.4)
+  crack.connect(crackBp).connect(crackEnv).connect(out)
+  crack.start(when, Math.random() * 3)
+  crack.stop(when + 0.45)
+
+  const wave = noise(ctx)
+  const waveLp = filter(ctx, 'lowpass', 420, 0.8)
+  waveLp.frequency.setValueAtTime(420, when + 0.12)
+  waveLp.frequency.exponentialRampToValueAtTime(90, when + 0.8)
+  const waveEnv = envelope(ctx, when + 0.12, 0.4, 0.03, 0.7)
+  wave.connect(waveLp).connect(waveEnv).connect(out)
+  wave.start(when + 0.12, Math.random() * 3)
+  wave.stop(when + 0.9)
+
+  // Debris: a long low crumble with chunks landing farther apart and lower as the tail fades.
+  const crumble = noise(ctx)
+  const crumbleLp = filter(ctx, 'lowpass', 700, 0.5)
+  crumbleLp.frequency.setValueAtTime(700, when + 0.3)
+  crumbleLp.frequency.exponentialRampToValueAtTime(220, when + SINK_EXPLOSION_SECONDS)
+  const crumbleEnv = envelope(ctx, when + 0.3, 0.12, 0.15, 1.15)
+  crumble.connect(crumbleLp).connect(crumbleEnv).connect(out)
+  crumble.start(when + 0.3, Math.random() * 3)
+  crumble.stop(when + SINK_EXPLOSION_SECONDS)
+
+  const chunks: readonly [number, number, number][] = [
+    [0.3, 1500, 0.13],
+    [0.38, 1250, 0.12],
+    [0.5, 1050, 0.11],
+    [0.62, 950, 0.1],
+    [0.76, 820, 0.09],
+    [0.9, 720, 0.07],
+    [1.06, 640, 0.06],
+    [1.22, 560, 0.05],
+    [1.38, 500, 0.04],
+  ]
+  for (const [offset, freq, peak] of chunks) {
+    const t = when + offset
+    const chunk = noise(ctx)
+    const bp = filter(ctx, 'bandpass', freq, 1.8)
+    const env = envelope(ctx, t, peak, 0.004, 0.1)
+    chunk.connect(bp).connect(env).connect(out)
+    chunk.start(t, Math.random() * 3)
+    chunk.stop(t + 0.12)
+  }
+}
+
 /** Every layer of `sandSink` has stopped by this time. */
 export const SAND_SINK_SECONDS = 2.1
 

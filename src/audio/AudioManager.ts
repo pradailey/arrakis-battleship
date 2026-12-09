@@ -16,8 +16,10 @@ import {
   powerUnlockedChime,
   rockCrack,
   SAND_SINK_SECONDS,
+  SINK_EXPLOSION_SECONDS,
   sandHiss,
   sandSink,
+  sinkBlast,
   startAmbientBed,
   THUMPER_IMPACT_SECONDS,
   THUMPER_PULSE_SECONDS,
@@ -53,6 +55,7 @@ export type SoundId =
   | 'hit'
   | 'miss'
   | 'rock'
+  | 'sinkExplosion'
   | 'sink'
   | 'wormWarning'
   | 'wormApproach'
@@ -70,6 +73,8 @@ export type FileLayer = {
   readonly gain?: number
   /** Linear fade to silence between these two offsets (seconds), then the file stops. */
   readonly fadeOut?: readonly [number, number]
+  /** Playback rate: below 1 plays the file lower and longer. */
+  readonly rate?: number
 }
 
 export type Recipe = {
@@ -119,6 +124,12 @@ export const RECIPES: Readonly<Record<SoundId, Recipe>> = {
   },
   miss: { synth: sandHiss },
   rock: { synth: rockCrack },
+  sinkExplosion: {
+    files: [{ file: 'lowFrequency_explosion_000', gain: 0.55, rate: 0.6, fadeOut: [1.1, 1.55] }],
+    synth: sinkBlast,
+    gain: 1.35,
+    choke: SINK_EXPLOSION_SECONDS,
+  },
   sink: { synth: sandSink, gain: 1.6, choke: SAND_SINK_SECONDS },
   wormWarning: { synth: wormWarning },
   wormApproach: { synth: wormApproach, choke: WORM_APPROACH_SECONDS },
@@ -364,6 +375,7 @@ export class AudioManager {
     if (!ctx || !buffer) return false
     const src = ctx.createBufferSource()
     src.buffer = buffer
+    if (layer.rate !== undefined) src.playbackRate.value = layer.rate
     const gain = layer.gain ?? 1
     if (gain === 1 && !layer.fadeOut) {
       src.connect(out)

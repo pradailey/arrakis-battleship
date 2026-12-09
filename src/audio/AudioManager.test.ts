@@ -12,7 +12,7 @@ import {
 } from './AudioManager'
 import type { StartedSource } from './fakeAudioContext'
 import { asContext, FakeAudioContext, peakBound, spanOf, trace } from './fakeAudioContext'
-import { HEAVY_EXPLOSION_SECONDS, SAND_SINK_SECONDS } from './synth'
+import { HEAVY_EXPLOSION_SECONDS, SAND_SINK_SECONDS, SINK_EXPLOSION_SECONDS } from './synth'
 
 const allFiles = Object.fromEntries(
   Object.values(RECIPES).flatMap((r) =>
@@ -243,13 +243,44 @@ describe('hit and sink audio', () => {
     expect(duration(sink)).toBeCloseTo(SAND_SINK_SECONDS)
   })
 
-  it('a sinking hit plays the explosion, then the sinking sound once the explosion has ended', async () => {
+  it('a sinking hit plays the sink explosion, then the sinking sound once the explosion has ended', async () => {
     const { capture } = await loaded()
-    expect(SINK_DELAY_MS / 1000).toBeGreaterThanOrEqual(HEAVY_EXPLOSION_SECONDS)
-    const hit = capture('hit', 0)
+    expect(SINK_DELAY_MS / 1000).toBeGreaterThanOrEqual(SINK_EXPLOSION_SECONDS)
+    const blast = capture('sinkExplosion', 0)
     const sink = capture('sink', SINK_DELAY_MS / 1000)
     const sinkStart = Math.min(...sink.map((s) => s.when))
-    expect(Math.max(...hit.map((s) => spanOf(s)[1]))).toBeLessThanOrEqual(sinkStart)
+    expect(Math.max(...blast.map((s) => spanOf(s)[1]))).toBeLessThanOrEqual(sinkStart)
+  })
+
+  it('the sink explosion is bigger than a hit: a deeper boom, a shockwave and a longer debris tail', async () => {
+    const { ctx, capture } = await loaded()
+    const hit = capture('hit', 0)
+    const blast = capture('sinkExplosion', 10)
+    expect(duration(blast)).toBeCloseTo(SINK_EXPLOSION_SECONDS)
+    expect(duration(blast)).toBeGreaterThan(duration(hit) + 0.5)
+    expect(blast.length).toBeGreaterThan(hit.length)
+    // Debris keeps landing well after the hit's whole explosion has ended.
+    expect(blast.filter((s) => s.when - 10 > HEAVY_EXPLOSION_SECONDS).length).toBeGreaterThan(2)
+    const startHz = (sources: StartedSource[]) =>
+      Math.min(
+        ...sources
+          .filter((s) => s.kind === 'osc')
+          .map(
+            (s) =>
+              (s.node as unknown as { frequency: { events: { value: number }[] } }).frequency
+                .events[0]!.value,
+          ),
+      )
+    expect(startHz(blast)).toBeLessThan(startHz(hit))
+    // One explosion file under it, played lower and slower so it is not the hit's sample.
+    const files = blast.filter(
+      (s) => s.kind === 'buffer' && !(s.buffer as { noise?: boolean }).noise,
+    )
+    expect(files).toHaveLength(1)
+    expect(
+      (files[0]!.node as unknown as { playbackRate: { value: number } }).playbackRate.value,
+    ).toBeLessThan(1)
+    expect(peakBound(ctx, blast, DECODED_FILE_PEAK)).toBeGreaterThan(0)
   })
 
   it('routes every layer of hit and sink through the SFX channel and the master gain', async () => {
@@ -258,7 +289,7 @@ describe('hit and sink audio', () => {
       sfxVolume: 50,
       muted: false,
     })
-    const sources = [...capture('hit', 0), ...capture('sink', 1)]
+    const sources = [...capture('hit', 0), ...capture('sinkExplosion', 1), ...capture('sink', 3)]
     for (const s of sources) {
       const path = trace(ctx, s)?.path ?? []
       expect(path).toContain(sfx)
@@ -270,15 +301,19 @@ describe('hit and sink audio', () => {
   it.each([
     ['mute', { musicVolume: 60, sfxVolume: 100, muted: true }],
     ['SFX volume 0', { musicVolume: 60, sfxVolume: 0, muted: false }],
-  ] as const)('%s silences both the explosion and the sinking sound', async (_name, levels) => {
-    const { ctx, capture } = await loaded(levels)
-    expect(peakBound(ctx, capture('hit', 0), DECODED_FILE_PEAK)).toBe(0)
-    expect(peakBound(ctx, capture('sink', 1), DECODED_FILE_PEAK)).toBe(0)
-  })
+  ] as const)(
+    '%s silences the hit, the sink explosion and the sinking sound',
+    async (_name, levels) => {
+      const { ctx, capture } = await loaded(levels)
+      expect(peakBound(ctx, capture('hit', 0), DECODED_FILE_PEAK)).toBe(0)
+      expect(peakBound(ctx, capture('sinkExplosion', 1), DECODED_FILE_PEAK)).toBe(0)
+      expect(peakBound(ctx, capture('sink', 3), DECODED_FILE_PEAK)).toBe(0)
+    },
+  )
 
   it('muting between the explosion and the sinking sound silences the sinking sound', async () => {
     const { manager, master, capture } = await loaded()
-    capture('hit', 0)
+    capture('sinkExplosion', 0)
     manager.setLevels({ musicVolume: 0, sfxVolume: 100, muted: true })
     expect(manager.gainOf('master')).toBe(0)
     expect(master.gain.events.at(-1)).toEqual({ type: 'ramp', value: 0 })
