@@ -62,3 +62,12 @@
 - Fix: none on this branch (EndScreen.css is outside F20's files).
 - Test: none yet.
 - Severity: minor. Status: open, handoff.
+
+## F20-8 Troops stay visible behind the end screen after it fades in
+
+- Found by: F20, full `npm run e2e` run (end screen after a loss, 1280x800).
+- Symptom: the distant troops stayed shown behind the full-screen end dialog.
+- Root cause: the figure fit runs when the DOM changes; the end screen was still at opacity 0 then (0.6 s fade-in), so it was skipped as invisible and nothing triggered a recheck.
+- Fix: d728c4e — the fit also reruns on `animationend` and `transitionend` from outside the scene.
+- Test: e2e/background.spec.ts "end screen keeps the scene and fits both sizes".
+- Severity: minor. Status: fixed.
