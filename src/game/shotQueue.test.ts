@@ -395,6 +395,11 @@ describe('worm in the queue', () => {
     expect(wormAnimationMs(submerge, true)).toBe(REDUCED_WORM_PHASE_MS)
     const quiet = enqueueEvents(createShotQueue(), [strike(false)]).state.active!
     expect(wormAnimationMs(quiet, false)).toBe(WORM_APPROACH_MS)
+    // The surface phase runs as one queue step per cell, but the worm animates across all of them.
+    const surface = advanceQueue(enqueueEvents(createShotQueue(), [strike(false)]).state).state
+      .active!
+    expect(durationForItem(surface, false)).toBeLessThan(WORM_SURFACE_MS)
+    expect(wormAnimationMs(surface, false)).toBe(WORM_SURFACE_MS)
     const sign = enqueueEvents(createShotQueue(), [warning]).state.active!
     expect(wormAnimationMs(sign, false)).toBe(WORM_WARNING_MS)
   })
