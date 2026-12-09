@@ -16,7 +16,7 @@ import { fleetClearOfRocks, rocksForSeed } from './rocks'
 import { createRng } from './rng'
 import type { Board, Coord, InvalidReason, PlacedShip, ShotResult, Side } from './types'
 import type { MoveCounts } from './worm'
-import { applyWorm, opponent, pickWormLine, strikeEarned, warningDue } from './worm'
+import { applyWorm, opponent, overlapsWreck, pickWormLine, strikeEarned, warningDue } from './worm'
 
 export type Phase = 'player-turn' | 'ai-turn' | 'over'
 export type Winner = Side | 'draw'
@@ -49,6 +49,10 @@ export type GameEvent =
     }
   /** Team `by` has one move left before its worm strikes `line` on the `target` board. */
   | { type: 'worm-warning'; by: Side; target: Side; line: Coord[] }
+  /**
+   * The strike team `by` earned on the `target` board. `warned` is set only when a ship sank on the
+   * warned line after the sign was called, so the worm turned to `line` instead.
+   */
   | {
       type: 'worm-strike'
       by: Side
@@ -56,7 +60,13 @@ export type GameEvent =
       line: Coord[]
       hits: { side: Side; coord: Coord; ship: PlacedShip }[]
       sunk: { side: Side; ship: PlacedShip }[]
+      warned?: Coord[]
     }
+  /**
+   * The strike team `by` earned found no line that crosses no wreck, so it did not happen.
+   * `warned` is the sign it cancels (a ship sank on it after the call), or null if none was called.
+   */
+  | { type: 'worm-skip'; by: Side; target: Side; warned: Coord[] | null }
   | { type: 'game-over'; winner: Winner }
 
 export type GameState = {
@@ -169,7 +179,10 @@ function toMatchEvent(event: GameEvent, round: number, state: GameState): MatchE
         target: event.target,
         line: event.line,
         hits: event.hits.map(({ side, coord }) => ({ side, coord })),
+        ...(event.warned ? { warned: event.warned } : {}),
       }
+    case 'worm-skip':
+      return { type: 'worm-skip', round, by: event.by, target: event.target, warned: event.warned }
     case 'game-over':
       return null
   }
@@ -209,31 +222,61 @@ export function wormStrikeDue(state: GameState, side: Side): boolean {
 
 /**
  * Lands the strike `side` has earned on the board it attacks, then runs the win check (the worm
- * can sink the last ship). Does nothing if no strike is due.
+ * can sink the last ship). The worm never crosses a wreck: if a ship sank on the warned line after
+ * the sign was called, it turns to another legal line from the seeded RNG. With no legal line (or
+ * no sign, because none was legal when it was due) the strike is skipped. The sign is cleared
+ * either way, so the team's next strike comes WORM_INTERVAL moves later. Does nothing if no strike
+ * is due.
  */
 export function resolveWormStrike(state: GameState, side: Side, events: GameEvent[]): GameState {
+  if (!strikeEarned(state.moves[side])) return state
   const target = opponent(side)
-  const line = state.wormSign[target]
-  if (!line || !strikeEarned(state.moves[side])) return state
+  const warned = state.wormSign[target]
+  const board = boardOf(state, target)
+  const cleared = { ...state, wormSign: { ...state.wormSign, [target]: null } }
+  if (warned && !overlapsWreck(board, warned)) {
+    return landWormStrike(cleared, side, [...warned], null, events)
+  }
+  const rng = createRng(state.rngState)
+  const line = warned ? pickWormLine(rng, board) : null
+  if (!line) {
+    events.push({ type: 'worm-skip', by: side, target, warned: warned ? [...warned] : null })
+    return cleared
+  }
+  return landWormStrike({ ...cleared, rngState: rng.state }, side, line, [...warned!], events)
+}
+
+function landWormStrike(
+  state: GameState,
+  side: Side,
+  line: Coord[],
+  warned: Coord[] | null,
+  events: GameEvent[],
+): GameState {
+  const target = opponent(side)
   const res = applyWorm(boardOf(state, target), line)
   events.push({
     type: 'worm-strike',
     by: side,
     target,
-    line: [...line],
+    line,
     hits: res.hits.map((h) => ({ side: target, ...h })),
     sunk: res.sunk.map((ship) => ({ side: target, ship })),
+    ...(warned ? { warned } : {}),
   })
-  const next = withBoard(state, target, res.board)
-  return finishIfOver({ ...next, wormSign: { ...next.wormSign, [target]: null } }, events)
+  return finishIfOver(withBoard(state, target, res.board), events)
 }
 
-/** Calls worm sign on the opposing board when `side`'s next move will earn a strike. */
+/**
+ * Calls worm sign on the opposing board when `side`'s next move will earn a strike. The line
+ * crosses no wreck; if every line does, no sign is called and the strike will be skipped.
+ */
 export function callWormSign(state: GameState, side: Side, events: GameEvent[]): GameState {
   if (!warningDue(state.moves[side])) return state
   const target = opponent(side)
   const rng = createRng(state.rngState)
-  const line = pickWormLine(rng)
+  const line = pickWormLine(rng, boardOf(state, target))
+  if (!line) return state
   events.push({ type: 'worm-warning', by: side, target, line })
   return { ...state, rngState: rng.state, wormSign: { ...state.wormSign, [target]: line } }
 }

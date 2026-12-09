@@ -386,6 +386,49 @@ describe('worm in the queue', () => {
     expect(q.active).toMatchObject({ phase: 'submerge' })
     expect(shownWormSign(q, null, 'player')).toBeNull()
   })
+
+  it('keeps the warned sign up until a worm that turned away rises, then shows its new line', () => {
+    const newLine = [
+      { r: 8, c: 0 },
+      { r: 8, c: 1 },
+      { r: 8, c: 2 },
+    ]
+    const turned: GameEvent = {
+      type: 'worm-strike',
+      by: 'ai',
+      target: 'player',
+      line: newLine,
+      hits: [],
+      sunk: [],
+      warned: line,
+    }
+    let q = enqueueEvents(createShotQueue(), [shot('ai', 4, 3, 'sunk'), turned]).state
+    expect(shownWormSign(q, null, 'player')).toEqual(line)
+    while (q.active?.kind !== 'worm-strike') q = advanceQueue(q).state
+    expect(q.active).toMatchObject({ phase: 'approach', warned: line, line: newLine })
+    expect(shownWormSign(q, null, 'player')).toEqual(newLine)
+    expect(turnLabel(q, { canFire: false, over: false })).toBe('The worm rises…')
+  })
+
+  it('plays a skipped strike silently with input locked, fading the sign as it plays', () => {
+    const skip: GameEvent = { type: 'worm-skip', by: 'ai', target: 'player', warned: line }
+    const { log, endedAt } = playOut([shot('ai', 0, 0, 'miss'), skip])
+    expect(log.map((e) => e.sound)).toEqual(['launch', 'miss'])
+    expect(endedAt).toBe(FLIGHT_MS + IMPACT_MS + WORM_WARNING_MS)
+
+    let q = enqueueEvents(createShotQueue(), [shot('ai', 0, 0, 'miss'), skip]).state
+    expect(shownWormSign(q, null, 'player')).toEqual(line)
+    while (q.active?.kind !== 'worm-skip') q = advanceQueue(q).state
+    expect(shownWormSign(q, null, 'player')).toBeNull()
+    expect(isInputLocked(q, 'player-turn')).toBe(true)
+    expect(turnLabel(q, { canFire: false, over: false })).toBe('The worm finds nothing…')
+    expect(isInputLocked(advanceQueue(q).state, 'player-turn')).toBe(false)
+
+    const noSign: GameEvent = { type: 'worm-skip', by: 'ai', target: 'player', warned: null }
+    expect(
+      shownWormSign(enqueueEvents(createShotQueue(), [noSign]).state, null, 'player'),
+    ).toBeNull()
+  })
 })
 
 describe('turnLabel', () => {

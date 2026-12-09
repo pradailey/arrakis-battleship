@@ -133,9 +133,11 @@ describe('turn flow', () => {
 
 describe('sandworm', () => {
   it('picks the same line for the same seed and always stays on the board', () => {
-    expect(pickWormLine(createRng(5))).toEqual(pickWormLine(createRng(5)))
+    expect(pickWormLine(createRng(5), emptyBoard())).toEqual(
+      pickWormLine(createRng(5), emptyBoard()),
+    )
     for (let seed = 0; seed < 500; seed++) {
-      const line = pickWormLine(createRng(seed))
+      const line = pickWormLine(createRng(seed), emptyBoard()) ?? []
       expect(line).toHaveLength(3)
       for (const { r, c } of line) {
         expect(r).toBeGreaterThanOrEqual(0)

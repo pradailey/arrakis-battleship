@@ -16,7 +16,11 @@ export type MatchEvent =
       target: Side
       line: readonly Coord[]
       hits: readonly { side: Side; coord: Coord }[]
+      /** The warned line, when a ship sank on it before the strike and the worm turned to `line`. */
+      warned?: readonly Coord[]
     }
+  /** The strike earned by `by` found no line clear of wrecks; `warned` is the sign it cancels. */
+  | { type: 'worm-skip'; round: number; by: Side; target: Side; warned: readonly Coord[] | null }
   /**
    * Team `by`'s special on its `move`-th move. `shots` are the new cells fired on the attacked
    * board, `friendly` the user's own ship cells hit. It follows the worm strike the move earned.
