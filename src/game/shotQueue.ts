@@ -103,11 +103,19 @@ export type ShotQueueItem =
       readonly line: readonly Coord[]
       /** Ship cells the worm damages. They stay hidden until the worm has swept past them. */
       readonly hits: readonly Coord[]
+      /** Empty sand the worm marks as a miss, revealed cell by cell as it sweeps past. */
+      readonly marks: readonly Coord[]
       /** True if the strike sinks a ship: the sink explosion plays as the worm submerges. */
       readonly sinks: boolean
       /** Every ship the strike sinks, in the order they sank. */
       readonly sunk: readonly SunkShip[]
       readonly phase: WormAnimPhase
+      /**
+       * Line cells the worm has swept past so far. The surface phase plays one step per line cell,
+       * and each step reveals one more cell (its hit or miss marker). Every cell is swept by
+       * 'submerge'.
+       */
+      readonly swept: number
       /** The sign the worm turned away from because a ship sank on it. */
       readonly warned?: readonly Coord[]
     }
@@ -235,6 +243,32 @@ export function isCoordInFlight(queue: ShotQueueState, target: Side, coord: Coor
   )
 }
 
+/**
+ * The length of a worm strike's whole current phase (all surface steps together), which the worm's
+ * own CSS animation spans.
+ */
+export function wormPhaseMs(
+  item: Extract<ShotQueueItem, { kind: 'worm-strike' }>,
+  reducedMotion: boolean,
+): number {
+  if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
+  if (item.phase === 'submerge' && item.sinks) return SINK_DELAY_MS
+  if (reducedMotion) return REDUCED_WORM_PHASE_MS
+  if (item.phase === 'approach') return WORM_APPROACH_MS
+  return item.phase === 'surface' ? WORM_SURFACE_MS : WORM_SUBMERGE_MS
+}
+
+/** One surface step: the phase split evenly over the line's cells, the last step taking the rest. */
+function sweepStepMs(
+  item: Extract<ShotQueueItem, { kind: 'worm-strike' }>,
+  reducedMotion: boolean,
+): number {
+  const total = wormPhaseMs(item, reducedMotion)
+  const steps = Math.max(1, item.line.length)
+  const step = Math.round(total / steps)
+  return item.swept < steps - 1 ? step : total - step * (steps - 1)
+}
+
 export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): number {
   switch (item.kind) {
     case 'shot':
@@ -252,9 +286,8 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
       if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
       // The sinking sound waits for the sink explosion, as after a sinking shot.
       if (item.phase === 'submerge' && item.sinks) return SINK_DELAY_MS
-      if (reducedMotion) return REDUCED_WORM_PHASE_MS
-      if (item.phase === 'approach') return WORM_APPROACH_MS
-      return item.phase === 'surface' ? WORM_SURFACE_MS : WORM_SUBMERGE_MS
+      if (item.phase === 'surface') return sweepStepMs(item, reducedMotion)
+      return wormPhaseMs(item, reducedMotion)
     case 'power':
       if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
       // Like a sinking shot, the sinking sound waits for the sink explosion to finish.
@@ -273,10 +306,10 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
  * sink explosion, but the worm still dives back under in its usual time.
  */
 export function wormAnimationMs(item: ShotQueueItem, reducedMotion: boolean): number {
-  if (item.kind === 'worm-strike' && item.phase === 'submerge') {
-    return reducedMotion ? REDUCED_WORM_PHASE_MS : WORM_SUBMERGE_MS
-  }
-  return durationForItem(item, reducedMotion)
+  if (item.kind !== 'worm-strike') return durationForItem(item, reducedMotion)
+  if (item.phase === 'submerge') return reducedMotion ? REDUCED_WORM_PHASE_MS : WORM_SUBMERGE_MS
+  // The surface phase plays one queue step per swept cell; the worm's animation spans all of them.
+  return wormPhaseMs(item, reducedMotion)
 }
 
 const LAUNCH_SOUND: Readonly<Record<NormalWeaponId, QueueSound>> = {
@@ -373,9 +406,11 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         target: event.target,
         line: event.line,
         hits: event.hits.map((h) => h.coord),
+        marks: event.marks,
         sinks: event.sunk.length > 0,
         sunk: event.sunk.map((s) => sunkShip(s.side, s.ship)),
         phase: 'approach',
+        swept: 0,
         ...(event.warned ? { warned: event.warned } : {}),
       }
     case 'worm-skip':
@@ -436,14 +471,21 @@ export function advanceQueue(queue: ShotQueueState): QueueStep {
       sound: SINKING_SOUND,
     }
   }
-  if (
-    active.kind === 'worm-strike' &&
-    (active.phase === 'approach' || active.phase === 'surface')
-  ) {
-    const surfacing = active.phase === 'approach'
+  if (active.kind === 'worm-strike' && active.phase === 'approach') {
     return {
-      state: { active: { ...active, phase: surfacing ? 'surface' : 'submerge' }, pending, nextId },
-      sound: surfacing ? 'wormAttack' : active.sinks ? SINK_EXPLOSION_SOUND : null,
+      state: { active: { ...active, phase: 'surface', swept: 0 }, pending, nextId },
+      sound: 'wormAttack',
+    }
+  }
+  if (active.kind === 'worm-strike' && active.phase === 'surface') {
+    // One step per line cell; the marked cells make no sound of their own.
+    const swept = active.swept + 1
+    if (swept < active.line.length) {
+      return { state: { active: { ...active, swept }, pending, nextId }, sound: null }
+    }
+    return {
+      state: { active: { ...active, phase: 'submerge', swept }, pending, nextId },
+      sound: active.sinks ? SINK_EXPLOSION_SOUND : null,
     }
   }
   if (active.kind === 'worm-strike' && active.phase === 'submerge' && active.sinks) {
@@ -488,14 +530,17 @@ const isStrikeUnswept = (item: ShotQueueItem, target: Side): boolean =>
   item.target === target &&
   (item.phase === 'approach' || item.phase === 'surface')
 
-/** True while a queued worm strike on `target` will damage `coord` but has not swept past it yet. */
+/**
+ * True while a queued worm strike on `target` will damage or mark `coord` but has not swept past
+ * it yet: the strike is queued or approaching, or surfacing and not yet at that cell.
+ */
 export function isWormHitPending(queue: ShotQueueState, target: Side, coord: Coord): boolean {
-  return queuedItems(queue).some(
-    (item) =>
-      isStrikeUnswept(item, target) &&
-      item.kind === 'worm-strike' &&
-      item.hits.some((hit) => sameCoord(hit, coord)),
-  )
+  return queuedItems(queue).some((item) => {
+    if (!isStrikeUnswept(item, target) || item.kind !== 'worm-strike') return false
+    if (![...item.hits, ...item.marks].some((cell) => sameCoord(cell, coord))) return false
+    if (item.phase === 'approach') return true
+    return item.line.findIndex((cell) => sameCoord(cell, coord)) >= item.swept
+  })
 }
 
 /** A special attack whose impact has not landed yet (still in its beat, charge or strike). */

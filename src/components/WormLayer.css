@@ -158,6 +158,34 @@
   }
 }
 
+/* A puff of sand over each empty cell the worm marks, as it sweeps past. */
+.worm-puff {
+  position: absolute;
+  width: calc(var(--worm-cell) * 0.9);
+  height: calc(var(--worm-cell) * 0.9);
+  margin: calc(var(--worm-cell) * -0.45) 0 0 calc(var(--worm-cell) * -0.45);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgb(255 226 170 / 90%) 0%,
+    rgb(214 160 92 / 60%) 45%,
+    rgb(160 110 60 / 0%) 72%
+  );
+  animation: worm-puff 600ms ease-out forwards;
+}
+
+@keyframes worm-puff {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
 /* Reduced motion: the line flashes once, with no boil, worm or shake. */
 .worm-layer--reduced .worm-sand--surface {
   animation: worm-flash var(--worm-ms) ease-out both;

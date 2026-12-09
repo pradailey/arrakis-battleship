@@ -170,6 +170,16 @@ export function WormLayer({
     '--worm-grid-w': `${geometry.gridW}px`,
   } as CSSProperties
   const phase = item.kind === 'worm-warning' ? 'sign' : item.phase
+  // Empty sand the worm has swept so far: each gets a sand puff as its miss marker appears.
+  const puffs =
+    item.kind === 'worm-strike' && phase !== 'approach' && !reducedMotion
+      ? item.line.flatMap((cell, i) => {
+          if (i >= item.swept || !item.marks.some((m) => m.r === cell.r && m.c === cell.c))
+            return []
+          const t = item.line.length > 1 ? i / (item.line.length - 1) : 0
+          return [{ i, x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t }]
+        })
+      : []
   const motion = reducedMotion ? 'reduced' : 'full'
 
   return (
@@ -179,6 +189,7 @@ export function WormLayer({
       data-phase={phase}
       data-target={item.target}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
+      data-swept={item.kind === 'worm-strike' ? item.swept : undefined}
       aria-hidden="true"
       style={vars}
     >
@@ -203,6 +214,14 @@ export function WormLayer({
       {(phase === 'surface' || phase === 'submerge') && (
         <span key={`sand-${item.id}-${phase}`} className={`worm-sand worm-sand--${phase}`} />
       )}
+      {puffs.map(({ i, x, y }) => (
+        <span
+          key={`puff-${item.id}-${i}`}
+          className="worm-puff"
+          data-testid="worm-puff"
+          style={{ left: `${x}px`, top: `${y}px` }}
+        />
+      ))}
       {!reducedMotion && (phase === 'surface' || phase === 'submerge') && (
         <div key={`worm-${item.id}-${phase}`} className={`worm worm--${phase}`} data-testid="worm">
           <WormBody />

@@ -164,6 +164,10 @@ describe('sunk reveal timing', () => {
     q = advanceQueue(q).state
     expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'surface' })
     expect(shown()).toEqual([])
+    // The worm sweeps its three cells, one step each; the wreck stays hidden throughout.
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'surface', swept: 2 })
+    expect(shown()).toEqual([])
     const submerge = advanceQueue(q)
     q = submerge.state
     expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'submerge' })
