@@ -81,7 +81,7 @@
 .help__steps {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding-right: 0.25rem;
@@ -285,7 +285,7 @@
 @keyframes help-step-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    transform: translateY(6px);
   }
 }
 
