@@ -40,9 +40,7 @@ export function describeEvent(event: GameEvent): string {
     }
     case 'worm-skip': {
       const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
-      return event.warned
-        ? wormCancelLine(dunes, wormRow(event.warned))
-        : wormSkipLine(dunes)
+      return event.warned ? wormCancelLine(dunes, wormRow(event.warned)) : wormSkipLine(dunes)
     }
     case 'power':
       return describePower(event)

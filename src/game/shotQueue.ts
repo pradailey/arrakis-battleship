@@ -480,7 +480,8 @@ export function shownWormSign(
 ): readonly Coord[] | null {
   const items = queuedItems(queue)
   const strike = items.find(
-    (item) => isStrikeUnswept(item, target) || (item.kind === 'worm-skip' && item.target === target),
+    (item) =>
+      isStrikeUnswept(item, target) || (item.kind === 'worm-skip' && item.target === target),
   )
   // A sign the worm turns away from, or that fades, stays up until that item plays.
   if (strike?.kind === 'worm-skip') return strike === queue.active ? null : strike.warned
