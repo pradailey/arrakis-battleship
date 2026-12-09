@@ -37,15 +37,15 @@ Only Easy and Hard exist. Medium is not implemented.
 
 `npm run simulate -- 500` plays 500 games for each difficulty pairing (Easy–Easy, Hard–Hard, Hard–Easy, Easy–Hard) and each faction seating: 4,000 games in all. It fails on illegal moves, hangs, bad worm or special records, early specials, replays that differ, or a faction above 55% at equal difficulty.
 
-Final values with the 7-move recharge (seeds 1–500 per pairing and seating, F16):
+Final values with the 7-move recharge, on top of F19's wreck-avoiding worm (seeds 1–500 per pairing and seating, F16):
 
 | Check                                                                   | Result                                                       |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Easy vs Easy, Fremen vs Harkonnen                                       | 48.8% / 51.2% of 1,000 decided games, 0 draws                |
-| Hard vs Hard, Fremen vs Harkonnen                                       | 48.3% / 51.7% of 1,000 decided games, 0 draws                |
-| Thumper                                                                 | used 15,700 times, 1.25 hits per use, never on its own fleet |
-| Lasgun                                                                  | used 15,722 times, 1.25 hits per use                         |
-| Recharged specials (a team firing more than once)                       | in 3,931 of 4,000 games, at most 9 uses by one team          |
+| Easy vs Easy, Fremen vs Harkonnen                                       | 50.5% / 49.5% of 1,000 decided games, 0 draws                |
+| Hard vs Hard, Fremen vs Harkonnen                                       | 50.1% / 49.9% of 1,000 decided games, 0 draws                |
+| Thumper                                                                 | used 15,500 times, 1.24 hits per use, never on its own fleet |
+| Lasgun                                                                  | used 15,492 times, 1.24 hits per use                         |
+| Recharged specials (a team firing more than once)                       | in 3,919 of 4,000 games, at most 9 uses by one team          |
 | Earliest special                                                        | move 8                                                       |
 | Illegal moves, hung games, bad worm/special records, replay differences | 0                                                            |
 
