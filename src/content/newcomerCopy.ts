@@ -21,13 +21,7 @@ export const HELP_TABS = [
 export type HelpTabId = (typeof HELP_TABS)[number]['id']
 
 export type NewcomerSectionId =
-  | 'overview'
-  | 'fleet'
-  | 'regular'
-  | 'special'
-  | 'sandworms'
-  | 'winning'
-  | 'friend'
+  'overview' | 'fleet' | 'regular' | 'special' | 'sandworms' | 'winning' | 'friend'
 
 export type NewcomerSection = {
   readonly id: NewcomerSectionId
@@ -143,7 +137,8 @@ export type GlossaryEntry = {
 export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     term: 'Arrakis',
-    definition: 'The desert planet where the game takes place—your boards are stretches of its sand.',
+    definition:
+      'The desert planet where the game takes place—your boards are stretches of its sand.',
     matches: ['arrakis'],
   },
   {
@@ -237,8 +232,7 @@ export const NEWCOMER_PICTURE_ALT = {
   lasgun: `A ${LASGUN_AREA} mini grid showing the House Harkonnen Lasgun Strike line.`,
   sandworms: `An enemy board showing worm sign: ${WORM_LENGTH} glowing warning squares in a line clear of rocks and wrecks.`,
   winning: 'An enemy board showing a grey sunken ship wreck alongside hits and misses.',
-  friend:
-    'A friend match flow showing a host sharing a 5-character room code so a guest can join.',
+  friend: 'A friend match flow showing a host sharing a 5-character room code so a guest can join.',
 } as const
 
 export type NewcomerPictureId = keyof typeof NEWCOMER_PICTURE_ALT

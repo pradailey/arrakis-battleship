@@ -45,7 +45,10 @@
 }
 
 .power-banner__note {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: clamp(0.75rem, 2.2vw, 0.95rem);
   font-weight: 600;
   letter-spacing: 0.06em;
