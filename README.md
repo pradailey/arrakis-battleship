@@ -10,6 +10,19 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 - Separate music and effects volume plus mute. Settings and difficulty are saved in your browser.
 - No backend. Static React + Vite + TypeScript (strict) with plain CSS.
 
+## How to Play
+
+The in-game **How to Play** button walks through these eight steps, with pictures drawn by the real board.
+
+1. **Choose your faction.** Press Start Match and pick the Fremen or House Harkonnen. The AI commands the other side.
+2. **Place your ships.** Drag a ship onto the grid to place it, drag it again to move it, and click it or press R to rotate it. Ships cannot sit on a boulder.
+3. **Press Start Battle.** It unlocks when every ship is on the board.
+4. **Fire at the enemy board.** A red X is a hit, a small ring is a miss, and a shot on a boulder is wasted.
+5. **Sink all enemy ships to win.** A ship sinks when every one of its cells is hit, and its wreck turns grey.
+6. **The sandworm.** Every 5 of your moves, a sandworm strikes the enemy board. You get a one-move warning: the board shakes and 3 cells pulse. It marks every empty cell in its path as a miss. Rocks and wrecks block the worm. Its line never covers a boulder or a wreck.
+7. **Your special weapon.** You earn a charge every 7 moves. You can store up to 2. Thumper Strike (Fremen) hits a 3x3 area. You cannot aim it where that area covers a boulder or a wreck. Lasgun Strike (Harkonnen) hits a 9x1 line in a row or column. The Lasgun passes over boulders.
+8. **Winning and losing.** You win when every enemy ship is sunk and lose when all of yours are. If a worm takes the last ship of both fleets at once, it is a draw.
+
 ## Placing your fleet
 
 - Select a ship, then drag it onto the grid or click a cell to place it.

@@ -19,9 +19,14 @@ const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
 describe('weapon bar copy', () => {
   it('How to Play describes the weapon bar and the charge rule', () => {
     const help = text(renderToStaticMarkup(createElement(HowToPlay, { onClose: noop })))
-    expect(help).toContain('Weapons and special attacks')
-    for (const line of WEAPON_RULES) expect(help).toContain(line)
+    expect(help).toContain('Your special weapon')
+    expect(help).toContain('Your weapon bar sits under your board.')
     expect(help).toContain('Press 1 or 2 to pick a weapon.')
+    expect(help).toContain(`You earn a charge every ${POWER_RECHARGE_MOVES} moves.`)
+    expect(help).toContain(`You can store up to ${POWER_MAX_CHARGES}.`)
+    expect(help).toContain('Firing a special uses one charge and takes your turn.')
+    expect(help).toContain('Specials never hurt your own fleet.')
+    expect(help).not.toMatch(/once per match|yours included|unlocks after/)
   })
 
   it('states the charge rule with the real interval and cap, and no friendly fire', () => {

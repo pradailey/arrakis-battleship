@@ -1,0 +1,314 @@
+/* ---------- How to Play: step-by-step modal ---------- */
+.modal.help {
+  width: min(100%, 640px);
+  height: min(780px, calc(100dvh - 2rem));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1.1rem 1.3rem 1rem;
+}
+
+.help .modal__title {
+  margin-bottom: 0.4rem;
+}
+
+.help__frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.6rem;
+}
+
+.help__count {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.help__bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 12%);
+  overflow: hidden;
+}
+
+.help__bar span {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+}
+
+.help .help__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help__dot {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--panel-border);
+  background: rgb(255 255 255 / 6%);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help__dot.is-done {
+  border-color: var(--amber);
+}
+
+.help__dot.is-current {
+  background: var(--amber);
+  border-color: var(--gold);
+  color: #2a1408;
+}
+
+.help__dot:focus-visible,
+.help__footer .btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help__steps {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding-right: 0.25rem;
+}
+
+.help .help__step-title {
+  margin: 0.2rem 0 0.6rem;
+  color: var(--gold);
+  font-size: 1.15rem;
+}
+
+.help__step-num {
+  color: var(--amber);
+}
+
+.help .help__lines,
+.help .help__step ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+
+.help h4 {
+  margin: 0.9rem 0 0.35rem;
+  color: var(--amber);
+  font-size: 0.95rem;
+}
+
+/* Pictures: real board pieces, frozen and out of the tab order. */
+.help-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.4rem;
+  align-items: end;
+  justify-content: center;
+  margin-bottom: 0.7rem;
+}
+
+.help-figure {
+  margin: 0 0 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.help-figures .help-figure {
+  margin: 0;
+}
+
+.help-figure__art {
+  max-width: 100%;
+}
+
+.help-figure__art > div {
+  pointer-events: none;
+}
+
+.help-figure__caption {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.help-demo__board {
+  --cell: 15px;
+}
+
+.help-demo__board .grid-wrap {
+  grid-template-columns: 1rem auto;
+  grid-template-rows: 1rem auto;
+  padding: 0.4rem;
+}
+
+.help-demo__board .grid-cols span,
+.help-demo__board .grid-rows span {
+  font-size: 0.6rem;
+}
+
+.help-figure .cell {
+  cursor: default;
+}
+
+.help-figure .marker,
+.help-figure .sunk-ship__art,
+.help-figure .sunk-ship__art .ship-art__marker,
+.help-legend .marker {
+  animation: none;
+}
+
+.help-factions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem 1.6rem;
+}
+
+.help-factions__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--theme-surface, rgb(255 255 255 / 5%));
+}
+
+.help-factions__name {
+  color: var(--theme-heading, var(--gold));
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.help-area .weapon-diagram {
+  height: auto;
+}
+
+.help-area--thumper .weapon-diagram {
+  width: 6rem;
+}
+
+.help-area--lasgun .weapon-diagram {
+  width: min(15rem, 70vw);
+}
+
+/* Legend: one real cell per marker. */
+.help .help-legend ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.help-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.help-legend__art {
+  flex: none;
+  width: 3.2rem;
+  display: flex;
+  justify-content: center;
+}
+
+.help-legend__icon {
+  --cell: 24px;
+  display: flex;
+}
+
+.help-legend__rock img {
+  width: 100%;
+  height: 100%;
+}
+
+.help-tips {
+  margin-top: 1rem;
+  padding: 0.5rem 0.9rem 0.7rem;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--amber);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 5%);
+}
+
+.help-tips h4 {
+  margin-top: 0.2rem;
+}
+
+.help__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.help .help__footer .btn {
+  margin-top: 0;
+}
+
+.help__close {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .help__step:not([hidden]) {
+    animation: help-step-in 0.22s ease-out;
+  }
+  .help__bar span {
+    transition: width 0.22s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help .cell--worm::after {
+    animation: none;
+  }
+}
+
+@keyframes help-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 480px) {
+  .modal.help {
+    padding: 0.9rem 0.8rem 0.8rem;
+  }
+  .help__dot {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+  .help-demo__board {
+    --cell: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .help .help__nav {
+    gap: 0.25rem;
+  }
+  .help__dot {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.8rem;
+  }
+}
