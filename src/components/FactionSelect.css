@@ -37,6 +37,11 @@
   --weapon-icon-cut: var(--theme-accent-strong, #5a1a0a);
 }
 
+.faction-weapon__icon .weapon__icon {
+  color: inherit;
+  --weapon-icon-cut: inherit;
+}
+
 .faction-weapon__text {
   display: flex;
   flex-direction: column;

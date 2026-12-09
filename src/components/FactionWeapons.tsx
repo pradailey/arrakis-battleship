@@ -3,7 +3,7 @@ import type { AreaDiagram } from './factionWeapons'
 import { factionWeaponCards } from './factionWeapons'
 import { WeaponIcon } from './WeaponBar'
 
-const CELL = 8
+const CELL = 9
 const GAP = 1
 
 /** A mini grid of the cells one shot strikes, with an empty ring around them. */
