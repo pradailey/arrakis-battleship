@@ -1,8 +1,8 @@
-# Arrakis Battleship
+# Dune Battleship
 
 Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against an AI. Your fleet is a Sandcrawler, a Carryall, two Spice Harvesters and an Ornithopter. Each team's 5th, 10th, 15th... move (shots and special attacks both count) calls a sandworm onto the board that team is attacking: it swallows a line of three cells clear of boulders and wrecks, hitting any ship segment in it and marking the empty sand as a miss. Worm sign (a tremor, a banner and the row or column in the log) comes one move before it strikes.
 
-**Play it live:** https://pradailey.github.io/arrakis-battleship/
+**Play it live:** https://pradailey.github.io/dune-battleship/
 
 - Two AI levels: Easy fires at random legal cells. Hard hunts on a checkerboard and finishes ships off once it finds them, and aims its special attack with a probability heatmap.
 - A weapon bar with each faction's normal weapon and a rechargeable special attack (one charge every 7 moves, up to 2 stored): the Fremen Thumper Strike (a 3×3 worm on the enemy board) or the Harkonnen Lasgun Strike (a 9-cell beam). Neither special has friendly fire.
@@ -84,8 +84,8 @@ The in-game **How to Play** button walks through these eight steps, with picture
 Requires Node 20 or newer.
 
 ```sh
-git clone https://github.com/pradailey/arrakis-battleship.git
-cd arrakis-battleship
+git clone https://github.com/pradailey/dune-battleship.git
+cd dune-battleship
 npm ci
 npm run dev        # http://localhost:5173
 ```

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" preserveAspectRatio="none" data-layout="#">
-  <!-- Arrakis Battleship boulder (single, #), original art drawn by scripts/draw-rocks.ts. -->
+  <!-- Dune Battleship boulder (single, #), original art drawn by scripts/draw-rocks.ts. -->
   <defs>
     <clipPath id="stone"><path d="M3.7 31L2.1 23.3L2.7 16.3L6 10.5L10.5 5.9L16.3 2.9L23.5 3.1L31.1 4.6L40 3.2L49 3.6L58 5.2L67 5.5L68.8 5.6L76 6.2L82.5 5.8L88.9 6.7L93.6 10.9L95.7 16.9L97.2 23.4L98.7 30.9L98.7 40L99.6 49L98.1 58L94.5 67L94.3 68.8L94.5 76.1L93.4 82.2L90.5 86.9L87.1 90.8L82.4 93.9L76.1 94.7L68.9 95L60 98.5L51 99.9L42 99.1L33 98.7L30.9 98.3L23.6 96.5L17 95.4L11.1 93.2L7.6 88.3L6.9 82.1L6.5 75.9L5.7 68.9L5.4 60L3.1 51L2.5 42L3.9 33Z"/></clipPath>
     <filter id="blur" x="-10" y="-10" width="120" height="120" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>

@@ -1,6 +1,6 @@
 # Bugs
 
-Every bug found in Round 1, Round 2, the Round 2 addendum, Round 4 and Round 5, merged from the agents' `bugs-inbox/` notes and B1's own testing. Commits link to `https://github.com/pradailey/arrakis-battleship/commit/<hash>`. Tests are in `src/**/*.test.ts` (Vitest) and `e2e/*.spec.ts` (Playwright).
+Every bug found in Round 1, Round 2, the Round 2 addendum, Round 4 and Round 5, merged from the agents' `bugs-inbox/` notes and B1's own testing. Commits link to `https://github.com/pradailey/dune-battleship/commit/<hash>`. Tests are in `src/**/*.test.ts` (Vitest) and `e2e/*.spec.ts` (Playwright).
 
 **Totals: 122 bugs.** Severity: 2 blockers, 20 major, 100 minor. Status: 120 fixed, 0 open, 2 wontfix. Two duplicates were merged (F1-8 into F10-1, F21-4 into B1-7).
 

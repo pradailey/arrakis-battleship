@@ -19,9 +19,9 @@ export function StartScreen({ settings, onSettings, onStart }: Props) {
   return (
     <div className="start">
       <main className="start__content">
-        <CarvedText as="h1" className="logo" aria-label="Arrakis Battleship">
+        <CarvedText as="h1" className="logo" aria-label="Dune Battleship">
           <CarvedLine className="logo__line logo__line--top" aria-hidden="true">
-            ARRAKIS
+            DUNE
           </CarvedLine>
           <CarvedLine className="logo__line logo__line--bottom" aria-hidden="true">
             BATTLESHIP

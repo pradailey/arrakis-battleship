@@ -8,7 +8,7 @@ type Props = HTMLAttributes<HTMLElement> & {
 }
 
 /**
- * Carved-stone lettering with the pulsing glow of the ARRAKIS BATTLESHIP logo. The font,
+ * Carved-stone lettering with the pulsing glow of the DUNE BATTLESHIP logo. The font,
  * fill and glow live in CSS variables (--carved-*) so every title shares one style.
  * Wrap each visual line in `<CarvedLine>`.
  */

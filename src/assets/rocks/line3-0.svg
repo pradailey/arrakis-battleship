@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100" width="300" height="100" preserveAspectRatio="none" data-layout="###">
-  <!-- Arrakis Battleship boulder (line3, ###), original art drawn by scripts/draw-rocks.ts. -->
+  <!-- Dune Battleship boulder (line3, ###), original art drawn by scripts/draw-rocks.ts. -->
   <defs>
     <clipPath id="stone"><path d="M-0.4 30.8L1.3 23.2L4.5 17L8.3 12.2L12.6 8.7L17.6 6.1L23.7 4.2L31 3.5L40 3.8L49 4.3L58 4.1L67 3.5L76 3.5L85 4.6L94 6.1L103 6.6L112 5.9L121 4.8L130 4.1L139 3.6L148 2.7L157 1.3L166 0.4L175 0.8L184 1.9L193 2.6L202 2.1L211 1.2L220 0.9L229 1.2L238 1.1L247 0.7L256 0.5L265 1.6L269 2.4L276.2 4.7L281.9 7.3L286.3 10.2L289.9 13.6L292.7 18.1L294.5 23.9L295 31.1L294.8 40L295.2 49L296.2 58L296.7 67L296.6 69L295.4 76.3L293 82L289.9 86.4L286.4 89.9L282 93L276.3 95.5L269 97L260 97.7L251 98.2L242 99.1L233 100.3L224 100.7L215 99.8L206 98.3L197 97.4L188 97.7L179 98.1L170 98L161 97.5L152 97.4L143 97.8L134 97.7L125 96.4L116 94.6L107 93.4L98 93.6L89 94.4L80 94.8L71 95L62 95.6L53 96.8L44 97.8L35 97.7L31 97.4L23.6 96L17.6 94L12.5 91.4L8.1 87.9L4.5 83L2 76.7L1.1 69.1L0.9 60L0.4 51L-0.5 42L-0.6 33Z"/></clipPath>
     <filter id="blur" x="-10" y="-10" width="320" height="120" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>

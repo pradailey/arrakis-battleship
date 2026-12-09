@@ -1,4 +1,4 @@
-# Arrakis Battleship: design notes
+# Dune Battleship: design notes
 
 ## Weapons and special attacks (F11, recharge rules F16)
 
