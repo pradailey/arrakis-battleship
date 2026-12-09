@@ -7,6 +7,8 @@ import type { FactionId } from '../game/faction'
 import { powerArea } from '../game/powers'
 import { BOARD_SIZE } from '../game/types'
 import type { LegendId } from '../content/helpCopy'
+import type { MultiplayerStats } from '../hooks/mpStatsStore'
+import type { RoomState } from '../mp/roomClient'
 import { factionCssVars } from '../theme'
 import { AreaDiagramSvg } from './FactionWeapons'
 import { areaDiagram } from './factionWeapons'
@@ -14,6 +16,7 @@ import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
 import type { HelpScene } from './helpScenes'
 import { sceneFaction, shipCells } from './helpScenes'
+import { LobbyScreen } from './LobbyScreen'
 import { ShipArt } from './ShipArt'
 import './FactionSelect.css'
 import './HowToPlay.css'
@@ -166,5 +169,56 @@ export function LegendIcon({ id, faction }: { id: LegendId; faction: FactionId }
     <Themed faction={faction} className="help-legend__icon">
       {body[id]}
     </Themed>
+  )
+}
+
+/** Valid sample room code drawn from ROOM_CODE_ALPHABET for the static lobby preview. */
+export const DEMO_LOBBY_CODE = 'K7M9PQ'
+
+const DEMO_LOBBY_ROOM: RoomState = {
+  stage: 'waiting',
+  roomCode: DEMO_LOBBY_CODE,
+  seat: 'host',
+  sessionToken: null,
+  expiresAt: null,
+  factions: { host: null, guest: null },
+  seed: null,
+  rocks: [],
+  ready: { host: false, guest: false },
+  fleetAccepted: false,
+  firstTurn: null,
+  connection: 'connected',
+  opponentConnected: false,
+  errorCode: null,
+  errorMessage: null,
+  announcement: null,
+  session: null,
+}
+
+const DEMO_MP_STATS: MultiplayerStats = {
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  shots: 0,
+  hits: 0,
+}
+
+const noop = () => {}
+
+/** The real lobby component in static demo mode, showing a room code ready to share. */
+export function LobbyPicture() {
+  return (
+    <div className="help-lobby">
+      <LobbyScreen
+        mode="create"
+        room={DEMO_LOBBY_ROOM}
+        mpStats={DEMO_MP_STATS}
+        onModeChange={noop}
+        onCreateMatch={noop}
+        onJoinMatch={noop}
+        onCancel={noop}
+        onBack={noop}
+      />
+    </div>
   )
 }

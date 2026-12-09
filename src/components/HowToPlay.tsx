@@ -16,7 +16,7 @@ import { HELP_TABS } from '../content/newcomerCopy'
 import type { FactionId } from '../game/faction'
 import { loadFaction } from '../hooks/factionStore'
 import { browserStorage } from '../hooks/settingsStore'
-import { AreaPicture, DemoBoard, FactionPicture, LegendIcon } from './HelpDemo'
+import { AreaPicture, DemoBoard, FactionPicture, LegendIcon, LobbyPicture } from './HelpDemo'
 import { HELP_SCENES, sceneFaction } from './helpScenes'
 import { Modal } from './Modal'
 import { NewcomerGuide } from './NewcomerGuide'
@@ -47,7 +47,9 @@ function Picture({
   return (
     <figure className={`help-figure help-figure--${id}`} data-picture={id}>
       <div className="help-figure__art" role="img" aria-label={PICTURE_ALT[id]}>
-        <div inert>{children}</div>
+        <div inert aria-hidden="true">
+          {children}
+        </div>
       </div>
       {caption && <figcaption className="help-figure__caption">{caption}</figcaption>}
     </figure>
@@ -72,6 +74,12 @@ function StepPictures({ id, faction }: { id: HelpStepId; faction: FactionId }) {
             <AreaPicture power="lasgun" />
           </Picture>
         </div>
+      )
+    case 'friends':
+      return (
+        <Picture id="friends">
+          <LobbyPicture />
+        </Picture>
       )
     default:
       return (
