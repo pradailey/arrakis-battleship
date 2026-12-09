@@ -144,6 +144,7 @@ describe('sunk reveal timing', () => {
       { type: 'shot', by: 'player', coord: { r: 9, c: 9 }, result: 'miss' },
       {
         type: 'worm-strike',
+        marks: [],
         by: 'player',
         target: 'ai',
         line,
@@ -163,6 +164,10 @@ describe('sunk reveal timing', () => {
     q = advanceQueue(q).state
     expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'surface' })
     expect(shown()).toEqual([])
+    // The worm sweeps its three cells, one step each; the wreck stays hidden throughout.
+    q = advanceQueue(advanceQueue(q).state).state
+    expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'surface', swept: 2 })
+    expect(shown()).toEqual([])
     const submerge = advanceQueue(q)
     q = submerge.state
     expect(q.active).toMatchObject({ kind: 'worm-strike', phase: 'submerge' })
@@ -179,6 +184,7 @@ describe('sunk reveal timing', () => {
     const wreck = boardWith([orni], cellsOf(orni))
     const harmless: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'ai',
       target: 'player',
       line,

@@ -1,6 +1,6 @@
 # Arrakis Battleship
 
-Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against an AI. Your fleet is a Sandcrawler, a Carryall, two Spice Harvesters and an Ornithopter. Each team's 5th, 10th, 15th... move (shots and special attacks both count) calls a sandworm onto the board that team is attacking: it swallows a line of three cells, hitting any ship segment in it and passing over boulders. Worm sign (a tremor, a banner and the row in the log) comes one move before it strikes.
+Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against an AI. Your fleet is a Sandcrawler, a Carryall, two Spice Harvesters and an Ornithopter. Each team's 5th, 10th, 15th... move (shots and special attacks both count) calls a sandworm onto the board that team is attacking: it swallows a line of three cells clear of boulders and wrecks, hitting any ship segment in it and marking the empty sand as a miss. Worm sign (a tremor, a banner and the row in the log) comes one move before it strikes.
 
 **Play it live:** https://pradailey.github.io/arrakis-battleship/
 
@@ -48,7 +48,7 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 - Your weapon bar sits under your board. The normal weapon (key 1) is always ready and is selected at the start of every turn. The Fremen fire the Maula Pistol, House Harkonnen the Harkonnen Artillery.
 - Your faction's special attack (key 2) earns one charge on every 7th move you make (moves 7, 14, 21 and so on). Shots and special attacks both count as moves, but the move that fires a special never earns a charge. You can store up to 2 charges; the button shows how many you hold and glows softly while one is ready.
 - Firing a special spends one charge and takes your turn. With no charge it is greyed out and its tooltip counts the moves to the next one. Picking a weapon is free: press Esc or pick the normal weapon again to stop aiming without using it.
-- Thumper Strike (Fremen): a thumper is planted and a worm erupts over the 3×3 area around it on the enemy board, cut off at the edge. It hits every enemy ship there and leaves boulders alone. The worm will not rise over a sunken ship: if the area touches a wreck you see “A sunken wreck blocks the worm”, unless every spot does, when the strike simply skips the wreck.
+- Thumper Strike (Fremen): a thumper is planted and a worm erupts over the 3×3 area around it on the enemy board, cut off at the edge. It hits every enemy ship there and marks the empty sand as a miss. The worm will not rise over a boulder or a sunken ship: if the area touches one you see “Rock blocks the worm” or “A sunken wreck blocks the worm”, unless every spot does, when the strike simply skips those cells.
 - Lasgun Strike (House Harkonnen): a beam sweeps 9 cells of a row or column through your target. Press R or the Row/Column button to switch. It passes over boulders.
 - Neither special ever damages your own fleet. Aim with the mouse or the arrow keys, then click or press Enter. On a touch screen, tap to aim, then tap Confirm. Cells already fired at are not hit again.
 - The AI earns and stores charges for its own faction's special under the same rules.

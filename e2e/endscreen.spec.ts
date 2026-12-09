@@ -80,7 +80,8 @@ test('winning shows the sunrise screen with stats, focus on the headline and an 
   page,
 }) => {
   await showBattleLog(page)
-  await start(page, 11)
+  // Seed 12: the hunt strategy wins (seed 11 lost once F21 worms began marking empty sand).
+  await start(page, 12)
   await playToEnd(page, 'hunt')
   const screen = page.getByRole('dialog')
   await expect(screen).toHaveAttribute('data-result', 'win')

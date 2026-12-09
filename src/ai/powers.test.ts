@@ -9,7 +9,9 @@ import {
   powerRecordErrors,
   replayMatches,
   thumperArea,
-  wreckBlocks,
+  thumperBlock,
+  thumperBlocked,
+  viewOf,
 } from '../game'
 import type { FactionId } from '../game/faction'
 import type { ScoredTarget } from './powers'
@@ -130,13 +132,26 @@ describe('power target choice', () => {
     view[5]![6] = 'sunk'
     const legal = legalPowerTargets(view, player, 'thumper')
     expect(legal.length).toBeGreaterThan(0)
-    for (const t of legal) expect(wreckBlocks('thumper', player, t)).toBe(false)
+    for (const t of legal) expect(thumperBlocked('thumper', player, t)).toBe(false)
     for (let seed = 0; seed < 50; seed++) {
       const t = randomPowerTarget(view, player, 'thumper', createRng(seed))
-      expect(t && wreckBlocks('thumper', player, t)).toBe(false)
+      expect(t && thumperBlocked('thumper', player, t)).toBe(false)
     }
     const move = chooseAiMove({ ...s, player }, 'ai', 'hard', createRng(1))
-    if (move.kind === 'power') expect(wreckBlocks('thumper', player, move.target)).toBe(false)
+    if (move.kind === 'power') expect(thumperBlocked('thumper', player, move.target)).toBe(false)
+  })
+
+  it('never aims a thumper over a rock while a clear centre exists', () => {
+    const s = setup('harkonnen', 10)
+    const player = { ...s.player, rocks: [{ r: 4, c: 4 }] }
+    const view = viewOf(player)
+    const legal = legalPowerTargets(view, player, 'thumper')
+    expect(legal.length).toBeGreaterThan(0)
+    for (const t of legal) expect(thumperBlock('thumper', player, t)).toBeNull()
+    for (let seed = 0; seed < 50; seed++) {
+      const t = randomPowerTarget(view, player, 'thumper', createRng(seed))
+      expect(t && thumperBlock('thumper', player, t)).toBeNull()
+    }
   })
 
   it('returns no target when every cell has been fired at', () => {

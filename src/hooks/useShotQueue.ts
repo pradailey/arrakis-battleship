@@ -5,6 +5,7 @@ import {
   advanceQueue,
   createShotQueue,
   durationForItem,
+  queueStepKey,
   enqueueEvents,
   isQueueBusy,
 } from '../game/shotQueue'
@@ -58,10 +59,9 @@ export function useShotQueue(onSound: (sound: QueueSound) => void) {
   const isBusy = useCallback(() => isQueueBusy(queueRef.current), [])
 
   const active = queue.active
-  const activeKey =
-    active === null ? null : 'phase' in active ? `${active.id}:${active.phase}` : `${active.id}`
+  const activeKey = queueStepKey(active)
 
-  // Keyed strictly on the active item's id and phase so unrelated re-renders never reset the timer.
+  // Keyed strictly on the active item's id, phase and sweep step so unrelated re-renders never reset the timer.
   useEffect(() => {
     if (activeKey === null) return
     const current = queueRef.current.active

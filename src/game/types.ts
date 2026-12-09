@@ -26,8 +26,14 @@ export type BoardView = readonly (readonly CellView[])[]
 /** 'rock': the shot struck a boulder and was wasted. Counts as a miss in stats. */
 export type ShotResult = 'miss' | 'hit' | 'sunk' | 'rock'
 /**
- * 'power-locked': the team has no special charge. 'wreck-blocked': the Thumper's area touches a
- * sunken wreck while a clear centre exists.
+ * 'power-locked': the team has no special charge. 'rock-blocked' / 'wreck-blocked': the Thumper's
+ * area touches a rock / a sunken wreck while a centre clear of both exists.
  */
 export type InvalidReason =
-  'out-of-bounds' | 'repeat' | 'not-your-turn' | 'game-over' | 'power-locked' | 'wreck-blocked'
+  | 'out-of-bounds'
+  | 'repeat'
+  | 'not-your-turn'
+  | 'game-over'
+  | 'power-locked'
+  | 'wreck-blocked'
+  | 'rock-blocked'

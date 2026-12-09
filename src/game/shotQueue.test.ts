@@ -4,6 +4,7 @@ import {
   advanceQueue,
   createShotQueue,
   durationForItem,
+  queueStepKey,
   enqueueEvents,
   FLIGHT_MS,
   impactForResult,
@@ -129,6 +130,7 @@ describe('shotQueue', () => {
       shot('ai', 1, 1, 'sunk'),
       {
         type: 'worm-strike',
+        marks: [],
         by: 'player',
         target: 'ai',
         line: [
@@ -163,16 +165,22 @@ describe('shotQueue', () => {
       'shot:impact:ship',
       'shot:sinking:ship',
       'worm:approach',
+      // One surface step per line cell, as the worm sweeps them.
+      'worm:surface',
+      'worm:surface',
       'worm:surface',
       'worm:submerge',
       'game-over',
     ])
+    // The sweep plays no sound per cell: only the worm's own approach and attack.
     expect(sounds).toEqual([
       'launch',
       'sinkExplosion',
       'sink',
       'wormApproach',
       'wormAttack',
+      null,
+      null,
       null,
       'lose',
     ])
@@ -213,6 +221,15 @@ describe('shotQueue', () => {
 })
 
 /** Plays the queue to idle on a fake clock, the way useShotQueue does, and logs every sound. */
+/** Advances `q` until its active worm strike reaches `phase`. */
+function toPhase(q: ShotQueueState, phase: string): ShotQueueState {
+  let next = q
+  while (next.active && !(next.active.kind === 'worm-strike' && next.active.phase === phase)) {
+    next = advanceQueue(next).state
+  }
+  return next
+}
+
 function playOut(events: readonly GameEvent[], reducedMotion = false) {
   const log: { at: number; sound: QueueSound }[] = []
   let clock = 0
@@ -319,6 +336,7 @@ describe('worm in the queue', () => {
   const warning: GameEvent = { type: 'worm-warning', by: 'ai', target: 'player', line }
   const strike = (sinks: boolean): GameEvent => ({
     type: 'worm-strike',
+    marks: [],
     by: 'ai',
     target: 'player',
     line,
@@ -352,8 +370,14 @@ describe('worm in the queue', () => {
     expect(quiet.endedAt).toBe(WORM_APPROACH_MS + WORM_SURFACE_MS + WORM_SUBMERGE_MS)
 
     let q = enqueueEvents(createShotQueue(), [strike(false)]).state
-    for (const phase of ['approach', 'surface', 'submerge']) {
-      expect(q.active).toMatchObject({ kind: 'worm-strike', phase })
+    for (const [phase, swept] of [
+      ['approach', 0],
+      ['surface', 0],
+      ['surface', 1],
+      ['surface', 2],
+      ['submerge', 3],
+    ] as const) {
+      expect(q.active).toMatchObject({ kind: 'worm-strike', phase, swept })
       expect(isInputLocked(q, 'player-turn')).toBe(true)
       q = advanceQueue(q).state
     }
@@ -371,8 +395,25 @@ describe('worm in the queue', () => {
     expect(wormAnimationMs(submerge, true)).toBe(REDUCED_WORM_PHASE_MS)
     const quiet = enqueueEvents(createShotQueue(), [strike(false)]).state.active!
     expect(wormAnimationMs(quiet, false)).toBe(WORM_APPROACH_MS)
+    // The surface phase runs as one queue step per cell, but the worm animates across all of them.
+    const surface = advanceQueue(enqueueEvents(createShotQueue(), [strike(false)]).state).state
+      .active!
+    expect(durationForItem(surface, false)).toBeLessThan(WORM_SURFACE_MS)
+    expect(wormAnimationMs(surface, false)).toBe(WORM_SURFACE_MS)
     const sign = enqueueEvents(createShotQueue(), [warning]).state.active!
     expect(wormAnimationMs(sign, false)).toBe(WORM_WARNING_MS)
+  })
+
+  it('gives every sweep step its own timer key, so the hook re-arms its timer per cell', () => {
+    let q = enqueueEvents(createShotQueue(), [strike(false)]).state
+    const keys: (string | null)[] = []
+    while (q.active) {
+      keys.push(queueStepKey(q.active))
+      q = advanceQueue(q).state
+    }
+    expect(keys).toHaveLength(5)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(queueStepKey(null)).toBeNull()
   })
 
   it('times the full animation, and a much shorter flash-and-ripple under reduced motion', () => {
@@ -397,9 +438,45 @@ describe('worm in the queue', () => {
     expect(hidden()).toBe(true)
     q = advanceQueue(q).state
     expect(hidden()).toBe(true)
+    q = toPhase(q, 'submerge')
+    expect(hidden()).toBe(false)
+  })
+
+  it('reveals each hit and each marked empty cell as the worm sweeps past it, one per step', () => {
+    const marked: GameEvent = {
+      ...(strike(false) as Extract<GameEvent, { type: 'worm-strike' }>),
+      marks: [{ r: 4, c: 2 }],
+    }
+    let q = enqueueEvents(createShotQueue(), [marked]).state
+    const pending = () => line.map((cell) => isWormHitPending(q, 'player', cell))
+    expect(q.active).toMatchObject({ phase: 'approach' })
+    expect(pending()).toEqual([true, true, true])
+    q = advanceQueue(q).state
+    expect(q.active).toMatchObject({ phase: 'surface', swept: 0 })
+    expect(pending()).toEqual([true, true, true])
+    q = advanceQueue(q).state
+    expect(pending()).toEqual([false, true, true])
+    q = advanceQueue(q).state
+    expect(pending()).toEqual([false, false, true])
     q = advanceQueue(q).state
     expect(q.active).toMatchObject({ phase: 'submerge' })
-    expect(hidden()).toBe(false)
+    expect(pending()).toEqual([false, false, false])
+  })
+
+  it('splits the surface phase over the line cells without changing its length', () => {
+    const marked: GameEvent = {
+      ...(strike(false) as Extract<GameEvent, { type: 'worm-strike' }>),
+      marks: [{ r: 4, c: 2 }],
+    }
+    for (const reduced of [false, true]) {
+      let q = advanceQueue(enqueueEvents(createShotQueue(), [marked]).state).state
+      let total = 0
+      while (q.active?.kind === 'worm-strike' && q.active.phase === 'surface') {
+        total += durationForItem(q.active, reduced)
+        q = advanceQueue(q).state
+      }
+      expect(total).toBe(reduced ? REDUCED_WORM_PHASE_MS : WORM_SURFACE_MS)
+    }
   })
 
   it('draws worm sign on the right board from when its banner plays until the worm sweeps it', () => {
@@ -416,8 +493,7 @@ describe('worm in the queue', () => {
     // The strike clears the sign from the game state at once, but the ring stays until the sweep.
     q = enqueueEvents(q, [strike(false)]).state
     expect(shownWormSign(q, null, 'player')).toEqual(line)
-    q = advanceQueue(advanceQueue(q).state).state
-    expect(q.active).toMatchObject({ phase: 'submerge' })
+    q = toPhase(q, 'submerge')
     expect(shownWormSign(q, null, 'player')).toBeNull()
   })
 
@@ -429,6 +505,7 @@ describe('worm in the queue', () => {
     ]
     const turned: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'ai',
       target: 'player',
       line: newLine,
@@ -587,6 +664,7 @@ describe('sink effects for every cause', () => {
   it('a worm strike carries every ship it sinks', () => {
     const strike: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'player',
       target: 'ai',
       line: [{ r: 0, c: 0 }],

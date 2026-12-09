@@ -1,4 +1,4 @@
-import { wormCancelLine, wormSkipLine, wormTurnLine } from '../content/battleCopy'
+import { wormCancelLine, wormSkipLine, wormSweepLine, wormTurnLine } from '../content/battleCopy'
 import type { GameEvent } from './game'
 import { NORMAL_WEAPONS } from './powers'
 import type { Coord } from './types'
@@ -29,14 +29,18 @@ export function describeEvent(event: GameEvent): string {
       return `Worm sign near row ${wormRow(event.line)} on ${dunes}: it strikes after ${when}.`
     }
     case 'worm-strike': {
-      const fleet = event.target === 'player' ? 'your fleet' : 'the enemy fleet'
+      const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
       const sunk = event.sunk.map(
         (s) => `${s.side === 'player' ? 'Your' : 'Enemy'} ${s.ship.name} is ${SUNK_TEXT}`,
       )
-      const hits = event.hits.length
-      const tally = hits === 0 ? 'no cells hit' : `${hits} cell${hits === 1 ? '' : 's'} hit`
       const turned = event.warned ? [wormTurnLine(wormRow(event.warned), wormRow(event.line))] : []
-      return [...turned, `The worm strikes ${fleet}: ${tally}.`, ...sunk].join(' ')
+      const swept = wormSweepLine(
+        wormLineName(event.line),
+        dunes,
+        event.hits.length,
+        event.marks.length,
+      )
+      return [...turned, swept, ...sunk].join(' ')
     }
     case 'worm-skip': {
       const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
@@ -49,6 +53,13 @@ export function describeEvent(event: GameEvent): string {
       if (event.winner === 'ai') return 'Defeat. Your fleet is lost to the desert.'
       return 'The worm takes everyone. No one rules the dunes today.'
   }
+}
+
+/** `row 4` for a horizontal worm line, `column B` for a vertical one. */
+function wormLineName(line: readonly Coord[]): string {
+  const first = line[0] ?? { r: 0, c: 0 }
+  const vertical = line.length > 1 && line[1]!.c === first.c
+  return vertical ? `column ${coordLabel(first).charAt(0)}` : `row ${first.r + 1}`
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

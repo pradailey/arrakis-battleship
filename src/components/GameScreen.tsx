@@ -13,8 +13,8 @@ import {
   powerArea,
   powerOf,
   POWERS,
-  WRECK_BLOCKED_TEXT,
-  wreckBlocks,
+  thumperBlock,
+  thumperBlockText,
   shipAt,
 } from '../game'
 import type { FactionId } from '../game/faction'
@@ -62,13 +62,13 @@ const keyOf = ({ r, c }: Coord) => `${r},${c}`
 const shipClass = (ship: PlacedShip) => `ship--${ship.id.replace(/-[ab]$/, '')}`
 
 /**
- * The special's preview over a cell: its area and name, and whether a sunken wreck blocks it.
+ * The special's preview over a cell: its area and name, and what blocks it (a rock or a wreck).
  * Null when no special is being aimed.
  */
 type Aim = {
   readonly area: ReadonlySet<string>
   readonly name: string
-  readonly blocked?: boolean
+  readonly blocked?: string | null
 } | null
 
 function cellInfo(
@@ -116,7 +116,7 @@ function cellInfo(
   if (!own && !struck) classes.push('cell--target')
   if (aim?.area.has(keyOf(coord))) {
     classes.push(aim.blocked ? 'cell--aim cell--aim-blocked' : 'cell--aim')
-    state += aim.blocked ? `, ${WRECK_BLOCKED_TEXT}` : `, in the ${aim.name} area`
+    state += aim.blocked ? `, ${aim.blocked}` : `, in the ${aim.name} area`
   }
   return {
     className: classes.join(' '),
@@ -247,10 +247,12 @@ export function GameScreen(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [aimAt?.r, aimAt?.c, power, orientation],
   )
-  const aimBlocked = aimAt !== null && wreckBlocks(power, state.ai, targetAt(aimAt))
+  const aimBlock = aimAt === null ? null : thumperBlock(power, state.ai, targetAt(aimAt))
+  const aimBlockText = aimBlock === null ? null : thumperBlockText(aimBlock)
+  const aimBlocked = aimBlockText !== null
   // Specials only ever strike the enemy dunes, so only that board shows the preview.
   const enemyAim: Aim = special
-    ? { area: aimArea ?? new Set(), name: powerName, blocked: aimBlocked }
+    ? { area: aimArea ?? new Set(), name: powerName, blocked: aimBlockText }
     : null
 
   const selectWeapon = (slot: WeaponSlot) => {
@@ -429,7 +431,7 @@ export function GameScreen(props: Props) {
               disabled={!canFire}
               orientation={orientation}
               confirmLabel={armedAt && !aimBlocked ? `Confirm at ${coordLabel(armedAt)}` : null}
-              aimHint={aimBlocked ? WRECK_BLOCKED_TEXT : null}
+              aimHint={aimBlockText}
               onSelect={selectWeapon}
               onRotate={() => setOrientation((o) => (o === 'h' ? 'v' : 'h'))}
               onConfirm={() => armedAt && confirmPower(armedAt)}

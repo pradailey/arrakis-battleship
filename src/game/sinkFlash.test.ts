@@ -85,6 +85,7 @@ describe('when the sink flash shows', () => {
   it('a worm strike that sinks two ships flashes both, in order, on the struck board', () => {
     const strike: GameEvent = {
       type: 'worm-strike',
+      marks: [],
       by: 'ai',
       target: 'player',
       line: [{ r: 2, c: 0 }],

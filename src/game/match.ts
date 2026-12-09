@@ -16,6 +16,8 @@ export type MatchEvent =
       target: Side
       line: readonly Coord[]
       hits: readonly { side: Side; coord: Coord }[]
+      /** Empty sand the worm marked as a miss on the `target` board. Nobody's shots. */
+      marks: readonly Coord[]
       /** The warned line, when a ship sank on it before the strike and the worm turned to `line`. */
       warned?: readonly Coord[]
     }
@@ -51,11 +53,26 @@ export type MatchRecord = {
   readonly events: readonly MatchEvent[]
 }
 
+/**
+ * What the worm strikes team `by` earned did to the board it attacks: ship cells hit and empty
+ * cells marked. Worm hits are not the team's own hits; shotTally leaves them out.
+ */
+export function wormTally(record: MatchRecord, by: Side): { hits: number; marks: number } {
+  const tally = { hits: 0, marks: 0 }
+  for (const e of record.events) {
+    if (e.type !== 'worm-strike' || e.by !== by) continue
+    tally.hits += e.hits.length
+    tally.marks += e.marks.length
+  }
+  return tally
+}
+
 export type ShotTally = { shots: number; hits: number; misses: number; rocks: number }
 
 /**
  * Shot counts for one side. A shot at a rock is wasted and counts as a miss. Every new cell a
  * special attack fires on counts as one shot; the cells it skips (rocks, already fired) do not.
+ * Worm strikes are nobody's shots: their hits and marked misses never count here.
  */
 export function shotTally(record: MatchRecord, by: Side): ShotTally {
   const tally: ShotTally = { shots: 0, hits: 0, misses: 0, rocks: 0 }
