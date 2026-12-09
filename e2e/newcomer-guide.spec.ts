@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { openPlayVsAi, startBattle } from './helpers.ts'
 
 const SECTION_IDS = [
   'overview',
@@ -128,7 +128,7 @@ test('Quick Guide is reachable from start screen, faction select, and in-game he
   await expect(modal).toHaveCount(0)
 
   // 2. Faction select screen
-  await page.getByRole('button', { name: 'Start Match' }).click()
+  await openPlayVsAi(page)
   await expect(page.getByRole('heading', { name: 'Choose your faction' })).toBeVisible()
   const factionHelp = page.getByRole('button', { name: 'How to Play' })
   await expect(factionHelp).toBeVisible()
