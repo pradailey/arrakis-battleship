@@ -269,6 +269,13 @@ function sweepStepMs(
   return item.swept < steps - 1 ? step : total - step * (steps - 1)
 }
 
+/** Changes whenever the active item needs a fresh timer: a new item, phase or worm sweep step. */
+export function queueStepKey(item: ShotQueueItem | null): string | null {
+  if (item === null) return null
+  if (item.kind === 'worm-strike') return `${item.id}:${item.phase}:${item.swept}`
+  return 'phase' in item ? `${item.id}:${item.phase}` : `${item.id}`
+}
+
 export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): number {
   switch (item.kind) {
     case 'shot':

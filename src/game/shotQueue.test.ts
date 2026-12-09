@@ -4,6 +4,7 @@ import {
   advanceQueue,
   createShotQueue,
   durationForItem,
+  queueStepKey,
   enqueueEvents,
   FLIGHT_MS,
   impactForResult,
@@ -396,6 +397,18 @@ describe('worm in the queue', () => {
     expect(wormAnimationMs(quiet, false)).toBe(WORM_APPROACH_MS)
     const sign = enqueueEvents(createShotQueue(), [warning]).state.active!
     expect(wormAnimationMs(sign, false)).toBe(WORM_WARNING_MS)
+  })
+
+  it('gives every sweep step its own timer key, so the hook re-arms its timer per cell', () => {
+    let q = enqueueEvents(createShotQueue(), [strike(false)]).state
+    const keys: (string | null)[] = []
+    while (q.active) {
+      keys.push(queueStepKey(q.active))
+      q = advanceQueue(q).state
+    }
+    expect(keys).toHaveLength(5)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(queueStepKey(null)).toBeNull()
   })
 
   it('times the full animation, and a much shorter flash-and-ripple under reduced motion', () => {
