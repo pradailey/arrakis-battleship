@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameEvent } from '../game'
-import type { QueueSound, ShotQueueState } from '../game/shotQueue'
+import type { QueueSound, ShotQueueState, SpecialReadyNotice } from '../game/shotQueue'
 import {
   advanceQueue,
   createShotQueue,
@@ -49,12 +49,15 @@ export function useShotQueue(onSound: (sound: QueueSound) => void) {
     reducedMotionRef.current = reducedMotion
   }, [reducedMotion])
 
-  const enqueue = useCallback((events: readonly GameEvent[]) => {
-    const step = enqueueEvents(queueRef.current, events)
-    queueRef.current = step.state
-    setQueue(step.state)
-    if (step.sound) onSoundRef.current(step.sound)
-  }, [])
+  const enqueue = useCallback(
+    (events: readonly GameEvent[], notice?: SpecialReadyNotice | null) => {
+      const step = enqueueEvents(queueRef.current, events, notice)
+      queueRef.current = step.state
+      setQueue(step.state)
+      if (step.sound) onSoundRef.current(step.sound)
+    },
+    [],
+  )
 
   const isBusy = useCallback(() => isQueueBusy(queueRef.current), [])
 

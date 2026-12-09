@@ -1,6 +1,7 @@
-import type { GameEvent, Phase, Winner } from './game'
+import type { GameEvent, GameState, Phase, Winner } from './game'
+import { powerOf } from './game'
 import type { NormalWeaponId, PowerId } from './powers'
-import { POWERS } from './powers'
+import { chargeEarned, POWER_MAX_CHARGES, POWERS } from './powers'
 import type { Coord, PlacedShip, ShotResult, Side } from './types'
 import { sameCoord } from './board'
 
@@ -42,6 +43,7 @@ export type QueueSound =
   | 'lasgunCharge'
   | 'lasgunSweep'
   | 'lasgunSizzle'
+  | 'powerUnlocked'
   | 'hit'
   | 'miss'
   | 'rock'
@@ -55,6 +57,14 @@ export type QueueSound =
 
 /** A ship an animation sinks, on the board it sits on. */
 export type SunkShip = { readonly side: Side; readonly id: string; readonly name: string }
+
+/** Notice shown when the local player earns a special weapon charge (or hits the cap). */
+export type SpecialReadyNotice = {
+  readonly power: PowerId
+  readonly charges: number
+  /** True when the player already held POWER_MAX_CHARGES and the new charge was lost. */
+  readonly full: boolean
+}
 
 export type ShotQueueItem =
   | {
@@ -127,6 +137,13 @@ export type ShotQueueItem =
       readonly warned: readonly Coord[] | null
     }
   | {
+      readonly kind: 'special-ready'
+      readonly id: number
+      readonly power: PowerId
+      readonly charges: number
+      readonly full: boolean
+    }
+  | {
       readonly kind: 'game-over'
       readonly id: number
       readonly winner: Winner
@@ -157,6 +174,8 @@ export const REDUCED_POWER_PHASE_MS = 250
 export const IMPACT_MS = 220
 /** Worm sign: the banner and tremor. */
 export const WORM_WARNING_MS = 1000
+/** Special-ready / charges-full banner duration (~2 seconds). */
+export const SPECIAL_READY_MS = 2000
 export const WORM_APPROACH_MS = 900
 export const WORM_SURFACE_MS = 1100
 export const WORM_SUBMERGE_MS = 500
@@ -174,6 +193,7 @@ export const SINKING_MS = 650
 export const REDUCED_FLIGHT_MS = 90
 export const REDUCED_IMPACT_MS = 140
 export const REDUCED_WORM_MS = 220
+export const REDUCED_SPECIAL_READY_MS = 500
 /** Reduced motion: a flash and one ripple ring per phase, with no shake or sweep. */
 export const REDUCED_WORM_PHASE_MS = 250
 export const REDUCED_GAME_OVER_MS = 140
@@ -289,6 +309,8 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
     case 'worm-warning':
     case 'worm-skip':
       return reducedMotion ? REDUCED_WORM_MS : WORM_WARNING_MS
+    case 'special-ready':
+      return reducedMotion ? REDUCED_SPECIAL_READY_MS : SPECIAL_READY_MS
     case 'worm-strike':
       if (item.phase === 'sinking') return reducedMotion ? REDUCED_SINKING_MS : SINKING_MS
       // The sinking sound waits for the sink explosion, as after a sinking shot.
@@ -360,6 +382,8 @@ function startSoundFor(item: ShotQueueItem): QueueSound | null {
       return 'wormApproach'
     case 'worm-skip':
       return null
+    case 'special-ready':
+      return 'powerUnlocked'
     case 'game-over':
       return item.winner === 'player' ? 'win' : 'lose'
   }
@@ -428,14 +452,42 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
 }
 
 /**
- * Enqueues resolved game events in FIFO order.
- * If the queue is idle, activates the first item immediately and returns its start sound.
- * If an item is already active, appends everything to `pending` so shots never overlap.
+ * Builds the local player's special-ready notice for a completed move, or null if the move did not
+ * earn a charge, ended the match, or was made by the opponent.
  */
-export function enqueueEvents(queue: ShotQueueState, events: readonly GameEvent[]): QueueStep {
-  if (events.length === 0) return { state: queue, sound: null }
+export function specialReadyForMove(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+): SpecialReadyNotice | null {
+  if (after.phase === 'over') return null
+  if (!events.some((e) => e.type === 'shot' && e.by === 'player')) return null
+  if (after.moves.player === before.moves.player) return null
+  if (!chargeEarned(after.moves.player)) return null
+  return {
+    power: powerOf(after, 'player'),
+    charges: after.charges.player,
+    full: before.charges.player >= POWER_MAX_CHARGES,
+  }
+}
+
+/**
+ * Enqueues resolved game events in FIFO order, followed by an optional special-ready notice
+ * (so a worm-warning banner in the same move always plays before the special-ready banner).
+ * If the queue is idle, activates the first item immediately and returns its start sound.
+ * If an item is already active, appends everything to `pending` so animations never overlap.
+ */
+export function enqueueEvents(
+  queue: ShotQueueState,
+  events: readonly GameEvent[],
+  notice: SpecialReadyNotice | null = null,
+): QueueStep {
+  if (events.length === 0 && !notice) return { state: queue, sound: null }
   let nextId = queue.nextId
-  const incoming = events.map((ev) => toQueueItem(ev, nextId++))
+  const incoming: ShotQueueItem[] = events.map((ev) => toQueueItem(ev, nextId++))
+  if (notice) {
+    incoming.push({ kind: 'special-ready', id: nextId++, ...notice })
+  }
   if (queue.active === null) {
     const [first, ...rest] = incoming
     return {
@@ -617,6 +669,8 @@ export function turnLabel(
   if (active?.kind === 'worm-warning') return 'Worm sign!'
   if (active?.kind === 'worm-strike') return 'The worm rises…'
   if (active?.kind === 'worm-skip') return 'The worm finds nothing…'
+  if (active?.kind === 'special-ready')
+    return active.full ? 'Charges full.' : 'Special weapon ready!'
   if (active?.kind === 'shot' && active.phase === 'flight') {
     return active.by === 'player' ? 'Shot in flight…' : 'Incoming fire…'
   }

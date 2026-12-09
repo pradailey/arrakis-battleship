@@ -1,7 +1,9 @@
+import type { PowerId } from '../game/powers'
 import {
   LASGUN_LENGTH,
   POWER_MAX_CHARGES,
   POWER_RECHARGE_MOVES,
+  POWERS,
   ROCK_BLOCKED_TEXT,
   WRECK_BLOCKED_TEXT,
 } from '../game/powers'
@@ -43,3 +45,22 @@ export const wormCancelLine = (dunes: string, line: string): string =>
 /** A ship sank on the warned line before the strike, so the worm turns to a clear line. */
 export const wormTurnLine = (warnedLine: string, line: string): string =>
   `A wreck now lies under the worm sign near ${warnedLine}, so the worm turns away and rises near ${line}.`
+
+export const SPECIAL_READY_HEADING = 'SPECIAL WEAPON READY'
+export const SPECIAL_FULL_HEADING = 'CHARGES FULL'
+
+/** Banner copy and ARIA live announcement when the local player earns a special weapon charge. */
+export function specialReadyCopy(
+  power: PowerId,
+  charges: number,
+  full: boolean,
+): { heading: string; detail: string; announcement: string } {
+  const name = POWERS[power].name
+  const count = `${charges}/${POWER_MAX_CHARGES} charges`
+  const heading = full ? SPECIAL_FULL_HEADING : SPECIAL_READY_HEADING
+  const detail = `${name} · ${count}`
+  const announcement = full
+    ? `${name} charges full (${count}).`
+    : `Special weapon ready: ${name} (${count}).`
+  return { heading, detail, announcement }
+}
