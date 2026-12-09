@@ -12,7 +12,7 @@ Classic 10×10 Battleship on the dunes of Arrakis, played in the browser against
 
 ## How to Play
 
-The in-game **How to Play** button walks through these eight steps, with pictures drawn by the real board.
+The in-game **How to Play** button walks through these nine steps, with pictures drawn by the real board and lobby.
 
 1. **Choose your faction.** Press Start Match and pick the Fremen or House Harkonnen. The AI commands the other side.
 2. **Place your ships.** Drag a ship onto the grid to place it, drag it again to move it, and click it or press R to rotate it. Ships cannot sit on a boulder.
@@ -22,6 +22,7 @@ The in-game **How to Play** button walks through these eight steps, with picture
 6. **The sandworm.** Every 5 of your moves, a sandworm strikes the enemy board. You get a one-move warning: the board shakes and 3 cells pulse. It marks every empty cell in its path as a miss. Rocks and wrecks block the worm. Its line never covers a boulder or a wreck.
 7. **Your special weapon.** You earn a charge every 7 moves. You can store up to 2. Thumper Strike (Fremen) hits a 3x3 area. You cannot aim it where that area covers a boulder or a wreck. Lasgun Strike (Harkonnen) hits a 9x1 line in a row or column. The Lasgun passes over boulders.
 8. **Winning and losing.** You win when every enemy ship is sunk and lose when all of yours are. If a worm takes the last ship of both fleets at once, it is a draw.
+9. **Playing a friend.** Press Start Match, then Play a Friend. Create Match opens a private room with a 5–6 character code and a share link; your friend opens the link or picks Join Match. The host picks a faction first, both place their fleets, and the server picks who fires first. Idle turns skip after 2 minutes (3 skips in a row forfeits), with 60 seconds to reconnect.
 
 ### New to Dune? Quick Guide
 

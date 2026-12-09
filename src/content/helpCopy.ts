@@ -6,6 +6,13 @@ import {
   THUMPER_RADIUS,
 } from '../game/powers'
 import { WORM_INTERVAL, WORM_LENGTH } from '../game/worm'
+import {
+  MAX_CONSECUTIVE_SKIPS,
+  RECONNECT_GRACE_MS,
+  ROOM_CODE_MAX_LENGTH,
+  ROOM_CODE_MIN_LENGTH,
+  TURN_TIMEOUT_MS,
+} from '../shared/protocol'
 import { BOULDER_RULES, HELP_PLACEMENT } from './placementCopy'
 
 /**
@@ -13,7 +20,7 @@ import { BOULDER_RULES, HELP_PLACEMENT } from './placementCopy'
  * help text cannot drift from the rules.
  */
 export type HelpStepId =
-  'faction' | 'place' | 'start' | 'fire' | 'sink' | 'worm' | 'special' | 'result'
+  'faction' | 'place' | 'start' | 'fire' | 'sink' | 'worm' | 'special' | 'result' | 'friends'
 
 export type HelpStep = {
   readonly id: HelpStepId
@@ -26,6 +33,8 @@ const THUMPER_SIDE = 2 * THUMPER_RADIUS + 1
 /** Area sizes as "columns x rows", the same form the faction cards use. */
 export const THUMPER_AREA = `${THUMPER_SIDE}x${THUMPER_SIDE}`
 export const LASGUN_AREA = `${LASGUN_LENGTH}x1`
+export const TURN_TIMEOUT_MINUTES = Math.round(TURN_TIMEOUT_MS / 60_000)
+export const RECONNECT_GRACE_SECONDS = Math.round(RECONNECT_GRACE_MS / 1000)
 
 const fleetList = (() => {
   const names = FLEET.map((s) => `${s.name} (${s.size})`)
@@ -126,6 +135,18 @@ export const HELP_STEPS: readonly HelpStep[] = [
       'Then press Play again or Main menu.',
     ],
   },
+  {
+    id: 'friends',
+    title: 'Playing a friend',
+    lines: [
+      'Press Start Match, then Play a Friend.',
+      `Create Match opens a private room with a ${ROOM_CODE_MIN_LENGTH}–${ROOM_CODE_MAX_LENGTH} character code and a share link.`,
+      'Your friend opens the link, or picks Join Match and enters the code.',
+      'The host picks a faction first. Both players place their fleets, and the server picks who fires first.',
+      'The battle uses the same rules as playing the AI.',
+      `An idle turn skips after ${TURN_TIMEOUT_MINUTES} minutes (${MAX_CONSECUTIVE_SKIPS} skips in a row forfeits), and you have ${RECONNECT_GRACE_SECONDS} seconds to reconnect if you drop.`,
+    ],
+  },
 ]
 
 /** The boulder lines, shown under the firing step. */
@@ -166,6 +187,8 @@ export const PICTURE_ALT = {
   thumper: `A ${THUMPER_AREA} mini grid: the Thumper Strike area.`,
   lasgun: `A ${LASGUN_AREA} mini grid: the Lasgun Strike line.`,
   result: 'The enemy board with every ship sunk.',
+  friends:
+    'The Play a Friend lobby showing a room code, Copy Code and Copy Link buttons, and Waiting for opponent.',
 } as const
 
 export type PictureId = keyof typeof PICTURE_ALT
