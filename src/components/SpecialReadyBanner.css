@@ -86,9 +86,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .special-ready-banner {
-    animation-name: special-ready-fade;
-    animation-timing-function: linear;
+  .special-ready-layer .special-ready-banner {
+    animation: special-ready-fade var(--special-ready-ms, 500ms) linear both !important;
   }
 }
 
