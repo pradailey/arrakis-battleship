@@ -53,10 +53,11 @@ describe('worker routing', () => {
     expect(route('/admin')).toEqual({ kind: 'not-found' })
   })
 
-  it('answers a health check without touching a room', async () => {
+  it('answers a health check with CORS header without touching a room', async () => {
     const { rooms, seen } = fakeRooms(() => 200)
     const res = await handleRequest(new Request('https://mp.example/health'), rooms, DEFAULT_CONFIG)
     expect(res.status).toBe(200)
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
     expect(await res.json()).toEqual({ ok: true, protocolVersion: 1 })
     expect(seen).toHaveLength(0)
   })
