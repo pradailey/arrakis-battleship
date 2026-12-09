@@ -32,6 +32,6 @@
 - Found by: F21, `npm run e2e` (one run of 131).
 - Symptom: e2e/projectiles.spec.ts "the last-shot outline waits for the impact, the banner tracks the flight, and debris is light" timed out clicking the first boulder.
 - Root cause: the test loads `./` with no `?seed=`, fires at the first enemy cell (A1), then clicks the first boulder for the debris check. When the random rocks include A1, that boulder was already shot (`aria-disabled`), so the click never lands. Pre-existing, not caused by F21.
-- Fix: none (outside F21's files). Suggested: pin a `?seed=` or click the first boulder that is not `cell--wasted`.
-- Test: none.
-- Severity: minor. Status: open, handoff.
+- Fix: already fixed on main by B1 in ddd8013 ("fire the debris shot at an unshot boulder"); seen only before F21 rebased onto 29e256a.
+- Test: the same spec, now clicking an unshot boulder.
+- Severity: minor. Status: fixed (by B1), handoff closed.
