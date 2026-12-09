@@ -235,7 +235,7 @@ function drawBoulder(pose: ArtPose & { key: string }, seed: number): string {
   const h = rows * CELL
   const box = `x="-10" y="-10" width="${w + 20}" height="${h + 20}"`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none" data-layout="${pose.key}">
-  <!-- Arrakis Battleship boulder (${pose.shape}, ${pose.key}), original art drawn by scripts/draw-rocks.ts. -->
+  <!-- Dune Battleship boulder (${pose.shape}, ${pose.key}), original art drawn by scripts/draw-rocks.ts. -->
   <defs>
     <clipPath id="stone"><path d="${body}"/></clipPath>
     <filter id="blur" ${box} filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
