@@ -34,14 +34,27 @@ export const WORM_LINES: readonly (readonly Coord[])[] = (['h', 'v'] as const).f
   }),
 )
 
-/** True if any cell of `line` belongs to a ship that is already sunk on `board`. */
-export function overlapsWreck(board: Board, line: readonly Coord[]): boolean {
-  return board.ships.some((ship) => isSunk(board, ship) && wormTouches(ship, line))
+/** Board indexes (r * BOARD_SIZE + c) of every cell of a sunk ship on `board`. */
+function wreckCells(board: Board): Set<number> {
+  const cells = new Set<number>()
+  for (const ship of board.ships) {
+    if (isSunk(board, ship)) for (const { r, c } of cellsOf(ship)) cells.add(r * BOARD_SIZE + c)
+  }
+  return cells
 }
 
+const crosses = (wrecks: ReadonlySet<number>, line: readonly Coord[]) =>
+  line.some(({ r, c }) => wrecks.has(r * BOARD_SIZE + c))
+
+/** True if any cell of `line` belongs to a ship that is already sunk on `board`. */
+export const overlapsWreck = (board: Board, line: readonly Coord[]): boolean =>
+  crosses(wreckCells(board), line)
+
 /** The lines the worm may strike on `board`: every line that does not cross a wreck. */
-export const legalWormLines = (board: Board): (readonly Coord[])[] =>
-  WORM_LINES.filter((line) => !overlapsWreck(board, line))
+export function legalWormLines(board: Board): (readonly Coord[])[] {
+  const wrecks = wreckCells(board)
+  return wrecks.size === 0 ? [...WORM_LINES] : WORM_LINES.filter((line) => !crosses(wrecks, line))
+}
 
 /**
  * Picks the worm's line on `board` with the seeded RNG, among the lines that cross no wreck. Rocks
@@ -127,7 +140,7 @@ export function wormRecordErrors(record: MatchRecord): string[] {
     player: { ...emptyBoard(record.rocks), ships: [...record.fleets.player] },
     ai: { ...emptyBoard(record.rocks), ships: [...record.fleets.ai] },
   }
-  const noLegalLine = (side: Side) => !WORM_LINES.some((l) => !overlapsWreck(boards[side], l))
+  const noLegalLine = (side: Side) => legalWormLines(boards[side]).length === 0
   let lastMover: Side | null = null
   let expectSign: Side | null = null
   let expectStrike: Side | null = null
