@@ -30,10 +30,10 @@
   animation: sunk-settle 0.6s ease-out both;
 }
 
-.sunk-ship__art .ship-art__sand {
+.sunk-ship__art .ship-art__marker {
   transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: sunk-drift 0.6s ease-out both;
+  transform-origin: center;
+  animation: sunk-mark 0.45s 0.15s ease-out both;
 }
 
 @keyframes sunk-settle {
@@ -44,10 +44,17 @@
   }
 }
 
-@keyframes sunk-drift {
+@keyframes sunk-mark {
   from {
     opacity: 0;
-    transform: scaleY(0.2);
+    scale: 1.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunk-ship__art,
+  .sunk-ship__art .ship-art__marker {
+    animation: none;
   }
 }
 

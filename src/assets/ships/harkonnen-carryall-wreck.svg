@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" data-faction="harkonnen" data-ship="carryall" data-state="wreck">
+  <defs>
+    <g id="h" stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <g fill="#6b6f78">
+      <path d="M118 40 92 4H150L164 40Z"/>
+      <path d="M118 60 92 96H150L164 60Z"/>
+      <path d="M244 40 214 2H292L304 40Z"/>
+      <path d="M244 60 214 98H292L304 60Z"/>
+    </g>
+    <path d="M96 8H148M218 6H290M96 92H148M218 94H290" fill="none" stroke="#d2491c" stroke-width="4"/>
+    <g fill="#2a2b30">
+      <rect x="44" y="24" width="44" height="14"/>
+      <rect x="44" y="62" width="44" height="14"/>
+      <rect x="310" y="24" width="44" height="14"/>
+      <rect x="310" y="62" width="44" height="14"/>
+    </g>
+    <path d="M4 50 28 36H360L396 50 360 64H28Z" fill="#4a4d55"/>
+    <path d="M170 30H226V70H170ZM170 50H226M198 30V70" fill="none" stroke="#d2491c" stroke-width="4"/>
+    <path d="M356 38 384 46 392 50 384 54 356 62Z" fill="#d2491c"/>
+    <path class="emblem-harkonnen" d="M114 42H136L125 58Z" fill="#d2491c"/>
+  </g>
+    <clipPath id="a"><path d="M0 0L240 0L233 16L246 30L235 44L248 58L234 72L245 86L240 100L0 100Z"/></clipPath>
+    <clipPath id="b"><path d="M400 0L245 0L238 16L251 30L240 44L253 58L239 72L250 86L245 100L400 100Z"/></clipPath>
+  </defs>
+  <use href="#h" clip-path="url(#a)"/>
+  <g class="wreck-bow" transform="rotate(3.2 240 50) translate(4 0)"><use href="#h" clip-path="url(#b)"/></g>
+  <g fill="#0b0c0f" stroke="none">
+    <ellipse cx="240" cy="50" rx="22" ry="34" opacity=".5"/>
+    <ellipse cx="108" cy="44" rx="16" ry="12" opacity=".35"/>
+  </g>
+  <path class="wreck-crack" d="M240 0L233 16L246 30L235 44L248 58L234 72L245 86L240 100M245 0L238 16L251 30L240 44L253 58L239 72L250 86L245 100" fill="none" stroke="#0b0c0f" stroke-width="4" stroke-linejoin="bevel"/>
+  <g stroke="#9c6f3a" stroke-width="2.5" stroke-linejoin="round">
+    <path class="wreck-buried" d="M0 100V74Q25 68 50 78Q75 62 100 72Q125 68 150 78Q175 62 200 72Q225 68 250 78Q275 62 300 72Q325 68 350 78Q375 62 400 72V100ZM0 0H14Q34 22 28 50Q36 78 14 100H0Z" fill="#d6ad72"/>
+    <path class="wreck-drift" d="M108 0Q124 26 116 50T128 100H160Q148 74 154 50T142 0Z" fill="#e3c38c"/>
+    <path d="M120 20q10 6 20 0M122 46q10 6 20 0M126 74q10 6 20 0" fill="none"/>
+  </g>
+</svg>

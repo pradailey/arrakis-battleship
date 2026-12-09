@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 100" data-faction="harkonnen" data-ship="sandcrawler" data-state="wreck">
+  <defs>
+    <pattern id="hz" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="12" fill="#d2491c"/>
+    </pattern>
+    <g id="h" stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <rect x="12" y="1" width="428" height="24" fill="#2a2b30"/>
+    <rect x="12" y="75" width="428" height="24" fill="#2a2b30"/>
+    <path d="M20 13H432M20 87H432" fill="none" stroke="#6b6f78" stroke-width="14" stroke-dasharray="12 6"/>
+    <path d="M36 16H424L440 32V68L424 84H36L20 68V32Z" fill="#3f4249"/>
+    <path d="M440 8 480 16 486 28 478 36 496 50 478 64 486 72 480 84 440 92Z" fill="#6b6f78"/>
+    <path d="M64 24H374L384 34V66L374 76H64Z" fill="#4a4d55"/>
+    <path d="M100 32H300V68H100Z" fill="#6b6f78"/>
+    <rect x="110" y="40" width="70" height="20" fill="url(#hz)"/>
+    <g fill="#2a2b30">
+      <rect x="30" y="26" width="18" height="18"/>
+      <rect x="30" y="56" width="18" height="18"/>
+      <rect x="68" y="40" width="20" height="20"/>
+    </g>
+    <path d="M34 30H44V40H34ZM34 60H44V70H34ZM73 45H83V55H73Z" fill="#d2491c" stroke="none"/>
+    <path d="M388 34H426L432 50 426 66H388Z" fill="#d2491c"/>
+    <path d="M396 44H420" fill="none" stroke-width="5"/>
+    <path class="emblem-harkonnen" d="M226 36H260L243 64Z" fill="#d2491c"/>
+  </g>
+    <clipPath id="a"><path d="M0 0L320 0L313 16L326 30L315 44L328 58L314 72L325 86L320 100L0 100Z"/></clipPath>
+    <clipPath id="b"><path d="M500 0L325 0L318 16L331 30L320 44L333 58L319 72L330 86L325 100L500 100Z"/></clipPath>
+  </defs>
+  <use href="#h" clip-path="url(#a)"/>
+  <g class="wreck-bow" transform="rotate(2.9 320 50) translate(4 0)"><use href="#h" clip-path="url(#b)"/></g>
+  <g fill="#0b0c0f" stroke="none">
+    <ellipse cx="320" cy="50" rx="22" ry="34" opacity=".5"/>
+    <ellipse cx="144" cy="44" rx="16" ry="12" opacity=".35"/>
+  </g>
+  <path class="wreck-crack" d="M320 0L313 16L326 30L315 44L328 58L314 72L325 86L320 100M325 0L318 16L331 30L320 44L333 58L319 72L330 86L325 100" fill="none" stroke="#0b0c0f" stroke-width="4" stroke-linejoin="bevel"/>
+  <g stroke="#9c6f3a" stroke-width="2.5" stroke-linejoin="round">
+    <path class="wreck-buried" d="M0 100V74Q25 68 50 78Q75 62 100 72Q125 68 150 78Q175 62 200 72Q225 68 250 78Q275 62 300 72Q325 68 350 78Q375 62 400 72Q425 68 450 78Q475 62 500 72V100ZM0 0H14Q34 22 28 50Q36 78 14 100H0Z" fill="#d6ad72"/>
+    <path class="wreck-drift" d="M135 0Q151 26 143 50T155 100H187Q175 74 181 50T169 0Z" fill="#e3c38c"/>
+    <path d="M147 20q10 6 20 0M149 46q10 6 20 0M153 74q10 6 20 0" fill="none"/>
+  </g>
+</svg>

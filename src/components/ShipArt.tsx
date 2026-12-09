@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
-import { DESIGN_LENGTH, SHIP_ART, SHIP_TYPE_NAMES, type ShipType } from '../assets/ships'
+import { DESIGN_LENGTH, SHIP_TYPE_NAMES, shipArtFor, type ShipType } from '../assets/ships'
 import type { Orientation } from '../game'
 
 import type { FactionId } from '../game/faction'
 
 export type Faction = FactionId
+/** `sunk` draws the aerial wreck art with a dashed outline and a broken-hull marker. */
 export type ShipArtState = 'normal' | 'damaged' | 'sunk'
 
 export type ShipArtProps = {
@@ -80,30 +81,42 @@ function Damage({ length }: { length: number }) {
   )
 }
 
-function SandDrift({ length }: { length: number }) {
-  const w = length * UNIT
-  const crest = (y: number) =>
-    Array.from({ length: length * 2 }, (_, i) => `Q${i * 50 + 25} ${y - 12} ${(i + 1) * 50} ${y}`)
+/** Bold two-tone dashes round the whole wreck: dark and light, so it reads on any sand. */
+function SunkOutline({ length }: { length: number }) {
+  const rect = { x: 4, y: 4, width: length * UNIT - 8, height: UNIT - 8, rx: 10, fill: 'none' }
   return (
-    <g className="ship-art__sand">
-      <path
-        d={`M0 70${crest(70).join('')}V100H0Z`}
-        fill="#d9a866"
-        fillOpacity={0.85}
-        stroke="#8a5f2e"
-        strokeWidth={3}
-      />
-      <path d={`M0 88${crest(88).join('')}`} fill="none" stroke="#8a5f2e" strokeWidth={2.5} />
+    <g className="ship-art__outline">
+      <rect {...rect} stroke="#120a04" strokeWidth={5} vectorEffect="non-scaling-stroke" />
       <rect
-        x={3}
-        y={3}
-        width={w - 6}
-        height={UNIT - 6}
-        rx={14}
+        {...rect}
+        stroke="#fff4dc"
+        strokeWidth={3}
+        strokeDasharray="7 5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </g>
+  )
+}
+
+/** A broken-hull badge at the wreck's centre: a split ring with a jagged crack through it. */
+function SunkMarker({ length }: { length: number }) {
+  const cx = (length * UNIT) / 2
+  return (
+    <g className="ship-art__marker" transform={`translate(${cx} 50)`}>
+      <circle r={30} fill="#120a04" fillOpacity={0.82} stroke="#fff4dc" strokeWidth={6} />
+      <path
+        d="M-22-22-6-8-14 2 4 10-2 18 22 22"
         fill="none"
-        stroke="#8a5f2e"
-        strokeWidth={4}
-        strokeDasharray="10 8"
+        stroke="#120a04"
+        strokeWidth={14}
+        strokeLinejoin="bevel"
+      />
+      <path
+        d="M-22-22-6-8-14 2 4 10-2 18 22 22"
+        fill="none"
+        stroke="#fff4dc"
+        strokeWidth={6}
+        strokeLinejoin="bevel"
       />
     </g>
   )
@@ -152,14 +165,16 @@ export function ShipArt(props: ShipArtProps) {
     >
       <g transform={vertical ? `translate(${UNIT} 0) rotate(90)` : undefined}>
         <image
-          href={SHIP_ART[faction][type]}
+          className="ship-art__hull"
+          href={shipArtFor(faction, type, state === 'sunk')}
           width={long}
           height={UNIT}
           preserveAspectRatio="none"
           style={{ filter: state === 'sunk' ? `${HALO} grayscale(0.75) brightness(0.8)` : HALO }}
         />
         {state === 'damaged' && <Damage length={length} />}
-        {state === 'sunk' && <SandDrift length={length} />}
+        {state === 'sunk' && <SunkOutline length={length} />}
+        {state === 'sunk' && <SunkMarker length={length} />}
       </g>
     </svg>
   )

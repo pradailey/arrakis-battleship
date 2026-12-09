@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" data-faction="harkonnen" data-ship="ornithopter" data-state="wreck">
+  <defs>
+    <g id="h" stroke="#121317" stroke-width="3" stroke-linejoin="miter">
+    <g fill="#6b6f78">
+      <path d="M78 43 48 4H64L94 43Z"/>
+      <path d="M78 57 48 96H64L94 57Z"/>
+      <path d="M118 43 90 2H108L136 43Z"/>
+      <path d="M118 57 90 98H108L136 57Z"/>
+    </g>
+    <path d="M51 8 66 28M51 92 66 72M94 6 110 28M94 94 110 72" fill="none" stroke="#d2491c" stroke-width="3"/>
+    <rect x="20" y="28" width="36" height="12" fill="#2a2b30"/>
+    <rect x="20" y="60" width="36" height="12" fill="#2a2b30"/>
+    <path d="M6 50 30 38H150L196 50 150 62H30Z" fill="#4a4d55"/>
+    <path d="M148 40 180 46 190 50 180 54 148 60Z" fill="#d2491c"/>
+    <path d="M160 46H178" fill="none" stroke="#121317" stroke-width="2"/>
+    <path class="emblem-harkonnen" d="M96 43H116L106 58Z" fill="#d2491c"/>
+  </g>
+    <clipPath id="a"><path d="M0 0L120 0L113 16L126 30L115 44L128 58L114 72L125 86L120 100L0 100Z"/></clipPath>
+    <clipPath id="b"><path d="M200 0L125 0L118 16L131 30L120 44L133 58L119 72L130 86L125 100L200 100Z"/></clipPath>
+  </defs>
+  <use href="#h" clip-path="url(#a)"/>
+  <g class="wreck-bow" transform="rotate(6.4 120 50) translate(4 0)"><use href="#h" clip-path="url(#b)"/></g>
+  <g fill="#0b0c0f" stroke="none">
+    <ellipse cx="120" cy="50" rx="22" ry="34" opacity=".5"/>
+    <ellipse cx="54" cy="44" rx="16" ry="12" opacity=".35"/>
+  </g>
+  <path class="wreck-crack" d="M120 0L113 16L126 30L115 44L128 58L114 72L125 86L120 100M125 0L118 16L131 30L120 44L133 58L119 72L130 86L125 100" fill="none" stroke="#0b0c0f" stroke-width="4" stroke-linejoin="bevel"/>
+  <g stroke="#9c6f3a" stroke-width="2.5" stroke-linejoin="round">
+    <path class="wreck-buried" d="M0 100V74Q25 68 50 78Q75 62 100 72Q125 68 150 78Q175 62 200 72V100ZM0 0H14Q34 22 28 50Q36 78 14 100H0Z" fill="#d6ad72"/>
+    <path class="wreck-drift" d="M54 0Q70 26 62 50T74 100H106Q94 74 100 50T88 0Z" fill="#e3c38c"/>
+    <path d="M66 20q10 6 20 0M68 46q10 6 20 0M72 74q10 6 20 0" fill="none"/>
+  </g>
+</svg>
