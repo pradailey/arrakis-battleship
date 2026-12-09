@@ -5,7 +5,9 @@ import type { FactionId } from '../game/faction'
 import { FACTION_INFO, FACTIONS, fleetLabels } from '../game/faction'
 import type { FactionStats } from '../hooks/statsStore'
 import { factionCssVars } from '../theme'
+import { FactionWeapons } from './FactionWeapons'
 import { SoundButton } from './SoundButton'
+import './FactionSelect.css'
 
 type Props = {
   selected: FactionId
@@ -139,6 +141,7 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
                 role="radio"
                 aria-checked={isSelected}
                 aria-label={`${info.name}. ${info.description} ${info.shipNote}`}
+                aria-describedby={`faction-weapons-${id}`}
                 tabIndex={isSelected ? 0 : -1}
                 data-faction={id}
                 style={factionCssVars(id) as CSSProperties}
@@ -157,6 +160,7 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
                 <p className="faction-card__ships">
                   <strong>Ships:</strong> {info.shipNote}
                 </p>
+                <FactionWeapons faction={id} id={`faction-weapons-${id}`} />
                 {played > 0 && (
                   <p className="faction-card__record">
                     Record: {record.wins}W – {record.losses}L

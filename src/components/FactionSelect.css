@@ -1,0 +1,108 @@
+/* Weapon panels on the faction-select cards. */
+.faction-weapons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.faction-weapon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--theme-border, var(--panel-border));
+  border-radius: var(--theme-cell-radius, 8px);
+  background: rgb(0 0 0 / 28%);
+}
+
+.faction-weapon__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--theme-cell-radius, 8px);
+  border: 1px solid var(--theme-accent, var(--amber));
+  background: var(--theme-surface, var(--panel));
+  color: var(--theme-accent, var(--amber));
+  --weapon-icon-cut: var(--theme-surface, #1a0e06);
+}
+
+.faction-weapon--special .faction-weapon__icon {
+  background: var(--theme-accent-strong, var(--ember));
+  color: #fff6e8;
+  --weapon-icon-cut: var(--theme-accent-strong, #5a1a0a);
+}
+
+.faction-weapon__icon .weapon__icon {
+  color: inherit;
+  --weapon-icon-cut: inherit;
+}
+
+.faction-weapon__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.faction-weapon__kind {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.faction-weapon__name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--theme-heading, var(--gold));
+}
+
+.faction-weapon__area {
+  color: var(--theme-accent, var(--amber));
+  font-weight: 600;
+}
+
+.faction-weapon__note {
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* Punctuation for the card's accessible description only. Inline (not clipped and absolute)
+   so the accessible text gets no extra spaces around it. */
+.faction-weapons__sr {
+  font-size: 0;
+}
+
+.weapon-diagram {
+  flex: none;
+  display: block;
+}
+
+.weapon-diagram__cell {
+  fill: rgb(255 255 255 / 10%);
+  stroke: rgb(255 255 255 / 18%);
+  stroke-width: 0.6;
+}
+
+.weapon-diagram__cell.is-struck {
+  fill: var(--theme-accent, var(--amber));
+  stroke: var(--theme-heading, var(--gold));
+}
+
+@media (max-width: 420px) {
+  .faction-weapon {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .weapon-diagram {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
