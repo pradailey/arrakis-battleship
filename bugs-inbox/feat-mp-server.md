@@ -55,6 +55,14 @@
 ### MPS-7: Multiplayer has no browser UI on this branch yet (handoff, for F27/F28)
 
 - Found by: F26, browser check on desktop and 390 px: the site still offers only single-player, which keeps working with no server.
-- Symptom: no create/join flow to play in the browser; the server was tested with scripted WebSocket clients instead.
+- Symptom: no create/join flow to play in the browser. Instead, two real Chromium pages (1280 px and 390 px) on the Vite dev site drove `wrangler dev` over WebSockets from the page origin: guest-first faction (`HOST_PICKS_FIRST`), duplicate faction (`FACTION_TAKEN`), overlapping and out-of-bounds fleets (`INVALID_FLEET`), firing during placement (`INVALID_STATE`), out-of-turn (`NOT_YOUR_TURN`), repeat shot (`ALREADY_STRUCK`), stale sequence (`STALE_SEQUENCE`), bad JSON (`INVALID_MESSAGE`), a 9 KB message (`MESSAGE_TOO_LARGE`), no fleet geometry before game over, and leave → forfeit with both fleets in game-over. No console errors and no horizontal overflow at 390 px.
 - Fix: F27 (client against `src/shared/protocol.ts`, `roomSocketUrl`, `VITE_MP_URL`) and F28 (reconnect UI).
 - Severity: minor (expected in this wave). Status: handoff.
+
+### MPS-8: e2e "Start Battle stays disabled with a ships-left count…" fails now and then (handoff, for B1)
+
+- Found by: F26, full `npm run e2e` run on feat/mp-server (1 of 147 failed; it then passed 5 of 5 with `--repeat-each 5`).
+- Symptom: `Error: no clear row for a ship of 3` from `placeNextShip` in `e2e/start-battle.spec.ts`.
+- Root cause (likely): the helper only tries cells starting at column 0 of each row; with 8 random boulders and the ships already placed, sometimes no row has `size` clear cells from column 0. Pre-existing; this branch does not touch the frontend or e2e.
+- Fix: none here. Let the helper scan every start column (or seed the rocks).
+- Severity: minor (flaky test). Status: handoff.
