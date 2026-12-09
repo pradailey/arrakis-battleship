@@ -208,6 +208,12 @@ describe('help scenes', () => {
     ).toBe(true)
   })
 
+  it('picture alt text counts the ships each placement scene really shows', () => {
+    const words = ['none', 'one', 'two', 'three', 'four', 'five']
+    expect(PICTURE_ALT.place).toContain(`${words[HELP_SCENES.place.ships.length]} ships placed`)
+    expect(HELP_SCENES.place.ships.length).toBeLessThan(FLEET.length)
+  })
+
   it('the ready board holds the whole fleet', () => {
     expect(HELP_SCENES.start.ships.map((s) => s.id).sort()).toEqual(FLEET.map((s) => s.id).sort())
   })
