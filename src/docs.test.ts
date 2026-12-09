@@ -54,10 +54,7 @@ describe('README.md', () => {
       /marking empty sand as a miss[\s\S]*clear of boulders and wrecks|clear of boulders and wrecks[\s\S]*marking.*empty sand as a miss/,
     ],
     ['rotation box', /selection box is outline-only[\s\S]*never covers the ship art/],
-    [
-      '8-step How to Play',
-      /## How to Play[\s\S]*eight steps[\s\S]*8\. \*\*Winning and losing\.\*\*/,
-    ],
+    ['9-step How to Play', /## How to Play[\s\S]*nine steps[\s\S]*9\. \*\*Playing a friend\.\*\*/],
     [
       'battle log setting',
       /battle log is off by default[\s\S]*\*\*Battle log\*\* switch in Settings/,

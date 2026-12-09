@@ -9,7 +9,9 @@ import {
   LEGEND,
   PICTURE_ALT,
   QUICK_TIPS,
+  RECONNECT_GRACE_SECONDS,
   THUMPER_AREA,
+  TURN_TIMEOUT_MINUTES,
 } from '../content/helpCopy'
 import { BOARD_SIZE, FLEET, MAX_CLUSTER, ROCK_COUNT, isRock } from '../game'
 import type { FactionId } from '../game/faction'
@@ -20,6 +22,13 @@ import {
   THUMPER_RADIUS,
 } from '../game/powers'
 import { WORM_INTERVAL, WORM_LENGTH } from '../game/worm'
+import {
+  MAX_CONSECUTIVE_SKIPS,
+  ROOM_CODE_MAX_LENGTH,
+  ROOM_CODE_MIN_LENGTH,
+  roomCodeSchema,
+} from '../shared/protocol'
+import { DEMO_LOBBY_CODE } from './HelpDemo'
 import { HowToPlay } from './HowToPlay'
 import { HELP_SCENES, shipCells } from './helpScenes'
 
@@ -69,6 +78,11 @@ describe('How to Play numbers', () => {
     expect(step('place').lines.join(' ')).toContain(`${BOARD_SIZE} by ${BOARD_SIZE} cells`)
     for (const ship of FLEET)
       expect(step('place').lines.join(' ')).toContain(`${ship.name} (${ship.size})`)
+    const friends = step('friends').lines.join(' ')
+    expect(friends).toContain(`${ROOM_CODE_MIN_LENGTH}–${ROOM_CODE_MAX_LENGTH} character code`)
+    expect(friends).toContain(`${TURN_TIMEOUT_MINUTES} minutes`)
+    expect(friends).toContain(`${MAX_CONSECUTIVE_SKIPS} skips in a row`)
+    expect(friends).toContain(`${RECONNECT_GRACE_SECONDS} seconds to reconnect`)
   })
 
   it('uses no number that is not a gameplay constant (or the 1 and 2 weapon keys)', () => {
@@ -83,6 +97,11 @@ describe('How to Play numbers', () => {
         LASGUN_LENGTH,
         ROCK_COUNT,
         MAX_CLUSTER,
+        ROOM_CODE_MIN_LENGTH,
+        ROOM_CODE_MAX_LENGTH,
+        TURN_TIMEOUT_MINUTES,
+        MAX_CONSECUTIVE_SKIPS,
+        RECONNECT_GRACE_SECONDS,
         1,
         2,
         ...FLEET.map((s) => s.size),
@@ -102,7 +121,7 @@ describe('How to Play numbers', () => {
 })
 
 describe('How to Play modal', () => {
-  it('has the eight steps in order with plain headings', () => {
+  it('has the nine steps in order with plain headings', () => {
     expect(HELP_STEPS.map((s) => s.title)).toEqual([
       'Choose your faction',
       'Place your ships',
@@ -112,6 +131,7 @@ describe('How to Play modal', () => {
       'The sandworm',
       'Your special weapon',
       'Winning and losing',
+      'Playing a friend',
     ])
   })
 
@@ -146,7 +166,7 @@ describe('How to Play modal', () => {
       const label = fig.match(/role="img" aria-label="([^"]+)"/)?.[1]
       expect(label, fig.slice(0, 80)).toBeTruthy()
       expect(Object.values(PICTURE_ALT)).toContain(unescape(label!))
-      expect(fig).toMatch(/<div inert="">/)
+      expect(fig).toMatch(/<div inert="" aria-hidden="true">/)
     }
     for (const img of html.match(/<img[^>]*>/g) ?? []) expect(img).toMatch(/\salt="/)
     const legendIcons = html.match(/class="help-legend__art"/g) ?? []
@@ -165,13 +185,20 @@ describe('How to Play modal', () => {
     for (const tip of QUICK_TIPS) expect(text).toContain(tip)
   })
 
-  it('pictures use the real components: grid cells, ship art, boulders, worm sign and area diagrams', () => {
+  it('pictures use the real components: grid cells, ship art, boulders, worm sign, area diagrams and lobby', () => {
     const html = render()
     expect(html).toMatch(/role="grid"/)
     expect(html).toMatch(/class="[^"]*ship-art/)
     expect(html).toMatch(/cell--rock/)
     expect(html).toMatch(/cell--worm/)
     expect(html).toMatch(/class="weapon-diagram/)
+    expect(html).toMatch(/class="screen lobby"/)
+    expect(html).toContain(`data-testid="room-code"`)
+    expect(html).toContain(DEMO_LOBBY_CODE)
+    expect(html).toContain('Copy Code')
+    expect(html).toContain('Copy Link')
+    expect(html).toContain('Waiting for opponent.')
+    expect(roomCodeSchema.safeParse(DEMO_LOBBY_CODE).success).toBe(true)
   })
 })
 
@@ -226,7 +253,7 @@ describe('README How to Play', () => {
     readme.indexOf('## Placing your fleet'),
   )
 
-  it('lists the same eight steps with the same numbers as the modal', () => {
+  it('lists the same nine steps with the same numbers as the modal', () => {
     expect(section).not.toBe('')
     for (const [i, s] of HELP_STEPS.entries())
       expect(section).toContain(`${i + 1}. **${s.title}.**`)
@@ -238,6 +265,9 @@ describe('README How to Play', () => {
       'It marks every empty cell in its path as a miss',
       'Rocks and wrecks block the worm.',
       'The Lasgun passes over boulders.',
+      `${ROOM_CODE_MIN_LENGTH}–${ROOM_CODE_MAX_LENGTH} character code`,
+      `${TURN_TIMEOUT_MINUTES} minutes (${MAX_CONSECUTIVE_SKIPS} skips in a row forfeits)`,
+      `${RECONNECT_GRACE_SECONDS} seconds to reconnect`,
     ])
       expect(section).toContain(line)
     expect(section).toContain(`${WORM_LENGTH} cells pulse`)

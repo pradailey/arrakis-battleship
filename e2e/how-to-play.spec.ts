@@ -11,6 +11,7 @@ const TITLES = [
   'The sandworm',
   'Your special weapon',
   'Winning and losing',
+  'Playing a friend',
 ]
 
 async function openHelp(page: Page) {
@@ -43,12 +44,16 @@ test('Next, Back, jump buttons and arrow keys move through every step', async ({
   await expect(next).toHaveAttribute('aria-disabled', 'true')
   await next.focus()
   await page.keyboard.press('Enter')
-  await expect(count).toContainText('Step 8 of 8')
+  await expect(count).toContainText(`Step ${TITLES.length} of ${TITLES.length}`)
+  const friendsStep = modal.locator('[data-step="friends"]')
+  await expect(friendsStep.locator('.lobby')).toBeVisible()
+  await expect(friendsStep.getByTestId('room-code')).toHaveText('K7M9PQ')
+  await expect(friendsStep).toContainText('Waiting for opponent.')
   await modal.getByRole('button', { name: 'Back' }).click()
-  await expect(count).toContainText('Step 7 of 8')
+  await expect(count).toContainText(`Step ${TITLES.length - 1} of ${TITLES.length}`)
 
   await modal.getByRole('button', { name: 'Step 3: Press Start Battle' }).click()
-  await expect(count).toContainText('Step 3 of 8')
+  await expect(count).toContainText(`Step 3 of ${TITLES.length}`)
   await expect(modal.getByRole('button', { name: 'Step 3: Press Start Battle' })).toHaveAttribute(
     'aria-current',
     'step',
@@ -59,7 +64,7 @@ test('Next, Back, jump buttons and arrow keys move through every step', async ({
   await page.keyboard.press('ArrowLeft')
   expect(await visibleStep(page)).toBe('place')
   await page.keyboard.press('End')
-  expect(await visibleStep(page)).toBe('result')
+  expect(await visibleStep(page)).toBe('friends')
   await page.keyboard.press('Home')
   expect(await visibleStep(page)).toBe('faction')
   await page.keyboard.press('ArrowLeft')
@@ -91,7 +96,7 @@ test('keyboard only: focus stays in the modal, Enter activates, Esc closes and r
 
   await modal.getByRole('button', { name: 'Next' }).focus()
   await page.keyboard.press('Enter')
-  await expect(modal.locator('.help__count')).toContainText('Step 2 of 8')
+  await expect(modal.locator('.help__count')).toContainText(`Step 2 of ${TITLES.length}`)
   await page.keyboard.press('Escape')
   await expect(modal).toHaveCount(0)
   await expect(opener).toBeFocused()
@@ -173,7 +178,9 @@ test('How to Play can be opened in-game from the battle header (BUG-B1-12)', asy
   await opener.click()
   const modal = page.getByRole('dialog', { name: 'How to Play' })
   await expect(modal).toBeVisible()
-  await expect(modal.locator('.help__count')).toHaveText('Step 1 of 8: Choose your faction')
+  await expect(modal.locator('.help__count')).toHaveText(
+    `Step 1 of ${TITLES.length}: Choose your faction`,
+  )
   await page.keyboard.press('Escape')
   await expect(modal).toHaveCount(0)
   await expect(opener).toBeFocused()
