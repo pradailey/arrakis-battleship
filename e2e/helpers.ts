@@ -58,8 +58,13 @@ export async function showBattleLog(page: Page) {
   }, 'arrakis-battleship:settings')
 }
 
-export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
+export async function openPlayVsAi(page: Page) {
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
+}
+
+export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
+  await openPlayVsAi(page)
   if (faction) {
     await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
   }

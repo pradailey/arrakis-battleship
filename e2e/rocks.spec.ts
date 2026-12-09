@@ -26,6 +26,7 @@ test('placement shows 8 boulder cells that block ships, and Shuffle avoids them'
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = placementGrid(page).getByRole('button', { name: ROCK })
   await expect(rocks).toHaveCount(8)
@@ -47,6 +48,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const placed = await coordsOf(placementGrid(page).getByRole('button', { name: ROCK }))
   await page.getByRole('button', { name: 'Shuffle' }).click()
@@ -76,6 +78,7 @@ test('both boards show the placement boulders; a rock shot is wasted and cannot 
 async function expectAiAvoidsBoulders(page: Page, url: string) {
   await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   const rocks = new Set(await coordsOf(placementGrid(page).getByRole('button', { name: ROCK })))
   await page.getByRole('button', { name: 'Shuffle' }).click()
@@ -121,6 +124,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()
@@ -136,6 +140,7 @@ test('boulders are visible tiles and tappable on a 375px phone', async ({ page }
 test('boulder tiles show the red blocked preview and the aim outline', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.locator('.dock__ship[data-ship-id="sandcrawler"]').click()
   const rock = placementGrid(page).getByRole('button', { name: ROCK }).first()
@@ -174,6 +179,7 @@ for (const width of [1280, 390]) {
     // Seed 23: a square of 4 at A1, a line of 3 at J2-J4 and a single at H7.
     await page.goto('./?seed=23')
     await page.getByRole('button', { name: 'Start Match' }).click()
+    await page.getByRole('button', { name: 'Play vs AI' }).click()
     await page.getByRole('button', { name: 'Continue to Deployment' }).click()
     const board = placementGrid(page)
     await expect(board.getByRole('button', { name: ROCK })).toHaveCount(8)
@@ -225,6 +231,7 @@ test('a shot on one cell of a boulder bursts, scorches and cracks only that cell
 }) => {
   await page.goto('./?seed=23')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await page.getByRole('button', { name: 'Shuffle' }).click()
   await page.getByRole('button', { name: 'Start Battle' }).click()

@@ -13,6 +13,7 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('./')
     await page.getByRole('button', { name: 'Start Match' }).click()
+    await page.getByRole('button', { name: 'Play vs AI' }).click()
     await expect(page.getByRole('heading', { name: 'Choose your faction' })).toBeVisible()
 
     // Faction cards keep crest, name, one-line description and weapons, with no ship descriptions.

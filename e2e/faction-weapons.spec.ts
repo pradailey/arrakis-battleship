@@ -29,6 +29,7 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await page.goto('./')
     await page.getByRole('button', { name: 'Start Match' }).click()
+    await page.getByRole('button', { name: 'Play vs AI' }).click()
 
     for (const c of CARDS) {
       const card = page.getByRole('radio', { name: c.radio })

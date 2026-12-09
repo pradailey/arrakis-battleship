@@ -12,6 +12,7 @@ const shuffleButton = (page: Page) => page.getByRole('button', { name: 'Shuffle 
 async function gotoPlacement(page: Page) {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await expect(page.getByRole('heading', { name: 'Deploy your fleet' })).toBeVisible()
 }

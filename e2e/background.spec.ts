@@ -241,6 +241,8 @@ for (const [label, viewport] of VIEWPORTS) {
     await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: 'Start Match' }).click()
+
+    await page.getByRole('button', { name: 'Play vs AI' }).click()
     await checkScreen(page, info, label, 'faction')
     await page.getByRole('radio', { name: /^House Harkonnen\./ }).click()
     await checkScreen(page, info, label, 'faction-harkonnen')

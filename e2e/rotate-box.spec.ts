@@ -15,6 +15,7 @@ const FLEET_SPECS = [
 async function gotoPlacement(page: Page, faction: Faction, url = './?seed=42') {
   await page.goto(url)
   await page.getByRole('button', { name: 'Start Match' }).click()
+  await page.getByRole('button', { name: 'Play vs AI' }).click()
   await page.getByRole('radio', { name: new RegExp(`^${faction}\\.`) }).click()
   await page.getByRole('button', { name: 'Continue to Deployment' }).click()
   await expect(page.getByRole('heading', { name: 'Deploy your fleet' })).toBeVisible()

@@ -26,6 +26,7 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport)
     await page.goto('./')
     await page.getByRole('button', { name: 'Start Match' }).click()
+    await page.getByRole('button', { name: 'Play vs AI' }).click()
     await expectInsideViewport(page, '.faction-card')
     await expectInsideViewport(page, '.faction-select__footer')
     await page.getByRole('button', { name: 'Continue to Deployment' }).click()
