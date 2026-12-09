@@ -5,7 +5,7 @@
 - **Found by**: F8, reading `server/src/room.ts` `rematch()` and playing an opponent-left match in two browsers against `wrangler dev`
 - **What happened**: After "Opponent left" (or a disconnect forfeit while the opponent is still away) the end screen showed an active Rematch button. The server rejects the request ("Your opponent has left"), but the client had already switched the button to "Waiting for opponent…", which never resolves.
 - **Why it happened**: `EndScreen` only looked at `rematchStatus`; it had no idea whether the opponent was still in the room or whether our own socket was up.
-- **How it was fixed**: `c100232` (EndScreen disables Rematch, explains why, and makes Leave the main action for `opponent-left`, an offline opponent, or a dropped connection) and `95bea99` (GameScreen passes `state.opponentConnected` and `state.connection`).
+- **How it was fixed**: `e66d8b1` (EndScreen disables Rematch, explains why, and makes Leave the main action for `opponent-left`, an offline opponent, or a dropped connection) and `125dbe1` (GameScreen passes `state.opponentConnected` and `state.connection`).
 - **Test that now prevents it**: `src/components/EndScreen.test.ts` — "shows "Opponent left" with Rematch disabled…", "disables Rematch while the opponent or this player is offline".
 - **Severity**: major
 - **Status**: fixed
@@ -15,7 +15,7 @@
 - **Found by**: F8, two-browser play against `wrangler dev` (opponent left, disconnect forfeit, idle forfeit), desktop and 390 px
 - **What happened**: Under "OPPONENT FORFEITED" / "OPPONENT LEFT" the end screen still showed the final battle-log line "Victory. The enemy fleet is lost to the desert." with 0 of 5 enemy ships sunk.
 - **Why it happened**: `EndScreen` always renders `finalLine` (`log[0]`), and the game-over log copy assumes a sunk fleet regardless of `reason`.
-- **How it was fixed**: `fa27edb` — `EndScreen` hides `finalLine` when a forfeit/left variant applies; the variant subline explains the ending.
+- **How it was fixed**: `1132d8b` — `EndScreen` hides `finalLine` when a forfeit/left variant applies; the variant subline explains the ending.
 - **Test that now prevents it**: `src/components/EndScreen.test.ts` — "hides the final log line, which reports a sunk fleet, on forfeit and left endings".
 - **Severity**: minor
 - **Status**: fixed
