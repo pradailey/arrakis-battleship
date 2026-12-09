@@ -9,14 +9,14 @@ import { GameScreen } from './GameScreen'
 const SEED = 7
 const noop = () => {}
 
-const render = (faction: FactionId) =>
+const render = (faction: FactionId, battleLog = false) =>
   renderToStaticMarkup(
     createElement(GameScreen, {
       ships: randomFleet(createRng(1), FLEET, rocksForSeed(SEED)),
       seed: SEED,
       faction,
       difficulty: 'easy',
-      settings: DEFAULT_SETTINGS,
+      settings: { ...DEFAULT_SETTINGS, battleLog },
       onSettings: noop,
       onPlayAgain: noop,
       onMenu: noop,
@@ -25,7 +25,7 @@ const render = (faction: FactionId) =>
 
 describe('GameScreen layout markup', () => {
   it('puts the enemy board, weapon bar slot, your board and log in focus order', () => {
-    const html = render('fremen')
+    const html = render('fremen', true)
     const order = [
       html.indexOf('aria-label="Enemy dunes"'),
       html.indexOf('data-slot="weapon-bar"'),
@@ -74,6 +74,29 @@ describe('GameScreen layout markup', () => {
     expect(frame).toBeGreaterThan(0)
     expect(html.indexOf('game__status')).toBeGreaterThan(frame)
     expect(html.indexOf('game__status')).toBeLessThan(html.indexOf('game__boards'))
+  })
+
+  it('hides the battle log by default: two board columns and a hidden live region', () => {
+    const html = render('fremen')
+    expect(html).toContain('data-log="off"')
+    expect(html).toContain('game__boards game__boards--no-log')
+    expect(html).not.toContain('aria-label="Battle log"')
+    expect(html).toMatch(
+      /<div class="log-announcer" role="log" aria-live="polite" aria-relevant="additions" aria-label="Battle events"/,
+    )
+  })
+
+  it('shows the log column and drops the stand-in when the setting is on', () => {
+    const html = render('fremen', true)
+    expect(html).toContain('data-log="on"')
+    expect(html).not.toContain('game__boards--no-log')
+    expect(html).toContain('aria-label="Battle log"')
+    expect(html).not.toContain('log-announcer')
+    expect(html.match(/aria-live="polite" aria-relevant="additions"/g)).toHaveLength(1)
+  })
+
+  it('labels the header settings button for the whole panel', () => {
+    expect(render('fremen')).toMatch(/aria-label="Settings" aria-expanded="false"/)
   })
 
   it('announces only the turn in the status line, leaving shots to the battle log', () => {
