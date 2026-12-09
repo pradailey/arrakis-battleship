@@ -283,7 +283,7 @@ describe('a ship sinks between the worm sign and the strike', () => {
     expect(strikeEvent.line).toEqual(pickWormLine(createRng(s.rngState), afterShot))
     expect(playerFire(s, { r: 4, c: 5 })).toEqual(res)
     expect(describeEvent(strikeEvent)).toMatch(
-      /^A wreck now lies under the worm sign near row 5, so the worm turns away and rises near row \d+\. The worm strikes the enemy fleet: (no cells|\d+ cells?) hit\./,
+      /^A wreck now lies under the worm sign near row 5, so the worm turns away and rises near row \d+\. The worm sweeps (row \d+|column [A-J]) on the enemy dunes: \d+ hits?, \d+ empty\./,
     )
     expect(res.state.wormSign.ai).toBeNull()
     expect(movesUntilStrike(res.state.moves.player)).toBe(WORM_INTERVAL)
@@ -307,7 +307,9 @@ describe('a ship sinks between the worm sign and the strike', () => {
     const strikeEvent = ofType(res.events, 'worm-strike')[0]!
     expect(strikeEvent.line).toEqual(s.wormSign.ai)
     expect(strikeEvent.warned).toBeUndefined()
-    expect(describeEvent(strikeEvent)).toBe('The worm strikes the enemy fleet: no cells hit.')
+    expect(describeEvent(strikeEvent)).toBe(
+      'The worm sweeps row 1 on the enemy dunes: 0 hits, 2 empty.',
+    )
   })
 
   it('cancels the strike when the new wreck leaves no clear line, and the log says so', () => {

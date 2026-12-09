@@ -272,11 +272,11 @@ describe('sandworm', () => {
     expect(res.state.ai.struck[0]?.slice(0, 3)).toEqual([true, true, true])
     expect(res.state.player.struck[0]?.slice(0, 3)).toEqual([false, false, false])
     expect(describeEvent(res.events[1]!)).toBe(
-      'The worm strikes the enemy fleet: 3 cells hit. Enemy x is Lost to the desert.',
+      'The worm sweeps row 1 on the enemy dunes: 3 hits, 0 empty. Enemy x is Lost to the desert.',
     )
   })
 
-  it('logs the sign by row and the strike by cells hit', () => {
+  it('logs the sign by row and the sweep by line, hits and empty cells', () => {
     const line = [
       { r: 2, c: 4 },
       { r: 3, c: 4 },
@@ -299,7 +299,7 @@ describe('sandworm', () => {
         ],
         sunk: [],
       }),
-    ).toBe('The worm strikes your fleet: 2 cells hit.')
+    ).toBe('The worm sweeps column E on your dunes: 2 hits, 0 empty.')
   })
 
   it('counts special attacks as moves', () => {
