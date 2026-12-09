@@ -17,6 +17,48 @@
   animation: worm-pulse 1.2s ease-in-out infinite;
 }
 
+.mp-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid var(--panel-border);
+  background: rgb(20 12 18 / 72%);
+  color: var(--ink);
+}
+
+.mp-conn__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mp-conn--ok .mp-conn__dot {
+  background: #52d17c;
+}
+
+.mp-conn--warn {
+  border-color: rgb(240 176 64 / 60%);
+  color: #ffd08a;
+}
+
+.mp-conn--warn .mp-conn__dot {
+  background: #f0b040;
+}
+
+.mp-conn--bad {
+  border-color: rgb(232 70 30 / 65%);
+  color: #ffb4a0;
+}
+
+.mp-conn--bad .mp-conn__dot {
+  background: #e8461e;
+}
+
 .header-audio {
   position: relative;
   display: flex;
