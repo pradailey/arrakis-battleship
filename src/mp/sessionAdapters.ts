@@ -9,10 +9,12 @@ import type {
   Side,
   ThumperBlock,
 } from '../game'
-import type { ShotQueueState } from '../game/shotQueue'
+import { chargeEarned, FACTION_POWER, POWER_MAX_CHARGES } from '../game/powers'
+import type { ShotQueueState, SpecialReadyNotice } from '../game/shotQueue'
 import { isQueueBusy, turnLabel } from '../game/shotQueue'
 import type {
   OpponentBoardView,
+  MatchSessionState,
   SessionBattleEvent,
   SessionMode,
   SessionPhase,
@@ -236,4 +238,25 @@ export function sessionTurnLabel(
     return "Opponent's turn."
   }
   return base
+}
+
+/**
+ * The local player's special-ready notice for a session update, or null. Mirrors
+ * `specialReadyForMove` so local and networked matches show the F25 banner on the same moves.
+ */
+export function specialReadyForSession(
+  before: MatchSessionState,
+  after: MatchSessionState,
+  events: readonly SessionBattleEvent[],
+): SpecialReadyNotice | null {
+  if (after.phase === 'over') return null
+  if (!events.some((e) => (e.type === 'shot' || e.type === 'power') && e.by === 'player'))
+    return null
+  if (after.moves.player === before.moves.player) return null
+  if (!chargeEarned(after.moves.player)) return null
+  return {
+    power: FACTION_POWER[after.factions.player],
+    charges: after.charges.player,
+    full: before.charges.player >= POWER_MAX_CHARGES,
+  }
 }

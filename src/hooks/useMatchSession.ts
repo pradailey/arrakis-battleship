@@ -4,7 +4,11 @@ import { audio } from '../audio'
 import type { Coord, PowerTarget } from '../game'
 import type { QueueSound } from '../game/shotQueue'
 import { LocalMatchSession } from '../mp/localSession'
-import { isSessionInputLocked, toQueueableEvents } from '../mp/sessionAdapters'
+import {
+  isSessionInputLocked,
+  specialReadyForSession,
+  toQueueableEvents,
+} from '../mp/sessionAdapters'
 import type { MatchSession, MatchSessionState } from '../shared/session'
 import { useShotQueue } from './useShotQueue'
 
@@ -37,11 +41,12 @@ export function useMatchSession(session: MatchSession) {
           setState(event.state)
           break
         case 'battle-events': {
+          const notice = specialReadyForSession(stateRef.current, event.state, event.events)
           stateRef.current = event.state
           setState(event.state)
           setActionError(null)
           const queueable = toQueueableEvents(event.events)
-          if (queueable.length > 0) enqueue(queueable)
+          if (queueable.length > 0 || notice) enqueue(queueable, notice)
           break
         }
         case 'game-over':
