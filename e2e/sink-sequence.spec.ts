@@ -5,7 +5,15 @@ import { startBattle } from './helpers.ts'
 type Start = { t: number; file: boolean }
 /** A wreck appearing, with the newest battle-log line at that moment (what sank it). */
 type Reveal = { t: number; line: string }
-type Log = { starts: Start[]; reveals: Reveal[]; sunkText: number | null; peaks: number[] }
+/** A "LOST TO THE DESERT" flash appearing over a board, and what the live region said then. */
+type Flash = { t: number; text: string; side: string; live: string; pointerEvents: string }
+type Log = {
+  starts: Start[]
+  reveals: Reveal[]
+  sunkText: number | null
+  peaks: number[]
+  flashes: Flash[]
+}
 
 /**
  * Logs, on the page's clock, when each sound source starts (and whether it plays a decoded file:
@@ -16,7 +24,8 @@ type Log = { starts: Start[]; reveals: Reveal[]; sunkText: number | null; peaks:
 async function instrument(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __sink: Log }
-    w.__sink = { starts: [], reveals: [], sunkText: null, peaks: [] }
+    w.__sink = { starts: [], reveals: [], sunkText: null, peaks: [], flashes: [] }
+    const flashed = new WeakSet<Element>()
     for (const proto of [AudioBufferSourceNode.prototype, OscillatorNode.prototype]) {
       const start = proto.start
       proto.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
@@ -53,6 +62,18 @@ async function instrument(page: Page) {
         w.__sink.reveals.push({ t: Date.now(), line })
       }
       revealed = n
+      for (const el of document.querySelectorAll('.sink-flash__text')) {
+        if (flashed.has(el)) continue
+        flashed.add(el)
+        const overlay = el.closest('.sink-flash')!
+        w.__sink.flashes.push({
+          t: Date.now(),
+          text: el.textContent ?? '',
+          side: overlay.getAttribute('data-side') ?? '',
+          live: overlay.querySelector('[role="status"]')?.textContent ?? '',
+          pointerEvents: getComputedStyle(overlay).pointerEvents,
+        })
+      }
       const text = `${document.querySelector('.game__turn')?.textContent} ${document.querySelector('.log')?.textContent}`
       if (w.__sink.sunkText === null && text.includes('Lost to the desert')) {
         w.__sink.sunkText = Date.now()
@@ -177,4 +198,66 @@ test('with sound muted, the explosion and the sinking sound reach the speakers s
   await page.getByRole('button', { name: 'Unmute sound' }).click()
   await page.waitForTimeout(600)
   expect(Math.max(...(await readLog(page)).peaks)).toBeGreaterThan(0.001)
+})
+
+test('each sinking flashes its ship name over the hit board once, with the explosion, never on a plain hit', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await start(page)
+  // Play until two enemy wrecks have appeared, so plain hits come between sinkings.
+  const enemyWrecks = () =>
+    page.locator('section[aria-label="Enemy dunes"] .sunk-ship[data-ship-id]').count()
+  for (let step = 0; step < 1500 && (await enemyWrecks()) < 2; step++) {
+    await page.evaluate(takeTurn)
+    await page.clock.runFor(200)
+  }
+  await page.clock.runFor(3000)
+  const log = await readLog(page)
+  const ids = await page
+    .locator('section[aria-label="Enemy dunes"] .sunk-ship[data-ship-id]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-ship-id')))
+  expect(ids.length).toBeGreaterThanOrEqual(2)
+  const enemyFlashes = log.flashes.filter((f) => f.side === 'ai')
+  // One flash per enemy ship lost, no more (plain hits never flash).
+  expect(enemyFlashes).toHaveLength(ids.length)
+  for (const f of enemyFlashes) {
+    expect(f.text).toMatch(
+      /^(SANDCRAWLER|CARRYALL|SPICE HARVESTER|ORNITHOPTER) LOST TO THE DESERT$/,
+    )
+    expect(f.live).toMatch(
+      /^Enemy (Sandcrawler|Carryall|Spice Harvester|Ornithopter) lost to the desert\.$/,
+    )
+    expect(f.pointerEvents).toBe('none')
+  }
+  const ownFlashes = log.flashes.filter((f) => f.side === 'player')
+  const ownWrecks = await page
+    .locator('section[aria-label="Your dunes"] .sunk-ship[data-ship-id]')
+    .count()
+  expect(ownFlashes).toHaveLength(ownWrecks)
+  // A shot's flash starts with its sink explosion, before the wreck appears.
+  const shot = shotWreck(log)
+  if (shot) {
+    const flash = log.flashes.filter((f) => f.t <= shot.t).at(-1)!
+    expect(shot.t - flash.t).toBeGreaterThanOrEqual(SINK_DELAY_MS - 20)
+    expect(shot.t - flash.t).toBeLessThanOrEqual(SINK_DELAY_MS + 150)
+  }
+  await expect(page.locator('.sink-flash__text')).toHaveCount(0)
+})
+
+test('the sink flash never blocks a click on the board under it', async ({ page }) => {
+  test.setTimeout(90_000)
+  await start(page)
+  await playUntil(page, (log) => log.flashes.some((f) => f.side === 'ai'))
+  const text = page.locator('section[aria-label="Enemy dunes"] .sink-flash__text')
+  await expect(text).toHaveCount(1)
+  const box = (await text.boundingBox())!
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('.sink-flash, .grid')?.className ?? '',
+    [box.x + box.width / 2, box.y + box.height / 2],
+  )
+  expect(hit).toContain('grid')
+  // The flash ends after about a second.
+  await page.clock.runFor(1100)
+  await expect(text).toHaveCount(0)
 })
