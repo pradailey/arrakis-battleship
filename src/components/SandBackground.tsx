@@ -37,6 +37,18 @@ const isShown = (el: Element) =>
     : true
 
 /** Rendered once behind the whole app: twilight sky, layered dunes, distant figures, drifting sand. */
+/** Mulberry32 seeded from the clock, kept apart from Math.random. */
+function sceneRandom(): () => number {
+  let a = (Date.now() ^ (performance.now() * 1000)) >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 export function SandBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const landRef = useRef<HTMLDivElement>(null)
@@ -55,7 +67,10 @@ export function SandBackground() {
     let grains: Grain[] = []
     let frame = 0
     let last = performance.now()
-    const spawnY = () => horizon + (height - horizon) * Math.random() ** 0.8
+    // A private generator: drawing from Math.random every frame would shift any seeded sequence
+    // the rest of the page (or a test) relies on by an amount that depends on frame rate.
+    const random = sceneRandom()
+    const spawnY = () => horizon + (height - horizon) * random() ** 0.8
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
@@ -68,12 +83,12 @@ export function SandBackground() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const count = Math.min(140, Math.floor((width * (height - horizon)) / 3500))
       grains = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
+        x: random() * width,
         y: spawnY(),
-        vx: 22 + Math.random() * 46,
-        vy: -6 + Math.random() * 6,
-        size: 0.6 + Math.random() * 1.4,
-        alpha: 0.15 + Math.random() * 0.4,
+        vx: 22 + random() * 46,
+        vy: -6 + random() * 6,
+        size: 0.6 + random() * 1.4,
+        alpha: 0.15 + random() * 0.4,
       }))
     }
 

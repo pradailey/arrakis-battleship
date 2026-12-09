@@ -304,6 +304,28 @@ test('end screen keeps the scene and fits both sizes', async ({ page }, info) =>
   await checkScreen(page, info, 'mobile', 'end')
 })
 
+test('the scene never draws from Math.random, so seeded matches do not drift with frame rate (BUG-F16-05)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const real = Math.random
+    const w = window as unknown as { randomCalls: number }
+    w.randomCalls = 0
+    Math.random = () => {
+      w.randomCalls++
+      return real()
+    }
+  })
+  await page.goto('./')
+  await expect(page.locator('.desert')).toHaveCount(1)
+  await page.waitForTimeout(1500)
+  await page.setViewportSize(MOBILE)
+  await page.waitForTimeout(500)
+  expect(
+    await page.evaluate(() => (window as unknown as { randomCalls: number }).randomCalls),
+  ).toBe(0)
+})
+
 test('reduced motion shows the scene as a still image', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
