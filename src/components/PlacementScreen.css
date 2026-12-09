@@ -1,4 +1,4 @@
-/* Placement screen layout, ship art layer, tray, guide, and controls hint */
+/* Placement screen layout, ship art layer, tray, and guide */
 
 .placement__header {
   justify-content: flex-start;
@@ -234,46 +234,7 @@
   transition: opacity 0.2s;
 }
 
-/* ---------- Persistent controls hint & keycaps ---------- */
-.controls-hint {
-  padding: 0.7rem 0.9rem;
-}
-
-.controls-hint__title {
-  margin: 0 0 0.4rem;
-  font-size: 0.88rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--theme-accent, var(--amber));
-}
-
-.controls-hint__list {
-  margin: 0;
-  padding-left: 1.1rem;
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.controls-hint__touch {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  color: var(--ink);
-}
-
-.controls-hint__touch + .controls-hint__touch {
-  margin-top: 0.4rem;
-}
-
-.keycap-group {
-  display: inline-flex;
-  gap: 2px;
-  vertical-align: baseline;
-}
-
+/* ---------- Keycaps ---------- */
 .keycap {
   display: inline-block;
   min-width: 1.45em;

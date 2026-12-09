@@ -2,7 +2,6 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { FLEET, type PlacedShip } from '../game'
-import { ControlsHint } from './ControlsHint'
 import { PlacementGuide } from './PlacementGuide'
 import { PlacementScreen } from './PlacementScreen'
 import { ShipTray } from './ShipTray'
@@ -44,6 +43,20 @@ describe('PlacementScreen markup', () => {
     expect(html).toContain('placement__ship-layer')
     expect(html).toContain('aria-label="Placement guide"')
   })
+
+  it('keeps only the top placement guide and omits the bottom-right controls box', () => {
+    const html = renderToStaticMarkup(
+      createElement(PlacementScreen, {
+        rocks: [],
+        faction: 'fremen',
+        onBack: noop,
+        onConfirm: noop,
+      }),
+    )
+    expect(html).toContain('aria-label="Placement guide"')
+    expect(html).not.toContain('controls-hint')
+    expect(html).not.toContain('aria-label="Placement controls"')
+  })
 })
 
 describe('ShipTray', () => {
@@ -65,24 +78,6 @@ describe('ShipTray', () => {
     expect(html).toContain('aria-pressed="true"')
     const checks = html.match(/class="dock__check"/g) ?? []
     expect(checks).toHaveLength(1)
-  })
-})
-
-describe('ControlsHint', () => {
-  it('shows keyboard shortcuts as key caps on pointer devices', () => {
-    const html = renderToStaticMarkup(createElement(ControlsHint, { isTouch: false }))
-    expect(html).toContain('data-input-mode="pointer"')
-    expect(html).toContain('<kbd class="keycap">R</kbd>')
-    expect(html).toContain('<kbd class="keycap">Enter</kbd>')
-    expect(html).toContain('Drag a ship onto the grid to place it.')
-    expect(html).toContain('Drag a placed ship to move it.')
-  })
-
-  it('shows the touch wording on touch devices', () => {
-    const html = renderToStaticMarkup(createElement(ControlsHint, { isTouch: true }))
-    expect(html).toContain('data-input-mode="touch"')
-    expect(html).toContain('Tap to select, drag to move, and tap again to rotate.')
-    expect(html).not.toContain('<kbd')
   })
 })
 

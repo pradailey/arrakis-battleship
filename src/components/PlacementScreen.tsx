@@ -36,7 +36,6 @@ import {
   selectedUnplacedMessage,
 } from '../content/placementCopy'
 import { factionCssVars } from '../theme'
-import { ControlsHint } from './ControlsHint'
 import type { CellInfo } from './Grid'
 import { Grid } from './Grid'
 import { PlacementGuide } from './PlacementGuide'
@@ -629,8 +628,6 @@ export function PlacementScreen({
               {startBattleHint(remaining, starting)}
             </p>
           </div>
-
-          <ControlsHint />
         </aside>
       </div>
     </div>

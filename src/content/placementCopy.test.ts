@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { ControlsHint } from '../components/ControlsHint'
 import { HowToPlay } from '../components/HowToPlay'
 import { PlacementGuide } from '../components/PlacementGuide'
 import { MAX_CLUSTER, ROCK_COUNT } from '../game'
@@ -11,8 +10,6 @@ import {
   GUIDE_STEPS_POINTER,
   GUIDE_STEPS_TOUCH,
   HELP_PLACEMENT,
-  HINT_POINTER,
-  HINT_TOUCH,
   RETIRED_CONTROL_WORDS,
   SHUFFLE_BUTTON,
   SHUFFLE_TIP,
@@ -43,10 +40,6 @@ const surfaces = {
         createElement(PlacementGuide, { open: true, onDismiss: noop, isTouch: true }),
       ),
     ),
-  'controls hint (pointer)': () =>
-    textOf(renderToStaticMarkup(createElement(ControlsHint, { isTouch: false }))),
-  'controls hint (touch)': () =>
-    textOf(renderToStaticMarkup(createElement(ControlsHint, { isTouch: true }))),
 }
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
@@ -75,17 +68,14 @@ describe('placement copy', () => {
   it('pointer copy rotates with a click or R everywhere', () => {
     const rotate = /(click|Click)[^.]*press R[^.]*rotate/
     expect(surfaces['guide (pointer)']()).toMatch(rotate)
-    expect(surfaces['controls hint (pointer)']()).toMatch(rotate)
     expect(surfaces['How to Play modal']()).toMatch(rotate)
     expect(readmePlacement).toMatch(rotate)
   })
 
   it('touch copy never tells the player to click or press R', () => {
-    for (const name of ['guide (touch)', 'controls hint (touch)'] as const) {
-      const text = surfaces[name]()
-      expect(text).not.toMatch(/\bclick\b|press R/i)
-      expect(text).toMatch(/tap[^.]*rotate/i)
-    }
+    const text = surfaces['guide (touch)']()
+    expect(text).not.toMatch(/\bclick\b|press R/i)
+    expect(text).toMatch(/tap[^.]*rotate/i)
   })
 
   it('the guide shows its four steps for the current input mode', () => {
@@ -95,12 +85,6 @@ describe('placement copy', () => {
     for (const step of GUIDE_STEPS_TOUCH) expect(touch).toContain(step)
     expect(GUIDE_STEPS_POINTER).toHaveLength(4)
     expect(GUIDE_STEPS_TOUCH).toHaveLength(4)
-  })
-
-  it('the controls hint shows the shared lines', () => {
-    const pointer = surfaces['controls hint (pointer)']()
-    for (const line of HINT_POINTER) expect(pointer).toContain(line)
-    expect(surfaces['controls hint (touch)']()).toContain(HINT_TOUCH)
   })
 
   it('How to Play explains placement and boulders with the shared lines', () => {
