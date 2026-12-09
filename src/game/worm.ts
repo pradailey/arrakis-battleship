@@ -116,10 +116,6 @@ function applyRecordEvent(boards: RecordBoards, e: MatchEvent): void {
       opponent(e.by),
       e.shots.map((s) => s.coord),
     )
-    hit(
-      e.by,
-      e.friendly.map((f) => f.coord),
-    )
   } else if (e.type === 'worm-strike') {
     for (const h of e.hits) hit(h.side, [h.coord])
   }
