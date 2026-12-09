@@ -9,20 +9,44 @@ const yourTurn = (page: Page) =>
 const myShots = async (page: Page) =>
   (await page.locator('.log__list li').allInnerTexts()).filter((l) => MY_SHOT.test(l))
 
-/** Records every worm phase the layer shows, as "target:phase", so short phases are not missed. */
+/**
+ * Records every worm phase the layer shows, as "target:phase", plus what each phase drew (ripples,
+ * the worm, the quake), so phases shorter than Playwright's polling interval are not missed.
+ */
+type Drawn = { ripples: number; rings: number; worm: boolean; quake: boolean; reduced: boolean }
+
 async function recordPhases(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = []
-    Object.assign(window, { wormPhases: seen })
+    const drawn: Record<string, Drawn> = {}
+    Object.assign(window, { wormPhases: seen, wormDrawn: drawn })
     new MutationObserver(() => {
       const el = document.querySelector('[data-testid="worm-layer"]')
       const now = el ? `${el.getAttribute('data-target')}:${el.getAttribute('data-phase')}` : null
-      if (now && seen.at(-1) !== now) seen.push(now)
+      if (!el || !now) return
+      if (seen.at(-1) !== now) seen.push(now)
+      const d = (drawn[now] ??= { ripples: 0, rings: 0, worm: false, quake: false, reduced: false })
+      d.ripples = Math.max(d.ripples, el.querySelectorAll('.worm-ripple').length)
+      d.rings = Math.max(d.rings, el.querySelectorAll('.worm-ring, .worm-sand').length)
+      d.reduced ||= el.getAttribute('data-reduced-motion') === 'true'
+      d.worm ||= !!el.querySelector('[data-testid="worm"]')
+      d.quake ||= !!document.querySelector('.game__boards--quake')
     }).observe(document, { subtree: true, childList: true, attributes: true })
   })
 }
 const phases = (page: Page) =>
   page.evaluate(() => (window as unknown as { wormPhases: string[] }).wormPhases)
+const drawn = (page: Page, phase: string) =>
+  page.evaluate(
+    (p) => (window as unknown as { wormDrawn: Record<string, Drawn> }).wormDrawn[p],
+    phase,
+  )
+const phaseSeen = (page: Page, phase: string) =>
+  page.waitForFunction(
+    (p) => (window as unknown as { wormPhases: string[] }).wormPhases.includes(p),
+    phase,
+    { timeout: 10_000 },
+  )
 
 /** Fires at a cell nobody has struck yet, picked from the live board. */
 async function fireAtUnknown(page: Page) {
@@ -67,23 +91,30 @@ test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the w
     .getByRole('button', { name: /, unknown$/ })
     .first()
     .click()
-  await expect(layer(page)).toHaveAttribute('data-phase', 'approach', { timeout: 5_000 })
-  await expect(layer(page).locator('.worm-ripple')).toHaveCount(3)
+  // The approach lasts under a second, so its ripples are read from the in-page recorder rather
+  // than by polling (BUG-F16-04).
+  await phaseSeen(page, 'ai:approach')
   // Input stays locked while the worm plays: a click on the enemy board is ignored.
   await enemy(page)
     .getByRole('button', { name: /, unknown$/ })
     .last()
     .click({ force: true })
-  await expect(layer(page)).toHaveAttribute('data-phase', 'surface')
-  await expect(page.getByTestId('worm')).toBeVisible()
-  await expect(page.locator('.game__boards')).toHaveClass(/game__boards--quake/)
+  await phaseSeen(page, 'ai:surface')
   await yourTurn(page)
+  expect(await drawn(page, 'ai:approach')).toMatchObject({ ripples: 3, worm: false })
+  expect(await drawn(page, 'ai:surface')).toMatchObject({ worm: true, quake: true })
   await expect(
     page.locator('.log__list li').filter({ hasText: /^The worm strikes the enemy fleet: / }),
   ).toHaveText([/^The worm strikes the enemy fleet: (no cells|\d+ cells?) hit\./])
   expect((await myShots(page)).length).toBe(before + 1)
   await expect(enemy(page).locator('.cell--worm')).toHaveCount(0)
-  expect(await phases(page)).toEqual([
+  // A strike that sinks a ship adds a 'sinking' phase right after its submerge; whether it does
+  // depends on where the fleets lie, so the order is checked without it.
+  const seq = await phases(page)
+  seq.forEach((p, i) => {
+    if (p.endsWith(':sinking')) expect(seq[i - 1]).toBe(p.replace(':sinking', ':submerge'))
+  })
+  expect(seq.filter((p) => !p.endsWith(':sinking'))).toEqual([
     'ai:sign',
     'player:sign',
     'ai:approach',
@@ -104,6 +135,7 @@ test('reduced motion: the worm is a short flash and ripple with no worm drawn or
 }) => {
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await recordPhases(page)
   await page.goto('./')
   await startBattle(page)
   for (let i = 0; i < 4; i++) await fireAtUnknown(page)
@@ -112,12 +144,17 @@ test('reduced motion: the worm is a short flash and ripple with no worm drawn or
     .getByRole('button', { name: /, unknown$/ })
     .first()
     .click()
-  await expect(layer(page)).toHaveAttribute('data-reduced-motion', 'true')
-  await expect(layer(page).locator('.worm-ring, .worm-sand')).not.toHaveCount(0)
-  await expect(page.getByTestId('worm')).toHaveCount(0)
-  await expect(page.locator('.game__boards--quake')).toHaveCount(0)
   const started = Date.now()
+  // Each reduced phase is shorter than Playwright's polling, so read what the recorder saw.
+  await phaseSeen(page, 'ai:approach')
   await yourTurn(page)
+  const strike = (await phases(page)).filter((p) => p.startsWith('ai:'))
+  for (const p of strike) {
+    expect(await drawn(page, p), p).toMatchObject({ reduced: true, worm: false, quake: false })
+  }
+  expect(
+    Math.max(...(await Promise.all(strike.map(async (p) => (await drawn(page, p))!.rings)))),
+  ).toBeGreaterThan(0)
   // Both teams' strikes, the AI's shot and its sign play out in well under the full animation.
   expect(Date.now() - started).toBeLessThan(4_000)
   await expect(page.locator('.log__list li').filter({ hasText: /^The worm strikes/ })).toHaveCount(

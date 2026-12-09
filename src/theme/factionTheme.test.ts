@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { hueSaturation } from './contrast'
+import { contrastRatio, hueSaturation } from './contrast'
 import {
   boardThemesFor,
   FACTION_THEMES,
@@ -107,6 +107,23 @@ describe('hit and miss marker contrast', () => {
       expect(hueSaturation(theme.miss.mark).saturation).toBeLessThan(0.35)
       expect(theme.vars['--theme-miss-mark']).toBe(theme.miss.mark)
       expect(missContrast(theme)).toBeGreaterThanOrEqual(1.8)
+    }
+  })
+
+  it('keeps the primary button label at AA contrast on every gradient stop, default and themed (BUG-F20-6)', () => {
+    const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+    const rule = /\.btn--primary \{([^}]*)\}/.exec(css)![1]!
+    const label = /\scolor: (#[0-9a-f]{6})/i.exec(rule)![1]!
+    const gradients = [
+      /background: (linear-gradient\([^;]*\));/.exec(rule)![1]!,
+      ...Object.values(FACTION_THEMES).map(
+        (t) => factionCssVars(t.id)['--theme-btn-primary-bg'] ?? '',
+      ),
+    ]
+    for (const gradient of gradients) {
+      const stops = gradient.match(/#[0-9a-f]{6}/gi)!
+      expect(stops.length).toBeGreaterThan(1)
+      for (const stop of stops) expect(contrastRatio(label, stop), stop).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

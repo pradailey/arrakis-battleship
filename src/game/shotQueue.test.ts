@@ -24,6 +24,7 @@ import {
   shownWormSign,
   WORM_APPROACH_MS,
   WORM_SUBMERGE_MS,
+  wormAnimationMs,
   WORM_SURFACE_MS,
   WORM_WARNING_MS,
 } from './shotQueue'
@@ -357,6 +358,21 @@ describe('worm in the queue', () => {
       q = advanceQueue(q).state
     }
     expect(isInputLocked(q, 'player-turn')).toBe(false)
+  })
+
+  it('caps the submerge animation at WORM_SUBMERGE_MS even when a kill holds the phase for the sink explosion (BUG-F15-6)', () => {
+    let q = enqueueEvents(createShotQueue(), [strike(true)]).state
+    while (!(q.active?.kind === 'worm-strike' && q.active.phase === 'submerge')) {
+      q = advanceQueue(q).state
+    }
+    const submerge = q.active!
+    expect(durationForItem(submerge, false)).toBe(SINK_DELAY_MS)
+    expect(wormAnimationMs(submerge, false)).toBe(WORM_SUBMERGE_MS)
+    expect(wormAnimationMs(submerge, true)).toBe(REDUCED_WORM_PHASE_MS)
+    const quiet = enqueueEvents(createShotQueue(), [strike(false)]).state.active!
+    expect(wormAnimationMs(quiet, false)).toBe(WORM_APPROACH_MS)
+    const sign = enqueueEvents(createShotQueue(), [warning]).state.active!
+    expect(wormAnimationMs(sign, false)).toBe(WORM_WARNING_MS)
   })
 
   it('times the full animation, and a much shorter flash-and-ripple under reduced motion', () => {

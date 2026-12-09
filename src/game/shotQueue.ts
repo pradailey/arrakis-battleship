@@ -268,6 +268,17 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
   }
 }
 
+/**
+ * How long the worm layer's animation for this item runs. A kill holds the submerge phase for the
+ * sink explosion, but the worm still dives back under in its usual time.
+ */
+export function wormAnimationMs(item: ShotQueueItem, reducedMotion: boolean): number {
+  if (item.kind === 'worm-strike' && item.phase === 'submerge') {
+    return reducedMotion ? REDUCED_WORM_PHASE_MS : WORM_SUBMERGE_MS
+  }
+  return durationForItem(item, reducedMotion)
+}
+
 const LAUNCH_SOUND: Readonly<Record<NormalWeaponId, QueueSound>> = {
   maula: 'maulaLaunch',
   artillery: 'artilleryLaunch',

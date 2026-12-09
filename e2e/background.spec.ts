@@ -151,12 +151,10 @@ async function textContrast(page: Page): Promise<TextSample[]> {
 }
 
 async function expectReadableText(page: Page, where: string) {
-  // Text that fails even on the plain night backdrop (a theme colour choice) is not caused by the
-  // scene, so it only fails here when the scene pulls it lower than the plain backdrop does.
-  const weak = (await textContrast(page)).filter(
-    (s) => s.overScene && s.ratio < s.needed && s.ratio < s.plainRatio - 0.1,
-  )
-  expect(weak, `${where}: text below WCAG AA contrast over the background`).toEqual([])
+  // Every visible text must pass, whether the scene shows through or it sits on an opaque panel
+  // or button (BUG-F20-6, BUG-F20-7: theme colours below AA on their own backing).
+  const weak = (await textContrast(page)).filter((s) => s.ratio < s.needed)
+  expect(weak, `${where}: text below WCAG AA contrast`).toEqual([])
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -298,10 +296,36 @@ test('end screen keeps the scene and fits both sizes', async ({ page }, info) =>
   // CSS fades run on real time, while the fake clock also holds back animation frames.
   await page.waitForTimeout(800)
   await page.clock.runFor(2000)
+  await page.getByText('Enemy fleet positions').click()
+  await expect(page.locator('.endscreen__reveal li').first()).toBeVisible()
   await checkScreen(page, info, 'desktop', 'end')
   await page.setViewportSize(MOBILE)
   await page.clock.runFor(1000)
   await checkScreen(page, info, 'mobile', 'end')
+})
+
+test('the scene never draws from Math.random, so seeded matches do not drift with frame rate (BUG-F16-05)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const real = Math.random
+    const w = window as unknown as { randomCalls: string[] }
+    w.randomCalls = []
+    Math.random = () => {
+      w.randomCalls.push(new Error('Math.random').stack ?? '')
+      return real()
+    }
+  })
+  await page.goto('./')
+  await expect(page.locator('.desert')).toHaveCount(1)
+  // React DOM draws two random keys once while its module loads; a fixed count shifts nothing.
+  await page.evaluate(() => ((window as unknown as { randomCalls: string[] }).randomCalls = []))
+  await page.waitForTimeout(1500)
+  await page.setViewportSize(MOBILE)
+  await page.waitForTimeout(500)
+  expect(
+    await page.evaluate(() => (window as unknown as { randomCalls: string[] }).randomCalls),
+  ).toEqual([])
 })
 
 test('reduced motion shows the scene as a still image', async ({ page }) => {
