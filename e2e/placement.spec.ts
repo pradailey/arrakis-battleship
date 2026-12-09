@@ -81,12 +81,11 @@ test('no orientation toggle exists; guide dismisses and reopens via ?', async ({
 
   await page.getByRole('button', { name: 'Placement guide' }).click()
   await expect(guide).toBeVisible()
+  await expect(guide.locator('kbd.keycap', { hasText: /^R$/ })).toBeVisible()
 
-  // Persistent controls hint with key caps is visible
-  const hint = page.locator('.controls-hint')
-  await expect(hint).toBeVisible()
-  await expect(hint.locator('kbd.keycap', { hasText: /^R$/ })).toBeVisible()
-  await expect(hint.locator('kbd.keycap', { hasText: /^Enter$/ })).toBeVisible()
+  // Bottom-right controls box is removed; only the top guide remains
+  await expect(page.locator('.controls-hint')).toHaveCount(0)
+  await expect(page.locator('[aria-label="Placement controls"]')).toHaveCount(0)
 })
 
 test('ship tray shows faction ShipArt, selection state, drag to place, and moving a placed ship', async ({
@@ -203,15 +202,16 @@ test('placement screen fits a 375px mobile viewport with no horizontal overflow'
   )
   expect(overflow).toBeLessThanOrEqual(0)
 
-  for (const selector of ['.placement-guide', '.grid-wrap', '.dock', '.controls-hint']) {
+  for (const selector of ['.placement-guide', '.grid-wrap', '.dock']) {
     const box = await page.locator(selector).boundingBox()
     expect(box, selector).not.toBeNull()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(375)
   }
+  await expect(page.locator('.controls-hint')).toHaveCount(0)
 })
 
-test('touch devices show the touch controls hint and support tap-to-select then tap-to-rotate', async ({
+test('touch devices show the touch guide and support tap-to-select then tap-to-rotate', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -221,10 +221,11 @@ test('touch devices show the touch controls hint and support tap-to-select then 
   const page = await context.newPage()
   await gotoPlacement(page)
 
-  const hint = page.locator('.controls-hint')
-  await expect(hint).toHaveAttribute('data-input-mode', 'touch')
-  await expect(hint).toContainText('Tap to select, drag to move, and tap again to rotate.')
-  await expect(hint.locator('kbd.keycap')).toHaveCount(0)
+  const guide = page.locator('.placement-guide')
+  await expect(guide).toHaveAttribute('data-input-mode', 'touch')
+  await expect(guide).toContainText('Tap it again to rotate.')
+  await expect(guide.locator('kbd.keycap')).toHaveCount(0)
+  await expect(page.locator('.controls-hint')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Shuffle' }).tap()
   const shipCell = page.locator('.placement__grid button.cell--ship').first()

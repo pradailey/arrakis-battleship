@@ -37,7 +37,7 @@ async function checkNoToggle(page: Page) {
   await expect(page.locator('.placement')).not.toContainText(/Turn:|\bHorizontal\b|\bVertical\b/i)
 }
 
-test('desktop: How to Play, guide and hint describe click-or-R and Shuffle, with no toggle', async ({
+test('desktop: How to Play and guide describe click-or-R and Shuffle, with no toggle or controls box', async ({
   page,
 }) => {
   await checkHowToPlay(page, 1280)
@@ -50,10 +50,7 @@ test('desktop: How to Play, guide and hint describe click-or-R and Shuffle, with
   await expect(guide).toContainText(SHUFFLE_TIP)
   await expect(guide).not.toContainText(RETIRED)
 
-  const hint = page.locator('.controls-hint')
-  await expect(hint).toContainText('Click a ship, or press R, to rotate it.')
-  await expect(hint).toContainText(SHUFFLE_TIP)
-  await expect(hint).not.toContainText(RETIRED)
+  await expect(page.locator('.controls-hint')).toHaveCount(0)
 })
 
 async function touchPage(browser: Browser) {
@@ -65,7 +62,7 @@ async function touchPage(browser: Browser) {
   return { context, page: await context.newPage() }
 }
 
-test('375px touch: How to Play, guide and hint use tap wording and Shuffle, with no toggle', async ({
+test('375px touch: How to Play and guide use tap wording and Shuffle, with no toggle or controls box', async ({
   browser,
 }) => {
   const { context, page } = await touchPage(browser)
@@ -80,10 +77,7 @@ test('375px touch: How to Play, guide and hint use tap wording and Shuffle, with
   await expect(guide).toContainText(SHUFFLE_TIP)
   await expect(guide).not.toContainText(RETIRED)
 
-  const hint = page.locator('.controls-hint')
-  await expect(hint).toHaveAttribute('data-input-mode', 'touch')
-  await expect(hint).toContainText(SHUFFLE_TIP)
-  await expect(hint).not.toContainText(RETIRED)
+  await expect(page.locator('.controls-hint')).toHaveCount(0)
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
