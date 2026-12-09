@@ -195,7 +195,8 @@ test('the last-shot outline waits for the impact, the banner tracks the flight, 
   )
   await page
     .locator('section[aria-label="Enemy dunes"]')
-    .getByRole('button', { name: /, boulder, blocked/ })
+    // The first shot can itself land on a boulder; aim at one nobody has shot yet.
+    .getByRole('button', { name: /, boulder, blocked(?!, shot wasted)/ })
     .first()
     .click()
   const fill = await fillPromise
