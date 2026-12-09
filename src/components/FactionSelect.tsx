@@ -1,11 +1,12 @@
 import type { CSSProperties, KeyboardEvent } from 'react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { audio } from '../audio'
 import type { FactionId } from '../game/faction'
 import { FACTION_INFO, FACTIONS, fleetLabels } from '../game/faction'
 import type { FactionStats } from '../hooks/statsStore'
 import { factionCssVars } from '../theme'
 import { FactionWeapons } from './FactionWeapons'
+import { HowToPlay } from './HowToPlay'
 import { SoundButton } from './SoundButton'
 import './FactionSelect.css'
 
@@ -81,6 +82,7 @@ function HarkonnenCrest() {
 }
 
 export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }: Props) {
+  const [showHelp, setShowHelp] = useState(false)
   const cardRefs = useRef<Partial<Record<FactionId, HTMLButtonElement | null>>>({})
   const labels = fleetLabels(selected)
 
@@ -122,6 +124,12 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
           Back
         </SoundButton>
         <h2>Choose your faction</h2>
+        <SoundButton
+          className="btn btn--small faction-select__help"
+          onClick={() => setShowHelp(true)}
+        >
+          How to Play
+        </SoundButton>
       </header>
 
       <div className="faction-select__body">
@@ -186,6 +194,7 @@ export function FactionSelect({ selected, stats, onSelect, onBack, onContinue }:
           </SoundButton>
         </div>
       </div>
+      {showHelp && <HowToPlay onClose={() => setShowHelp(false)} faction={selected} />}
     </div>
   )
 }

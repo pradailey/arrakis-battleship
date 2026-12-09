@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { audio } from '../audio'
 import type { HelpStepId, PictureId } from '../content/helpCopy'
 import {
   HELP_BOULDERS,
@@ -10,12 +11,15 @@ import {
   QUICK_TIPS,
   THUMPER_AREA,
 } from '../content/helpCopy'
+import type { HelpTabId } from '../content/newcomerCopy'
+import { HELP_TABS } from '../content/newcomerCopy'
 import type { FactionId } from '../game/faction'
 import { loadFaction } from '../hooks/factionStore'
 import { browserStorage } from '../hooks/settingsStore'
 import { AreaPicture, DemoBoard, FactionPicture, LegendIcon } from './HelpDemo'
 import { HELP_SCENES, sceneFaction } from './helpScenes'
 import { Modal } from './Modal'
+import { NewcomerGuide } from './NewcomerGuide'
 import { SoundButton } from './SoundButton'
 
 /** A horizontal drag at least this long (px) on a touch screen turns the page. */
@@ -25,6 +29,8 @@ type Props = {
   onClose: () => void
   /** Step to open on, 0-based. */
   initialStep?: number
+  /** Tab to open on ('steps' or 'quick'). */
+  initialTab?: HelpTabId
   /** Faction whose art the pictures use. Defaults to the saved choice. */
   faction?: FactionId
 }
@@ -97,11 +103,19 @@ function Legend({ faction }: { faction: FactionId }) {
   )
 }
 
-export function HowToPlay({ onClose, initialStep = 0, faction: factionProp }: Props) {
+export function HowToPlay({
+  onClose,
+  initialStep = 0,
+  initialTab = 'steps',
+  faction: factionProp,
+}: Props) {
   const count = HELP_STEPS.length
+  const [tab, setTab] = useState<HelpTabId>(initialTab)
   const [step, setStep] = useState(() => Math.max(0, Math.min(count - 1, initialStep)))
   const faction = useMemo(() => factionProp ?? loadFaction(browserStorage()), [factionProp])
   const stepsRef = useRef<HTMLDivElement>(null)
+  const quickRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef<Partial<Record<HelpTabId, HTMLButtonElement | null>>>({})
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const current = HELP_STEPS[step]!
 
@@ -109,11 +123,34 @@ export function HowToPlay({ onClose, initialStep = 0, faction: factionProp }: Pr
     stepsRef.current?.scrollTo?.({ top: 0 })
   }, [step])
 
+  useEffect(() => {
+    if (tab === 'quick') quickRef.current?.scrollTo?.({ top: 0 })
+  }, [tab])
+
   const go = (next: number) => setStep(Math.max(0, Math.min(count - 1, next)))
   const atStart = step === 0
   const atEnd = step === count - 1
 
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const tabCount = HELP_TABS.length
+    let nextIndex: number | null = null
+    if (e.key === 'ArrowRight') nextIndex = (index + 1) % tabCount
+    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + tabCount) % tabCount
+    else if (e.key === 'Home') nextIndex = 0
+    else if (e.key === 'End') nextIndex = tabCount - 1
+    if (nextIndex === null) return
+    e.preventDefault()
+    e.stopPropagation()
+    const nextTab = HELP_TABS[nextIndex]!.id
+    audio.play('click')
+    setTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
+  }
+
   const onKeyDown = (e: KeyboardEvent) => {
+    if (tab !== 'steps') return
+    if ((e.target as HTMLElement | null)?.getAttribute?.('role') === 'tab') return
     const moves: Record<string, number> = {
       ArrowRight: step + 1,
       ArrowLeft: step - 1,
@@ -142,99 +179,151 @@ export function HowToPlay({ onClose, initialStep = 0, faction: factionProp }: Pr
   return (
     <Modal title="How to Play" onClose={onClose} className="help">
       <div className="help__frame" onKeyDown={onKeyDown}>
-        <div className="help__progress">
-          <p className="help__count" aria-live="polite">
-            Step {step + 1} of {count}: {current.title}
-          </p>
-          <div className="help__bar" aria-hidden="true">
-            <span style={{ width: `${((step + 1) / count) * 100}%` }} />
-          </div>
-          <nav aria-label="Steps">
-            <ol className="help__nav">
-              {HELP_STEPS.map((s, i) => (
-                <li key={s.id}>
-                  <SoundButton
-                    className={`help__dot${i === step ? ' is-current' : ''}${i < step ? ' is-done' : ''}`}
-                    aria-label={`Step ${i + 1}: ${s.title}`}
-                    aria-current={i === step ? 'step' : undefined}
-                    aria-controls={`help-step-${s.id}`}
-                    onClick={() => go(i)}
-                  >
-                    {i + 1}
-                  </SoundButton>
-                </li>
-              ))}
-            </ol>
-          </nav>
+        <div className="help__tabs" role="tablist" aria-label="How to Play guides">
+          {HELP_TABS.map((t, index) => {
+            const selected = tab === t.id
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[t.id] = el
+                }}
+                type="button"
+                id={`help-tab-${t.id}`}
+                role="tab"
+                className={`help__tab${selected ? ' is-active' : ''}`}
+                aria-selected={selected}
+                aria-controls={`help-panel-${t.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => {
+                  audio.play('click')
+                  setTab(t.id)
+                }}
+                onKeyDown={(e) => onTabKeyDown(e, index)}
+              >
+                {t.label}
+              </button>
+            )
+          })}
         </div>
+
         <div
-          ref={stepsRef}
-          className="help__steps"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (swipe.current = null)}
+          id="help-panel-steps"
+          role="tabpanel"
+          aria-labelledby="help-tab-steps"
+          className="help__panel"
+          hidden={tab !== 'steps'}
         >
-          {HELP_STEPS.map((s, i) => (
-            <section
-              key={s.id}
-              id={`help-step-${s.id}`}
-              className="help__step"
-              data-step={s.id}
-              aria-labelledby={`help-step-${s.id}-title`}
-              hidden={i !== step}
-            >
-              <h3 id={`help-step-${s.id}-title`} className="help__step-title">
-                <span className="help__step-num">{i + 1}.</span> {s.title}
-              </h3>
-              <StepPictures id={s.id} faction={faction} />
-              <ul className="help__lines">
-                {s.lines.map((line) => (
-                  <li key={line}>{line}</li>
+          <div className="help__progress">
+            <p className="help__count" aria-live="polite">
+              Step {step + 1} of {count}: {current.title}
+            </p>
+            <div className="help__bar" aria-hidden="true">
+              <span style={{ width: `${((step + 1) / count) * 100}%` }} />
+            </div>
+            <nav aria-label="Steps">
+              <ol className="help__nav">
+                {HELP_STEPS.map((s, i) => (
+                  <li key={s.id}>
+                    <SoundButton
+                      className={`help__dot${i === step ? ' is-current' : ''}${i < step ? ' is-done' : ''}`}
+                      aria-label={`Step ${i + 1}: ${s.title}`}
+                      aria-current={i === step ? 'step' : undefined}
+                      aria-controls={`help-step-${s.id}`}
+                      onClick={() => go(i)}
+                    >
+                      {i + 1}
+                    </SoundButton>
+                  </li>
                 ))}
-              </ul>
-              {s.id === 'fire' && (
-                <>
-                  <section className="help__boulders" aria-labelledby="help-boulders-title">
-                    <h4 id="help-boulders-title">Boulders</h4>
+              </ol>
+            </nav>
+          </div>
+          <div
+            ref={stepsRef}
+            className="help__steps"
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (swipe.current = null)}
+          >
+            {HELP_STEPS.map((s, i) => (
+              <section
+                key={s.id}
+                id={`help-step-${s.id}`}
+                className="help__step"
+                data-step={s.id}
+                aria-labelledby={`help-step-${s.id}-title`}
+                hidden={i !== step}
+              >
+                <h3 id={`help-step-${s.id}-title`} className="help__step-title">
+                  <span className="help__step-num">{i + 1}.</span> {s.title}
+                </h3>
+                <StepPictures id={s.id} faction={faction} />
+                <ul className="help__lines">
+                  {s.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                {s.id === 'fire' && (
+                  <>
+                    <section className="help__boulders" aria-labelledby="help-boulders-title">
+                      <h4 id="help-boulders-title">Boulders</h4>
+                      <ul>
+                        {HELP_BOULDERS.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </section>
+                    <Legend faction={faction} />
+                  </>
+                )}
+                {s.id === 'result' && (
+                  <aside className="help-tips" aria-labelledby="help-tips-title">
+                    <h4 id="help-tips-title">Quick tips</h4>
                     <ul>
-                      {HELP_BOULDERS.map((line) => (
-                        <li key={line}>{line}</li>
+                      {QUICK_TIPS.map((tip) => (
+                        <li key={tip}>{tip}</li>
                       ))}
                     </ul>
-                  </section>
-                  <Legend faction={faction} />
-                </>
-              )}
-              {s.id === 'result' && (
-                <aside className="help-tips" aria-labelledby="help-tips-title">
-                  <h4 id="help-tips-title">Quick tips</h4>
-                  <ul>
-                    {QUICK_TIPS.map((tip) => (
-                      <li key={tip}>{tip}</li>
-                    ))}
-                  </ul>
-                </aside>
-              )}
-            </section>
-          ))}
+                  </aside>
+                )}
+              </section>
+            ))}
+          </div>
         </div>
+
+        <div
+          ref={quickRef}
+          id="help-panel-quick"
+          role="tabpanel"
+          aria-labelledby="help-tab-quick"
+          className="help__panel help__panel--scroll"
+          hidden={tab !== 'quick'}
+        >
+          {tab === 'quick' && <NewcomerGuide faction={faction} />}
+        </div>
+
         <div className="help__footer">
-          <SoundButton
-            className="btn btn--small"
-            aria-disabled={atStart || undefined}
-            sound={atStart ? null : 'click'}
-            onClick={() => go(step - 1)}
-          >
-            Back
-          </SoundButton>
-          <SoundButton
-            className="btn btn--small btn--primary"
-            aria-disabled={atEnd || undefined}
-            sound={atEnd ? null : 'click'}
-            onClick={() => go(step + 1)}
-          >
-            Next
-          </SoundButton>
+          {tab === 'steps' && (
+            <>
+              <SoundButton
+                className="btn btn--small"
+                aria-disabled={atStart || undefined}
+                sound={atStart ? null : 'click'}
+                onClick={() => go(step - 1)}
+              >
+                Back
+              </SoundButton>
+              <SoundButton
+                className="btn btn--small btn--primary"
+                aria-disabled={atEnd || undefined}
+                sound={atEnd ? null : 'click'}
+                onClick={() => go(step + 1)}
+              >
+                Next
+              </SoundButton>
+            </>
+          )}
           <SoundButton sound="back" className="btn btn--small help__close" onClick={onClose}>
             Close
           </SoundButton>

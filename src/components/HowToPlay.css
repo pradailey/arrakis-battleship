@@ -20,6 +20,57 @@
   gap: 0.6rem;
 }
 
+.help__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 0.45rem;
+}
+
+.help__tab {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.help__tab.is-active {
+  background: rgb(255 180 70 / 16%);
+  border-color: var(--amber);
+  color: var(--gold);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+
+.help__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help__panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.6rem;
+}
+
+.help__panel[hidden] {
+  display: none;
+}
+
+.help__panel--scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-right: 0.25rem;
+}
+
 .help__count {
   margin: 0 0 0.35rem;
   color: var(--muted);
