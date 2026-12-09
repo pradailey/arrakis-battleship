@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { MY_SHOT, startBattle } from './helpers.ts'
+import { MY_SHOT, showBattleLog, startBattle } from './helpers.ts'
 
 const enemy = (page: Page) => page.locator('section[aria-label="Enemy dunes"]')
 const layer = (page: Page) => page.getByTestId('worm-layer')
@@ -32,6 +32,11 @@ async function fireAtUnknown(page: Page) {
     .first()
     .click()
 }
+
+// These tests read the battle log, which is off by default.
+test.beforeEach(async ({ page }) => {
+  await showBattleLog(page)
+})
 
 test('your 4th move calls worm sign on the enemy dunes, and your 5th sends the worm across it', async ({
   page,

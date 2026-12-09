@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { showBattleLog, startBattle } from './helpers.ts'
 
 const ENEMY = 'section[aria-label="Enemy dunes"]'
 const OWN = 'section[aria-label="Your dunes"]'
@@ -23,6 +23,11 @@ async function shoot(page: Page, tap = false) {
   await expect(logItems(page)).not.toHaveCount(before)
   await yourTurn(page)
 }
+
+// These tests read the battle log, which is off by default.
+test.beforeEach(async ({ page }) => {
+  await showBattleLog(page)
+})
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 860 } })

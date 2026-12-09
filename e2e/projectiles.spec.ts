@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { audioCounters, ENEMY_SHOT, instrumentAudio, MY_SHOT, startBattle } from './helpers.ts'
+import {
+  audioCounters,
+  ENEMY_SHOT,
+  instrumentAudio,
+  MY_SHOT,
+  showBattleLog,
+  startBattle,
+} from './helpers.ts'
 
 type ObservedAnim = {
   testId: string
@@ -51,6 +58,7 @@ const getAnimations = (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   await instrumentAudio(page)
+  await showBattleLog(page)
 })
 
 test('player and AI shots animate sequentially, lock input in flight, and trigger audio', async ({

@@ -5,6 +5,7 @@ import {
   instrumentAudio,
   MY_SHOT,
   myShotAt,
+  showBattleLog,
   startBattle,
 } from './helpers.ts'
 
@@ -32,6 +33,7 @@ test('no audio before the first interaction; ambient starts once and survives sc
 })
 
 test('clicks during the AI turn and repeat clicks are ignored', async ({ page }) => {
+  await showBattleLog(page)
   await page.goto('./')
   await startBattle(page)
   const enemy = page.locator('section[aria-label="Enemy dunes"] button')
@@ -45,6 +47,7 @@ test('clicks during the AI turn and repeat clicks are ignored', async ({ page })
 })
 
 test('keyboard only: arrows move and Enter fires', async ({ page }) => {
+  await showBattleLog(page)
   await page.goto('./')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
@@ -69,7 +72,7 @@ test('keyboard only: arrows move and Enter fires', async ({ page }) => {
 
 test('settings survive reload and corrupted storage falls back to defaults', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Volume' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   const music = page.getByRole('slider', { name: 'Music volume' })
   const sfx = page.getByRole('slider', { name: 'Effects volume' })
   await music.focus()
@@ -81,7 +84,7 @@ test('settings survive reload and corrupted storage falls back to defaults', asy
   await page.getByRole('button', { name: 'Mute sound' }).click()
   await page.getByRole('button', { name: /Difficulty/ }).click()
   await page.reload()
-  await page.getByRole('button', { name: 'Volume' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   await expect(music).toHaveValue('0')
   await expect(sfx).toHaveValue('100')
   await expect(page.getByRole('button', { name: 'Unmute sound' })).toBeVisible()
@@ -94,12 +97,13 @@ test('settings survive reload and corrupted storage falls back to defaults', asy
   await page.evaluate((k) => localStorage.setItem(k, '{"musicVolume":"loud", nope'), KEY)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Start Match' })).toBeVisible()
-  await page.getByRole('button', { name: 'Volume' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   await expect(music).toHaveValue('60')
   await expect(sfx).toHaveValue('80')
 })
 
 test('restarting mid-game starts a clean match', async ({ page }) => {
+  await showBattleLog(page)
   await page.goto('./')
   await startBattle(page)
   await page.locator('section[aria-label="Enemy dunes"] button').nth(55).click()
