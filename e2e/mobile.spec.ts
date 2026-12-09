@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { myShotAt, startBattle, waitForBattle } from './helpers.ts'
+import { myShotAt, showBattleLog, startBattle, waitForBattle } from './helpers.ts'
 
 const VIEWPORTS = [
   { width: 320, height: 640 },
@@ -40,6 +40,7 @@ for (const viewport of VIEWPORTS) {
 }
 
 test('a tap on an enemy cell fires a shot on a phone', async ({ page }) => {
+  await showBattleLog(page)
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('./')
   await startBattle(page)
@@ -48,11 +49,11 @@ test('a tap on an enemy cell fires a shot on a phone', async ({ page }) => {
 })
 
 for (const width of [320, 375, 600, 1280]) {
-  test(`in-game volume panel is fully on screen at ${width}px`, async ({ page }) => {
+  test(`in-game settings panel is fully on screen at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('./')
     await startBattle(page)
-    await page.getByRole('button', { name: 'Volume settings' }).click()
+    await page.getByRole('button', { name: 'Settings' }).click()
     await expectInsideViewport(page, '#header-volume')
     await expect(page.getByRole('slider', { name: 'Music volume' })).toBeInViewport({ ratio: 1 })
   })

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { showBattleLog, startBattle } from './helpers.ts'
 
 type Start = { t: number; file: boolean }
 /** A wreck appearing, with the newest battle-log line at that moment (what sank it). */
@@ -147,6 +147,11 @@ async function start(page: Page) {
 }
 
 const SINK_DELAY_MS = 1600
+
+// The recorder reads the battle log, which is off by default.
+test.beforeEach(async ({ page }) => {
+  await showBattleLog(page)
+})
 
 test('a sinking hit plays the explosion, then the sinking sound as the wreck appears', async ({
   page,

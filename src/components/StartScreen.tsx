@@ -49,10 +49,10 @@ export function StartScreen({ settings, onSettings, onStart }: Props) {
             aria-controls="volume-panel"
             onClick={() => setShowVolume((v) => !v)}
           >
-            Volume
+            Settings
           </SoundButton>
           {showVolume && (
-            <section id="volume-panel" className="panel" aria-label="Volume settings">
+            <section id="volume-panel" className="panel" aria-label="Settings">
               <VolumeControls settings={settings} onChange={onSettings} />
             </section>
           )}

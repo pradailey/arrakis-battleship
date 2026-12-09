@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { ENEMY_SHOT, MY_SHOT, myShotAt, waitForBattle } from './helpers.ts'
+import { ENEMY_SHOT, MY_SHOT, myShotAt, showBattleLog, waitForBattle } from './helpers.ts'
 
 const ROCK = /, boulder, blocked/
 
@@ -15,6 +15,11 @@ const own = (page: Page) => page.locator('section[aria-label="Your dunes"]')
 /** Each drawn boulder as its space-separated cells, e.g. "A1 B1 A2". */
 const clusterCells = (board: Locator) =>
   board.locator('.rock-cluster').evaluateAll((els) => els.map((e) => e.getAttribute('data-cells')))
+
+// These tests read the battle log, which is off by default.
+test.beforeEach(async ({ page }) => {
+  await showBattleLog(page)
+})
 
 test('placement shows 8 boulder cells that block ships, and Shuffle avoids them', async ({
   page,

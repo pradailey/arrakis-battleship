@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { BattleLog } from './BattleLog'
+import { BattleLog, BattleLogAnnouncer } from './BattleLog'
 
 const render = (entries: string[]) => renderToStaticMarkup(createElement(BattleLog, { entries }))
 
@@ -29,5 +29,23 @@ describe('BattleLog', () => {
     const html = render(['You fire at A1: miss.'])
     expect(html).not.toContain('aria-expanded')
     expect(html).not.toContain('log--collapsed')
+  })
+})
+
+describe('BattleLogAnnouncer', () => {
+  const announce = (entries: string[]) =>
+    renderToStaticMarkup(createElement(BattleLogAnnouncer, { entries }))
+
+  it('is a visually hidden polite live region', () => {
+    expect(announce([])).toMatch(
+      /^<div class="log-announcer" role="log" aria-live="polite" aria-relevant="additions" aria-label="Battle events"/,
+    )
+  })
+
+  it('carries every line, oldest first, so new lines are appended', () => {
+    const html = announce(['Third.', 'Second.', 'First.'])
+    expect(html.match(/<p>/g)).toHaveLength(3)
+    expect(html.indexOf('First.')).toBeLessThan(html.indexOf('Second.'))
+    expect(html.indexOf('Second.')).toBeLessThan(html.indexOf('Third.'))
   })
 })

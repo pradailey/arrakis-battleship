@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { MY_SHOT, startBattle } from './helpers.ts'
+import { MY_SHOT, showBattleLog, startBattle } from './helpers.ts'
 
 type Strategy = 'hunt' | 'sweep'
 
@@ -79,6 +79,7 @@ async function start(page: Page, seed: number, difficulty: 'Easy' | 'Hard' = 'Ea
 test('winning shows the sunrise screen with stats, focus on the headline and an announcement', async ({
   page,
 }) => {
+  await showBattleLog(page)
   await start(page, 11)
   await playToEnd(page, 'hunt')
   const screen = page.getByRole('dialog')

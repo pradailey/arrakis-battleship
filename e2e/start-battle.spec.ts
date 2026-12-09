@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { audioCounters, instrumentAudio } from './helpers.ts'
+import { audioCounters, instrumentAudio, showBattleLog } from './helpers.ts'
 
 const SIZES = [5, 4, 3, 3, 2]
 
@@ -45,6 +45,7 @@ const battleStatus = (page: Page) => page.locator('.game__status')
 
 test.beforeEach(async ({ page }) => {
   await instrumentAudio(page)
+  await showBattleLog(page)
 })
 
 test('Start Battle stays disabled with a ships-left count until the fleet is complete', async ({

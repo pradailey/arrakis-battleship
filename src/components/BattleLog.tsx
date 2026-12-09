@@ -77,3 +77,25 @@ export function BattleLog({ entries }: Props) {
     </section>
   )
 }
+
+/**
+ * Stands in for the log while it is hidden: a visually hidden live region that announces the
+ * same lines, oldest first so each new line is appended.
+ */
+export function BattleLogAnnouncer({ entries }: Props) {
+  return (
+    <div
+      className="log-announcer"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+      aria-label="Battle events"
+      data-testid="battle-announcer"
+    >
+      {entries.map((_, i) => {
+        const n = entries.length - 1 - i
+        return <p key={n}>{entries[n]}</p>
+      })}
+    </div>
+  )
+}

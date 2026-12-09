@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { startBattle } from './helpers.ts'
+import { showBattleLog, startBattle } from './helpers.ts'
 
 type Box = {
   left: number
@@ -89,9 +89,10 @@ test.describe('desktop', () => {
     { width: 1024, height: 768 },
     { width: 960, height: 720 },
   ]) {
-    test(`at ${viewport.width}px: log, your board, then the enemy board, level and the same size`, async ({
+    test(`at ${viewport.width}px with the log on: log, your board, then the enemy board, level and the same size`, async ({
       page,
     }) => {
+      await showBattleLog(page)
       await page.setViewportSize(viewport)
       await page.goto('./')
       await startBattle(page, 'Fremen')
@@ -119,6 +120,40 @@ test.describe('desktop', () => {
     })
   }
 
+  for (const viewport of [
+    { width: 1280, height: 860 },
+    { width: 1024, height: 768 },
+    { width: 960, height: 720 },
+  ]) {
+    test(`at ${viewport.width}px with the log off (the default): your board, then the enemy board, centred with no log column`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('./')
+      await startBattle(page, 'Fremen')
+      await expect(page.locator(LOG)).toHaveCount(0)
+      const own = await box(page, OWN)
+      const enemy = await box(page, ENEMY)
+      expect(own.right).toBeLessThanOrEqual(enemy.left)
+      expect(enemy.left - own.right, 'gap between the boards').toBeLessThanOrEqual(20)
+      expect(Math.abs(own.top - enemy.top)).toBeLessThanOrEqual(1)
+      // Centred: the same space on both sides, so no empty column where the log was.
+      const width = await page.evaluate(() => document.documentElement.clientWidth)
+      expect(Math.abs(own.left - (width - enemy.right))).toBeLessThanOrEqual(2)
+      await expectSameSizedBoards(page)
+      await expectHeadingsOverGrids(page)
+      for (const hud of ['.game__header', '.game__turn']) {
+        const h = await box(page, hud)
+        expect(Math.abs(h.left - own.left), `${hud} left edge`).toBeLessThanOrEqual(1)
+        expect(Math.abs(h.right - enemy.right), `${hud} right edge`).toBeLessThanOrEqual(1)
+      }
+      const bar = await box(page, SLOT)
+      expect(bar.top).toBeGreaterThanOrEqual(own.bottom)
+      expect(Math.abs(bar.left - own.left)).toBeLessThanOrEqual(1)
+      await expectNoHorizontalScroll(page)
+    })
+  }
+
   test('the weapon bar slot sits directly under your board', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.goto('./')
@@ -135,6 +170,7 @@ test.describe('desktop', () => {
   })
 
   test('Tab goes enemy board, weapon bar, your board, then the log', async ({ page }) => {
+    await showBattleLog(page)
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.goto('./')
     await startBattle(page)
@@ -151,7 +187,20 @@ test.describe('desktop', () => {
     expect(await focusedRegion(page)).toBe('Your dunes')
   })
 
+  test('with the log off, Tab goes enemy board, weapon bar, your board and skips the log', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 })
+    await page.goto('./')
+    await startBattle(page)
+    await weaponBar(page)
+    const order = await tabThroughBattle(page)
+    expect(order.slice(0, 4)).toEqual(['Enemy dunes', 'weapon bar', 'weapon bar', 'Your dunes'])
+    expect(order[4]).not.toBe('Battle log')
+  })
+
   test('the log is a live region and scrolls back to the newest entry', async ({ page }) => {
+    await showBattleLog(page)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.goto('./')
@@ -181,7 +230,10 @@ test.describe('desktop', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('stacks the enemy board, your board, then a collapsed log', async ({ page }) => {
+  test('with the log on, stacks the enemy board, your board, then a collapsed log', async ({
+    page,
+  }) => {
+    await showBattleLog(page)
     await page.goto('./')
     await startBattle(page, 'House Harkonnen')
     const enemy = await box(page, ENEMY)
@@ -213,7 +265,29 @@ test.describe('phone', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
+  test('with the log off, stacks the enemy board, your board, then the weapon bar', async ({
+    page,
+  }) => {
+    await page.goto('./')
+    await startBattle(page, 'Fremen')
+    await expect(page.locator(LOG)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Battle log/ })).toHaveCount(0)
+    const enemy = await box(page, ENEMY)
+    const own = await box(page, OWN)
+    expect(enemy.bottom).toBeLessThanOrEqual(own.top)
+    for (const b of [enemy, own]) {
+      expect(b.left).toBeGreaterThanOrEqual(0)
+      expect(b.right).toBeLessThanOrEqual(390)
+    }
+    await expectSameSizedBoards(page)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const bar = await box(page, SLOT)
+    expect(bar.top).toBeGreaterThanOrEqual(own.bottom - 1)
+    await expectNoHorizontalScroll(page)
+  })
+
   test('the weapon bar sticks to the bottom of the screen while aiming', async ({ page }) => {
+    await showBattleLog(page)
     await page.goto('./')
     await startBattle(page)
     const placeholder = await weaponBar(page)
@@ -236,6 +310,7 @@ test.describe('phone', () => {
   })
 
   test('Tab goes enemy board, weapon bar, your board, then the log toggle', async ({ page }) => {
+    await showBattleLog(page)
     await page.goto('./')
     await startBattle(page)
     await weaponBar(page)
@@ -254,19 +329,22 @@ test.describe('phone', () => {
 })
 
 for (const width of [320, 390, 600, 768, 844, 959, 960, 1280]) {
-  test(`nothing scrolls sideways at ${width}px, with the log, volume panel and weapon bar open; headings span their boards`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await page.goto('./')
-    await startBattle(page, 'House Harkonnen')
-    await expectNoHorizontalScroll(page)
-    await weaponBar(page)
-    const toggle = page.getByRole('button', { name: /^Battle log/ })
-    if (await toggle.count()) await toggle.click()
-    await page.getByRole('button', { name: 'Volume settings' }).click()
-    await expectNoHorizontalScroll(page)
-    await expectSameSizedBoards(page)
-    await expectHeadingsOverGrids(page)
-  })
+  for (const logOn of [true, false]) {
+    test(`nothing scrolls sideways at ${width}px with the log ${logOn ? 'on and open' : 'off'}, the settings panel and weapon bar open; headings span their boards`, async ({
+      page,
+    }) => {
+      if (logOn) await showBattleLog(page)
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('./')
+      await startBattle(page, 'House Harkonnen')
+      await expectNoHorizontalScroll(page)
+      await weaponBar(page)
+      const toggle = page.getByRole('button', { name: /^Battle log/ })
+      if (await toggle.count()) await toggle.click()
+      await page.getByRole('button', { name: 'Settings' }).click()
+      await expectNoHorizontalScroll(page)
+      await expectSameSizedBoards(page)
+      await expectHeadingsOverGrids(page)
+    })
+  }
 }

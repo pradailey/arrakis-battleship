@@ -32,7 +32,7 @@ import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
 import { factionCssVars } from '../theme'
-import { BattleLog } from './BattleLog'
+import { BattleLog, BattleLogAnnouncer } from './BattleLog'
 import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
@@ -136,6 +136,7 @@ export function GameScreen(props: Props) {
     props.faction,
   )
   const [showVolume, setShowVolume] = useState(false)
+  const settingsRef = useRef<HTMLDivElement | null>(null)
   const [endReady, setEndReady] = useState(false)
   const recordedRef = useRef(false)
   const boardsRef = useRef<HTMLDivElement | null>(null)
@@ -155,6 +156,25 @@ export function GameScreen(props: Props) {
       onGameOver?.(state.winner)
     }
   }, [state.phase, state.winner, onGameOver])
+
+  // The settings panel floats over the enemy board: a press outside it or Escape closes it.
+  useEffect(() => {
+    if (!showVolume) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!settingsRef.current?.contains(e.target as Node)) setShowVolume(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setShowVolume(false)
+      settingsRef.current?.querySelector<HTMLElement>('[aria-controls="header-volume"]')?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showVolume])
 
   // Hold the end screen briefly once every animation is done, so the final wreck can settle.
   const settled = state.phase === 'over' && !busy
@@ -203,6 +223,7 @@ export function GameScreen(props: Props) {
   const remaining = (board: Board, revealed: readonly PlacedShip[]) =>
     board.ships.length - revealed.length
   const canFire = !inputLocked
+  const logOn = props.settings.battleLog
 
   // Weapon choice and aim belong to one turn: a new turn (any new event) starts on the normal weapon.
   const turn = state.events.length
@@ -266,7 +287,7 @@ export function GameScreen(props: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target as HTMLElement | null
-      if (el?.closest('input, textarea, select, [role="dialog"]')) return
+      if (el?.closest('input, textarea, select, [role="dialog"], #header-volume')) return
       const k = keys.current
       if (e.key === '1') k.selectWeapon('normal')
       else if (e.key === '2') k.selectWeapon('special')
@@ -297,6 +318,7 @@ export function GameScreen(props: Props) {
   return (
     <div
       className="screen game"
+      data-log={logOn ? 'on' : 'off'}
       data-faction={factions.player}
       style={factionCssVars(factions.player) as CSSProperties}
     >
@@ -313,11 +335,11 @@ export function GameScreen(props: Props) {
                 : `Your worm in ${wormStatus('player')}, enemy's in ${wormStatus('ai')}`}
             </span>
           </div>
-          <div className="header-audio">
+          <div className="header-audio" ref={settingsRef}>
             <MuteButton settings={props.settings} onChange={props.onSettings} />
             <SoundButton
               className="icon-btn"
-              aria-label="Volume settings"
+              aria-label="Settings"
               aria-expanded={showVolume}
               aria-controls="header-volume"
               onClick={() => setShowVolume((v) => !v)}
@@ -342,17 +364,18 @@ export function GameScreen(props: Props) {
           </div>
         </header>
 
-        {/* The battle log announces each shot, so the live status here only carries the turn. */}
+        {/* The battle log (or its hidden stand-in) announces each shot, so the live status here only carries the turn. */}
         <p className="game__turn">
           <strong role="status" aria-live="polite">
             {turnText}
           </strong>{' '}
           {latest}
         </p>
+        {!logOn && <BattleLogAnnouncer entries={log} />}
 
         {/* DOM order is the focus order (enemy board, weapon bar, your board, log); CSS grid sets the visual order. */}
         <div
-          className={`game__boards${quake ? ' game__boards--quake' : ''}${powerQuake ? ' game__boards--power-quake' : ''}`}
+          className={`game__boards${logOn ? '' : ' game__boards--no-log'}${quake ? ' game__boards--quake' : ''}${powerQuake ? ' game__boards--power-quake' : ''}`}
           ref={boardsRef}
         >
           <section
@@ -454,7 +477,7 @@ export function GameScreen(props: Props) {
             />
             <SinkFlash active={queue.active} side="player" reducedMotion={reducedMotion} />
           </section>
-          <BattleLog entries={log} />
+          {logOn && <BattleLog entries={log} />}
           <WormLayer
             active={queue.active}
             reducedMotion={reducedMotion}

@@ -58,6 +58,37 @@ export function MuteButton({ settings, onChange }: Omit<Props, 'compact'>) {
   )
 }
 
+/** An on/off setting, announced as a switch. */
+export function SettingSwitch(props: {
+  label: string
+  checked: boolean
+  onToggle: (checked: boolean) => void
+}) {
+  const id = useId()
+  return (
+    <div className="setting-switch">
+      <span id={id} className="setting-switch__label">
+        {props.label}
+      </span>
+      <SoundButton
+        role="switch"
+        className="setting-switch__control"
+        aria-checked={props.checked}
+        aria-labelledby={id}
+        onClick={() => props.onToggle(!props.checked)}
+      >
+        <span className="setting-switch__track" aria-hidden="true">
+          <span className="setting-switch__thumb" />
+        </span>
+        <span className="setting-switch__state" aria-hidden="true">
+          {props.checked ? 'On' : 'Off'}
+        </span>
+      </SoundButton>
+    </div>
+  )
+}
+
+/** The settings panel: volume, mute and the battle log, on the start screen and in game. */
 export function VolumeControls({ settings, onChange, compact = false }: Props) {
   return (
     <div className={`volume-controls${compact ? ' volume-controls--compact' : ''}`}>
@@ -77,6 +108,11 @@ export function VolumeControls({ settings, onChange, compact = false }: Props) {
         <MuteButton settings={settings} onChange={onChange} />
         <span aria-hidden="true">{settings.muted ? 'Muted' : 'Sound on'}</span>
       </div>
+      <SettingSwitch
+        label="Battle log"
+        checked={settings.battleLog}
+        onToggle={(battleLog) => onChange({ battleLog })}
+      />
     </div>
   )
 }

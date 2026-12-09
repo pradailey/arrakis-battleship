@@ -44,6 +44,20 @@ export const ENEMY_SHOT =
 export const myShotAt = (cell: string) =>
   new RegExp(`^Your (?:Maula dart strikes|Artillery shell lands on) ${cell}\\b`)
 
+/** Turns the battle log on (it is off by default) for every page load in this test. */
+export async function showBattleLog(page: Page) {
+  await page.addInitScript((key) => {
+    let saved: unknown
+    try {
+      saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    } catch {
+      saved = null
+    }
+    const base = typeof saved === 'object' && saved !== null && !Array.isArray(saved) ? saved : {}
+    localStorage.setItem(key, JSON.stringify({ ...base, battleLog: true }))
+  }, 'arrakis-battleship:settings')
+}
+
 export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {
   await page.getByRole('button', { name: 'Start Match' }).click()
   if (faction) {

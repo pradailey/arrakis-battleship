@@ -5,6 +5,8 @@ export type Settings = {
   sfxVolume: number
   muted: boolean
   difficulty: Difficulty
+  /** Shows the battle log column. Off by default; events still reach screen readers. */
+  battleLog: boolean
 }
 
 export const SETTINGS_KEY = 'arrakis-battleship:settings'
@@ -14,6 +16,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sfxVolume: 80,
   muted: false,
   difficulty: 'easy',
+  battleLog: false,
 }
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
@@ -35,6 +38,7 @@ export function sanitizeSettings(raw: unknown): Settings {
       r.difficulty === 'easy' || r.difficulty === 'hard'
         ? r.difficulty
         : DEFAULT_SETTINGS.difficulty,
+    battleLog: typeof r.battleLog === 'boolean' ? r.battleLog : DEFAULT_SETTINGS.battleLog,
   }
 }
 
