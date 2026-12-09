@@ -167,6 +167,12 @@ export function SandBackground() {
     })
     const sizes = new ResizeObserver(schedule)
     sizes.observe(root)
+    // A panel that fades in is skipped while transparent, so check again once it has settled.
+    const settled = (e: Event) => {
+      if (!(e.target instanceof Element) || !e.target.closest('.desert')) schedule()
+    }
+    window.addEventListener('animationend', settled, true)
+    window.addEventListener('transitionend', settled, true)
     window.addEventListener('resize', schedule)
     window.addEventListener('scroll', schedule, { passive: true, capture: true })
     schedule()
@@ -174,6 +180,8 @@ export function SandBackground() {
       cancelAnimationFrame(frame)
       mutations.disconnect()
       sizes.disconnect()
+      window.removeEventListener('animationend', settled, true)
+      window.removeEventListener('transitionend', settled, true)
       window.removeEventListener('resize', schedule)
       window.removeEventListener('scroll', schedule, { capture: true })
     }

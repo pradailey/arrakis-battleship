@@ -169,7 +169,7 @@ async function expectNoHorizontalScroll(page: Page) {
 
 /** Shown figures stay at their own edge and clear of every control; hidden ones are invisible. */
 async function expectFiguresClear(page: Page, where: string) {
-  await page.waitForTimeout(500) // the fit runs on the next frame and fades in 0.4 s
+  await page.waitForTimeout(900) // panels fade in over up to 0.6 s, then the figures fade 0.4 s
   const report = await page.evaluate((selector) => {
     const controls = [...document.querySelectorAll(selector)]
       .filter((el) => !el.closest('.desert'))
@@ -295,9 +295,12 @@ test('end screen keeps the scene and fits both sizes', async ({ page }, info) =>
     await page.clock.runFor(500)
   }
   await expect(page.locator('.endscreen')).toBeVisible()
+  // CSS fades run on real time, while the fake clock also holds back animation frames.
+  await page.waitForTimeout(800)
   await page.clock.runFor(2000)
   await checkScreen(page, info, 'desktop', 'end')
   await page.setViewportSize(MOBILE)
+  await page.clock.runFor(1000)
   await checkScreen(page, info, 'mobile', 'end')
 })
 
