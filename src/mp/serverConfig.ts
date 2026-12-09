@@ -6,7 +6,7 @@ export function getMpServerUrl(override?: string | null): string | null {
   const raw =
     override !== undefined
       ? override
-      : (import.meta.env?.VITE_MP_URL as string | undefined | null) ?? null
+      : ((import.meta.env?.VITE_MP_URL as string | undefined | null) ?? null)
   if (!raw) return null
   const trimmed = raw.trim().replace(/\/+$/, '')
   return trimmed.length > 0 ? trimmed : null

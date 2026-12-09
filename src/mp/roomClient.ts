@@ -18,13 +18,7 @@ import type { SocketFactory } from './transport'
 import { MpTransport } from './transport'
 
 export type RoomStage =
-  | 'idle'
-  | 'connecting'
-  | 'waiting'
-  | 'faction'
-  | 'placement'
-  | 'battle'
-  | 'error'
+  'idle' | 'connecting' | 'waiting' | 'faction' | 'placement' | 'battle' | 'error'
 
 export type RoomState = {
   readonly stage: RoomStage
@@ -444,9 +438,7 @@ export class MpRoomClient {
         return
 
       case 'error': {
-        const isExpired =
-          msg.code === 'ROOM_NOT_FOUND' &&
-          /expir/i.test(msg.message)
+        const isExpired = msg.code === 'ROOM_NOT_FOUND' && /expir/i.test(msg.message)
         const errorCode = isExpired ? 'ROOM_EXPIRED' : msg.code
         const errorMessage = errorMessageForCode(errorCode, msg.message)
         if (this.state.stage === 'connecting') {

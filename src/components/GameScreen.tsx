@@ -199,23 +199,19 @@ function enemyCellInfo(
 }
 
 export function GameScreen(props: Props) {
-  const ownedSessionRef = useRef<LocalMatchSession | null>(null)
   const localSession = useMemo(() => {
     if (props.session) return null
-    const created = new LocalMatchSession({
+    return new LocalMatchSession({
       playerShips: props.ships,
       difficulty: props.difficulty,
       seed: props.seed,
       playerFaction: props.faction ?? DEFAULT_FACTION,
     })
-    ownedSessionRef.current = created
-    return created
   }, [props.session, props.ships, props.difficulty, props.seed, props.faction])
 
   useEffect(() => {
     return () => {
-      ownedSessionRef.current?.dispose()
-      ownedSessionRef.current = null
+      localSession?.dispose()
     }
   }, [localSession])
 
@@ -245,9 +241,7 @@ export function GameScreen(props: Props) {
   const factions = state.factions
   const isMultiplayer = state.mode === 'network'
   const labels = fleetLabels(factions.player)
-  const enemyHeading = isMultiplayer
-    ? `Opponent (${FACTION_INFO[factions.ai].name})`
-    : labels.ai
+  const enemyHeading = isMultiplayer ? `Opponent (${FACTION_INFO[factions.ai].name})` : labels.ai
   const aiSign = shownWormSign(queue, state.wormSign.ai, 'ai')
   const playerSign = shownWormSign(queue, state.wormSign.player, 'player')
   const wormOnAi = useMemo(() => new Set((aiSign ?? []).map(keyOf)), [aiSign])

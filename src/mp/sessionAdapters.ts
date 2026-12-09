@@ -1,5 +1,14 @@
 import { BOARD_SIZE, cellsOf, describeEvent, isSunk, sameCoord, thumperArea } from '../game'
-import type { Board, Coord, GameEvent, PlacedShip, PowerId, PowerTarget, Side, ThumperBlock } from '../game'
+import type {
+  Board,
+  Coord,
+  GameEvent,
+  PlacedShip,
+  PowerId,
+  PowerTarget,
+  Side,
+  ThumperBlock,
+} from '../game'
 import type { ShotQueueState } from '../game/shotQueue'
 import { isQueueBusy, turnLabel } from '../game/shotQueue'
 import type {

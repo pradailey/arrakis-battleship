@@ -81,10 +81,7 @@ export class NetworkMatchSession implements MatchSession {
       seed: init.seed,
       factions: mapFactions(init.factions, init.seat),
       ownBoard: createOwnBoard(init.ownShips, init.rocks),
-      opponentBoard: createEmptyOpponentBoard(
-        init.rocks,
-        init.fleetSize ?? init.ownShips.length,
-      ),
+      opponentBoard: createEmptyOpponentBoard(init.rocks, init.fleetSize ?? init.ownShips.length),
       moves: { player: 0, ai: 0 },
       charges: { player: 0, ai: 0 },
       wormSign: { player: null, ai: null },
@@ -285,9 +282,7 @@ export class NetworkMatchSession implements MatchSession {
       case 'state-sync': {
         this.pendingActionSeq = null
         this.lastEventId = Math.max(this.lastEventId, msg.eventId)
-        const ownBoard = msg.ownBoard
-          ? mapOwnBoard(msg.ownBoard, msg.rocks)
-          : this.state.ownBoard
+        const ownBoard = msg.ownBoard ? mapOwnBoard(msg.ownBoard, msg.rocks) : this.state.ownBoard
         const opponentBoard = msg.opponentBoard
           ? mapOpponentBoard(msg.opponentBoard, msg.rocks)
           : this.state.opponentBoard

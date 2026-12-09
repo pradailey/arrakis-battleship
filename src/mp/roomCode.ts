@@ -13,12 +13,14 @@ const ALLOWED_CHARS = new Set(ROOM_CODE_ALPHABET.split(''))
  * and converts to uppercase.
  */
 export function normalizeRoomCode(raw: string): string {
-  return raw.trim().replace(/[\s-]+/g, '').toUpperCase()
+  return raw
+    .trim()
+    .replace(/[\s-]+/g, '')
+    .toUpperCase()
 }
 
 export type RoomCodeValidation =
-  | { readonly ok: true; readonly code: RoomCode }
-  | { readonly ok: false; readonly error: string }
+  { readonly ok: true; readonly code: RoomCode } | { readonly ok: false; readonly error: string }
 
 /** Validates a normalized or raw room code and returns a clear user-facing error on failure. */
 export function validateRoomCode(raw: string): RoomCodeValidation {
@@ -65,11 +67,7 @@ export function buildShareLink(origin: string, pathname: string, code: string): 
   return url.toString()
 }
 
-export type LobbyErrorKind =
-  | ErrorCode
-  | 'CONNECTION_FAILED'
-  | 'ROOM_EXPIRED'
-  | 'SERVER_UNAVAILABLE'
+export type LobbyErrorKind = ErrorCode | 'CONNECTION_FAILED' | 'ROOM_EXPIRED' | 'SERVER_UNAVAILABLE'
 
 /** Maps protocol and transport error codes to clear player-facing messages. */
 export function errorMessageForCode(code: LobbyErrorKind, fallback?: string): string {

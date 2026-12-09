@@ -28,11 +28,7 @@ export function useMatchSession(session: MatchSession) {
   const { queue, busy, reducedMotion, enqueue, isBusy } = useShotQueue(playQueueSound)
 
   useEffect(() => {
-    const initial = session.getState()
-    stateRef.current = initial
-    setState(initial)
-    setRematchStatus('idle')
-    setActionError(null)
+    stateRef.current = session.getState()
 
     const unsub = session.subscribe((event) => {
       switch (event.type) {
@@ -57,9 +53,7 @@ export function useMatchSession(session: MatchSession) {
           setActionError(event.message)
           break
         case 'opponent-presence':
-          setLiveAnnouncement(
-            event.connected ? 'Opponent reconnected' : 'Opponent disconnected',
-          )
+          setLiveAnnouncement(event.connected ? 'Opponent reconnected' : 'Opponent disconnected')
           break
         case 'rematch-requested':
           setRematchStatus((prev) =>

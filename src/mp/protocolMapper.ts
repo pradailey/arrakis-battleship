@@ -1,5 +1,15 @@
 import { BOARD_SIZE, cellsOf, emptyBoard, isRock } from '../game'
-import type { Board, BoardView, CellView, Coord, MatchEvent, MatchRecord, PlacedShip, Side, Winner } from '../game'
+import type {
+  Board,
+  BoardView,
+  CellView,
+  Coord,
+  MatchEvent,
+  MatchRecord,
+  PlacedShip,
+  Side,
+  Winner,
+} from '../game'
 import type { MatchFactions } from '../game/faction'
 import type {
   GameOverPayload,
@@ -148,11 +158,7 @@ function cloneView(view: BoardView): CellView[][] {
   return view.map((row) => [...row])
 }
 
-function markSunkShipOnView(
-  view: CellView[][],
-  sunkShips: PlacedShip[],
-  ship: PlacedShip,
-): void {
+function markSunkShipOnView(view: CellView[][], sunkShips: PlacedShip[], ship: PlacedShip): void {
   if (!sunkShips.some((s) => s.id === ship.id)) {
     sunkShips.push(ship)
   }

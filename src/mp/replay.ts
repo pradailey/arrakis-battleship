@@ -10,17 +10,19 @@ export type MultiplayerReplayStep = {
   readonly opponentBoard: Board
 }
 
-export type MultiplayerReplayResult = {
-  readonly ok: true
-  readonly record: MatchRecord
-  readonly playerBoard: Board
-  readonly opponentBoard: Board
-  readonly steps: readonly MultiplayerReplayStep[]
-  readonly winner: ReturnType<typeof mapWinner>
-} | {
-  readonly ok: false
-  readonly error: string
-}
+export type MultiplayerReplayResult =
+  | {
+      readonly ok: true
+      readonly record: MatchRecord
+      readonly playerBoard: Board
+      readonly opponentBoard: Board
+      readonly steps: readonly MultiplayerReplayStep[]
+      readonly winner: ReturnType<typeof mapWinner>
+    }
+  | {
+      readonly ok: false
+      readonly error: string
+    }
 
 function cloneBoard(board: Board): Board {
   return {
