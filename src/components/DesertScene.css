@@ -231,3 +231,26 @@
     animation: none;
   }
 }
+
+/* Readability backings where text would sit on the bright sky or sun glow. The .app prefix keeps
+   them ahead of the base rules in index.css, which load after this file. */
+.dock__message,
+.dock__start-hint {
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: rgb(26 14 24 / 80%);
+}
+
+.app .faction-select__footer {
+  background: rgb(26 14 24 / 96%);
+}
+
+/* Board frames sit in front of the sun glow, so a dark base goes under the faction board colour to
+   keep the row and column labels readable. */
+.app .grid-wrap,
+.app [data-faction] .grid-wrap,
+.app .board[data-faction] .grid-wrap {
+  --board-bg: var(--theme-board-bg, rgb(40 18 20 / 70%));
+
+  background: linear-gradient(var(--board-bg), var(--board-bg)), rgb(20 10 14 / 55%);
+}
