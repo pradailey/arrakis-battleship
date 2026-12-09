@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // Dune Battleship game server: one Worker plus one Durable Object per room.
-  "name": "dune-battleship-server",
+  "name": "dune-battleship-mp",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
   "durable_objects": {
