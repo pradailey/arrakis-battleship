@@ -8,6 +8,7 @@ import {
   MAX_CONSECUTIVE_SKIPS,
   PROTOCOL_VERSION,
   parseClientMessage,
+  roomCodeSchema,
   serverMessageSchema,
 } from '../../src/shared/protocol'
 import type {
@@ -62,7 +63,12 @@ export const CLOSE = {
 
 export type Effect =
   | { readonly kind: 'send'; readonly conn: string; readonly msg: ServerMessage }
-  | { readonly kind: 'close'; readonly conn: string; readonly code: number; readonly reason: string }
+  | {
+      readonly kind: 'close'
+      readonly conn: string
+      readonly code: number
+      readonly reason: string
+    }
   | { readonly kind: 'bind'; readonly conn: string; readonly seat: Seat }
   /** Delete the room's storage and close every socket. */
   | { readonly kind: 'destroy' }
@@ -169,7 +175,12 @@ export class RoomEngine {
   private readonly config: ServerConfig
   private readonly deps: RoomDeps
 
-  constructor(config: ServerConfig, snapshot: RoomSnapshot | null, deps: RoomDeps = {}, now: number = Date.now()) {
+  constructor(
+    config: ServerConfig,
+    snapshot: RoomSnapshot | null,
+    deps: RoomDeps = {},
+    now: number = Date.now(),
+  ) {
     this.config = config
     this.deps = deps
     this.s = snapshot ?? emptySnapshot(now)
@@ -195,7 +206,7 @@ export class RoomEngine {
 
   /** Claims the room for a new create socket. Returns false if the code is already in use. */
   reserve(code: string, now: number): boolean {
-    if (this.s.code !== null) return false
+    if (this.s.code !== null || !roomCodeSchema.safeParse(code).success) return false
     this.s = { ...emptySnapshot(now), code }
     return true
   }
@@ -210,7 +221,8 @@ export class RoomEngine {
       if (g != null) times.push(g)
     }
     if (s.phase === 'battle' && s.turnDeadline !== null) times.push(s.turnDeadline)
-    if (s.phase === 'finished') times.push((s.finishedAt ?? s.lastActivityAt) + this.config.finishedRoomTtlMs)
+    if (s.phase === 'finished')
+      times.push((s.finishedAt ?? s.lastActivityAt) + this.config.finishedRoomTtlMs)
     else if (s.phase !== 'battle') times.push(s.lastActivityAt + this.config.roomIdleTtlMs)
     return times.length ? Math.min(...times) : null
   }
@@ -287,8 +299,13 @@ export class RoomEngine {
       this.skipTurn(now)
     }
     if (!s.closed && s.phase === 'finished') {
-      if ((s.finishedAt ?? s.lastActivityAt) + this.config.finishedRoomTtlMs <= now) this.close('expired')
-    } else if (!s.closed && s.phase !== 'battle' && s.lastActivityAt + this.config.roomIdleTtlMs <= now) {
+      if ((s.finishedAt ?? s.lastActivityAt) + this.config.finishedRoomTtlMs <= now)
+        this.close('expired')
+    } else if (
+      !s.closed &&
+      s.phase !== 'battle' &&
+      s.lastActivityAt + this.config.roomIdleTtlMs <= now
+    ) {
       this.close('expired')
     }
     return this.flush()
@@ -321,7 +338,12 @@ export class RoomEngine {
     const st = this.seat(seat)
     if (msg.seq === st.lastSeq) return // a resent duplicate: already handled
     if (msg.seq < st.lastSeq) {
-      this.error(conn.id, 'STALE_SEQUENCE', `Sequence ${msg.seq} is older than ${st.lastSeq}`, msg.seq)
+      this.error(
+        conn.id,
+        'STALE_SEQUENCE',
+        `Sequence ${msg.seq} is older than ${st.lastSeq}`,
+        msg.seq,
+      )
       return
     }
     st.lastSeq = msg.seq
@@ -401,13 +423,23 @@ export class RoomEngine {
     }
     const seat = SEATS.find((x) => s.seats[x]?.token === token)
     if (!seat) {
-      this.reject(conn.id, 'INVALID_SESSION_TOKEN', 'That seat token is not valid here', CLOSE.badToken)
+      this.reject(
+        conn.id,
+        'INVALID_SESSION_TOKEN',
+        'That seat token is not valid here',
+        CLOSE.badToken,
+      )
       return
     }
     const st = this.seat(seat)
     const wasAway = st.connId === null
     if (st.connId !== null) {
-      this.out.push({ kind: 'close', conn: st.connId, code: CLOSE.replaced, reason: 'Replaced by a new connection' })
+      this.out.push({
+        kind: 'close',
+        conn: st.connId,
+        code: CLOSE.replaced,
+        reason: 'Replaced by a new connection',
+      })
     }
     st.connId = conn.id
     st.graceEndsAt = null
@@ -419,10 +451,12 @@ export class RoomEngine {
 
   private selectFaction(seat: Seat, faction: FactionId, seq: number): void {
     const s = this.s
-    if (s.phase !== 'faction') return this.seatError(seat, 'INVALID_STATE', 'Factions are not being chosen now', seq)
+    if (s.phase !== 'faction')
+      return this.seatError(seat, 'INVALID_STATE', 'Factions are not being chosen now', seq)
     const st = this.seat(seat)
     const other = s.seats[otherSeat(seat)]
-    if (st.faction !== null) return this.seatError(seat, 'INVALID_STATE', 'Your faction is locked in', seq)
+    if (st.faction !== null)
+      return this.seatError(seat, 'INVALID_STATE', 'Your faction is locked in', seq)
     if (seat === 'guest' && other?.faction == null) {
       return this.seatError(seat, 'HOST_PICKS_FIRST', 'The host picks a faction first', seq)
     }
@@ -451,9 +485,11 @@ export class RoomEngine {
 
   private placeFleet(seat: Seat, list: PlaceFleetMessage['ships'], seq: number): void {
     const s = this.s
-    if (s.phase !== 'placement') return this.seatError(seat, 'INVALID_STATE', 'Ships are not being placed now', seq)
+    if (s.phase !== 'placement')
+      return this.seatError(seat, 'INVALID_STATE', 'Ships are not being placed now', seq)
     const st = this.seat(seat)
-    if (st.ready) return this.seatError(seat, 'INVALID_STATE', 'Cancel Start Battle before moving ships', seq)
+    if (st.ready)
+      return this.seatError(seat, 'INVALID_STATE', 'Cancel Start Battle before moving ships', seq)
     const check = validateFleet(list, s.rocks)
     if (!check.ok) return this.seatError(seat, 'INVALID_FLEET', FLEET_ERROR_TEXT[check.reason], seq)
     st.fleet = check.ships
@@ -462,9 +498,11 @@ export class RoomEngine {
 
   private setReady(seat: Seat, ready: boolean, seq: number, now: number): void {
     const s = this.s
-    if (s.phase !== 'placement') return this.seatError(seat, 'INVALID_STATE', 'The battle has not been set up', seq)
+    if (s.phase !== 'placement')
+      return this.seatError(seat, 'INVALID_STATE', 'The battle has not been set up', seq)
     const st = this.seat(seat)
-    if (ready && !st.fleet) return this.seatError(seat, 'FLEET_NOT_PLACED', 'Place your whole fleet first', seq)
+    if (ready && !st.fleet)
+      return this.seatError(seat, 'FLEET_NOT_PLACED', 'Place your whole fleet first', seq)
     if (st.ready === ready) return
     st.ready = ready
     this.broadcast({ type: 'player-ready', seat, ready })
@@ -508,8 +546,10 @@ export class RoomEngine {
 
   private move(seat: Seat, move: Move, seq: number, now: number): void {
     const s = this.s
-    if (s.phase !== 'battle' || !s.game) return this.seatError(seat, 'INVALID_STATE', 'No battle is under way', seq)
-    if (turnOf(s.game) !== seat) return this.seatError(seat, 'NOT_YOUR_TURN', REASON_TEXT['not-your-turn'], seq)
+    if (s.phase !== 'battle' || !s.game)
+      return this.seatError(seat, 'INVALID_STATE', 'No battle is under way', seq)
+    if (turnOf(s.game) !== seat)
+      return this.seatError(seat, 'NOT_YOUR_TURN', REASON_TEXT['not-your-turn'], seq)
     const res = playMove(s.game, sideOf(seat), move)
     if (!res.ok) return this.seatError(seat, REASON_CODE[res.reason], REASON_TEXT[res.reason], seq)
     s.game = res.state
@@ -518,7 +558,8 @@ export class RoomEngine {
     const events = res.events.flatMap((e) => publicEvent(e, res.state) ?? [])
     s.turnDeadline = res.state.phase === 'over' ? null : now + this.config.turnTimeoutMs
     this.broadcastBattle(seat, events, seq)
-    if (res.state.phase === 'over') this.finish(winnerSeat(res.state.winner ?? 'draw'), 'fleet-sunk', now)
+    if (res.state.phase === 'over')
+      this.finish(winnerSeat(res.state.winner ?? 'draw'), 'fleet-sunk', now)
   }
 
   /** The player to move let the turn clock run out: pass the turn, forfeiting on the third. */
@@ -566,7 +607,10 @@ export class RoomEngine {
     s.finishedAt = now
     s.lastActivityAt = now
     s.turnDeadline = null
-    s.game = game.phase === 'over' ? game : { ...game, phase: 'over', winner: winner === 'draw' ? 'draw' : sideOf(winner) }
+    s.game =
+      game.phase === 'over'
+        ? game
+        : { ...game, phase: 'over', winner: winner === 'draw' ? 'draw' : sideOf(winner) }
     for (const seat of SEATS) {
       const st = s.seats[seat]
       if (st) {
@@ -593,7 +637,8 @@ export class RoomEngine {
 
   private rematch(seat: Seat, seq: number): void {
     const s = this.s
-    if (s.phase !== 'finished' || !s.gameOver) return this.seatError(seat, 'INVALID_STATE', 'The match is not over', seq)
+    if (s.phase !== 'finished' || !s.gameOver)
+      return this.seatError(seat, 'INVALID_STATE', 'The match is not over', seq)
     const other = s.seats[otherSeat(seat)]
     if (!other?.connId) return this.seatError(seat, 'INVALID_STATE', 'Your opponent has left', seq)
     const st = this.seat(seat)
@@ -624,7 +669,8 @@ export class RoomEngine {
 
   private leave(seat: Seat, now: number): void {
     const st = this.seat(seat)
-    if (st.connId) this.out.push({ kind: 'close', conn: st.connId, code: CLOSE.normal, reason: 'Left the room' })
+    if (st.connId)
+      this.out.push({ kind: 'close', conn: st.connId, code: CLOSE.normal, reason: 'Left the room' })
     st.connId = null
     st.graceEndsAt = null
     if (this.s.phase === 'battle') this.finish(otherSeat(seat), 'opponent-left', now)
@@ -681,12 +727,20 @@ export class RoomEngine {
       ownBoard: game
         ? ownBoard(boardOf(game, seat))
         : me.fleet
-          ? { ships: ships(me.fleet), struck: Array.from({ length: BOARD_SIZE }, () => Array<boolean>(BOARD_SIZE).fill(false)) }
+          ? {
+              ships: ships(me.fleet),
+              struck: Array.from({ length: BOARD_SIZE }, () =>
+                Array<boolean>(BOARD_SIZE).fill(false),
+              ),
+            }
           : null,
       opponentBoard: game ? opponentBoard(boardOf(game, otherSeat(seat))) : null,
       eventId: s.eventId,
       lastAckSeq: me.lastSeq,
-      rematchRequested: { host: Boolean(s.seats.host?.rematch), guest: Boolean(s.seats.guest?.rematch) },
+      rematchRequested: {
+        host: Boolean(s.seats.host?.rematch),
+        guest: Boolean(s.seats.guest?.rematch),
+      },
       gameOver: s.gameOver,
     }
   }
@@ -729,7 +783,13 @@ export class RoomEngine {
     b.count++
     if (b.count <= limit) return true
     if (b.count === limit + 1) this.error(connId, 'RATE_LIMITED', 'Too many messages; slow down')
-    if (b.count > limit * 2) this.out.push({ kind: 'close', conn: connId, code: CLOSE.rateLimited, reason: 'Rate limited' })
+    if (b.count > limit * 2)
+      this.out.push({
+        kind: 'close',
+        conn: connId,
+        code: CLOSE.rateLimited,
+        reason: 'Rate limited',
+      })
     return false
   }
 
@@ -773,7 +833,11 @@ export class RoomEngine {
     const out = this.out.map((e): Effect => {
       if (e.kind !== 'send' || serverMessageSchema.safeParse(e.msg).success) return e
       console.error(`room: dropped an invalid outgoing ${e.msg.type} message`)
-      return { kind: 'send', conn: e.conn, msg: { type: 'error', code: 'INTERNAL_ERROR', message: 'Server error' } }
+      return {
+        kind: 'send',
+        conn: e.conn,
+        msg: { type: 'error', code: 'INTERNAL_ERROR', message: 'Server error' },
+      }
     })
     this.out = []
     return out
