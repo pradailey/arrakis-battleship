@@ -1,74 +1,245 @@
-import { WEAPON_RULES } from '../content/battleCopy'
-import { BOULDER_RULES, HELP_PLACEMENT } from '../content/placementCopy'
-import { HIT_TEXT, MISS_TEXT, SUNK_TEXT, WORM_INTERVAL } from '../game'
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { HelpStepId, PictureId } from '../content/helpCopy'
+import {
+  HELP_BOULDERS,
+  HELP_STEPS,
+  LASGUN_AREA,
+  LEGEND,
+  PICTURE_ALT,
+  QUICK_TIPS,
+  THUMPER_AREA,
+} from '../content/helpCopy'
+import type { FactionId } from '../game/faction'
+import { loadFaction } from '../hooks/factionStore'
+import { browserStorage } from '../hooks/settingsStore'
+import { AreaPicture, DemoBoard, FactionPicture, LegendIcon } from './HelpDemo'
+import { HELP_SCENES, sceneFaction } from './helpScenes'
 import { Modal } from './Modal'
 import { SoundButton } from './SoundButton'
 
-export function HowToPlay({ onClose }: { onClose: () => void }) {
+/** A horizontal drag at least this long (px) on a touch screen turns the page. */
+const SWIPE_MIN = 50
+
+type Props = {
+  onClose: () => void
+  /** Step to open on, 0-based. */
+  initialStep?: number
+  /** Faction whose art the pictures use. Defaults to the saved choice. */
+  faction?: FactionId
+}
+
+function Picture({
+  id,
+  caption,
+  children,
+}: {
+  id: PictureId
+  caption?: string
+  children: ReactNode
+}) {
+  return (
+    <figure className={`help-figure help-figure--${id}`} data-picture={id}>
+      <div className="help-figure__art" role="img" aria-label={PICTURE_ALT[id]}>
+        <div inert>{children}</div>
+      </div>
+      {caption && <figcaption className="help-figure__caption">{caption}</figcaption>}
+    </figure>
+  )
+}
+
+function StepPictures({ id, faction }: { id: HelpStepId; faction: FactionId }) {
+  switch (id) {
+    case 'faction':
+      return (
+        <Picture id="faction">
+          <FactionPicture />
+        </Picture>
+      )
+    case 'special':
+      return (
+        <div className="help-figures">
+          <Picture id="thumper" caption={`Thumper Strike: ${THUMPER_AREA}`}>
+            <AreaPicture power="thumper" />
+          </Picture>
+          <Picture id="lasgun" caption={`Lasgun Strike: ${LASGUN_AREA}`}>
+            <AreaPicture power="lasgun" />
+          </Picture>
+        </div>
+      )
+    default:
+      return (
+        <Picture id={id}>
+          <DemoBoard scene={HELP_SCENES[id]} player={faction} />
+        </Picture>
+      )
+  }
+}
+
+function Legend({ faction }: { faction: FactionId }) {
+  const enemy = sceneFaction(HELP_SCENES.fire, faction)
+  return (
+    <section className="help-legend" aria-labelledby="help-legend-title">
+      <h4 id="help-legend-title">Legend</h4>
+      <ul>
+        {LEGEND.map((item) => (
+          <li key={item.id} data-legend={item.id}>
+            <span role="img" aria-label={`${item.label} marker`} className="help-legend__art">
+              <LegendIcon id={item.id} faction={enemy} />
+            </span>
+            <span>
+              <strong>{item.label}:</strong> {item.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function HowToPlay({ onClose, initialStep = 0, faction: factionProp }: Props) {
+  const count = HELP_STEPS.length
+  const [step, setStep] = useState(() => Math.max(0, Math.min(count - 1, initialStep)))
+  const faction = useMemo(() => factionProp ?? loadFaction(browserStorage()), [factionProp])
+  const stepsRef = useRef<HTMLDivElement>(null)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const current = HELP_STEPS[step]!
+
+  useEffect(() => {
+    stepsRef.current?.scrollTo?.({ top: 0 })
+  }, [step])
+
+  const go = (next: number) => setStep(Math.max(0, Math.min(count - 1, next)))
+  const atStart = step === 0
+  const atEnd = step === count - 1
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const moves: Record<string, number> = {
+      ArrowRight: step + 1,
+      ArrowLeft: step - 1,
+      Home: 0,
+      End: count - 1,
+    }
+    const next = moves[e.key]
+    if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    go(next)
+  }
+
+  const onPointerDown = (e: PointerEvent) => {
+    swipe.current = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    go(step + (dx < 0 ? 1 : -1))
+  }
+
   return (
     <Modal title="How to Play" onClose={onClose} className="help">
-      <div className="help__body">
-        <section>
-          <h3>Rules</h3>
-          <ul>
-            <li>
-              Place your fleet on the dunes: Sandcrawler (5), Carryall (4), two Spice Harvesters (3)
-              and an Ornithopter (2).
-            </li>
-            <li>
-              Take turns firing at the enemy dunes. A hit is “{HIT_TEXT}”, a miss is “{MISS_TEXT}”.
-            </li>
-            <li>
-              When every cell of a ship is hit, it is “{SUNK_TEXT}” Sink the whole enemy fleet to
-              win.
-            </li>
-          </ul>
-        </section>
-        <section className="help__boulders">
-          <h3>Boulders</h3>
-          <ul>
-            {BOULDER_RULES.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </section>
-        <section className="help__worm">
-          <h3>Beware the sandworm</h3>
-          <p>
-            Every {WORM_INTERVAL}th move a team makes, shots and special attacks alike, calls a
-            sandworm onto the board that team attacks. It swallows a line of 3 cells: every ship
-            segment in the line is hit, and boulders are left alone. The move before, worm sign
-            appears: the board trembles, the 3 cells pulse and the log names the row. Keep count,
-            because the enemy’s worm comes for your fleet the same way.
+      <div className="help__frame" onKeyDown={onKeyDown}>
+        <div className="help__progress">
+          <p className="help__count" aria-live="polite">
+            Step {step + 1} of {count}: {current.title}
           </p>
-        </section>
-        <section className="help__weapons">
-          <h3>Weapons and special attacks</h3>
-          <ul>
-            {WEAPON_RULES.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h3>Controls</h3>
-          <ul>
-            <li>
-              Placement:
-              <ul>
-                {HELP_PLACEMENT.map((line) => (
+          <div className="help__bar" aria-hidden="true">
+            <span style={{ width: `${((step + 1) / count) * 100}%` }} />
+          </div>
+          <nav aria-label="Steps">
+            <ol className="help__nav">
+              {HELP_STEPS.map((s, i) => (
+                <li key={s.id}>
+                  <SoundButton
+                    className={`help__dot${i === step ? ' is-current' : ''}${i < step ? ' is-done' : ''}`}
+                    aria-label={`Step ${i + 1}: ${s.title}`}
+                    aria-current={i === step ? 'step' : undefined}
+                    aria-controls={`help-step-${s.id}`}
+                    onClick={() => go(i)}
+                  >
+                    {i + 1}
+                  </SoundButton>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </div>
+        <div
+          ref={stepsRef}
+          className="help__steps"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => (swipe.current = null)}
+        >
+          {HELP_STEPS.map((s, i) => (
+            <section
+              key={s.id}
+              id={`help-step-${s.id}`}
+              className="help__step"
+              data-step={s.id}
+              aria-labelledby={`help-step-${s.id}-title`}
+              hidden={i !== step}
+            >
+              <h3 id={`help-step-${s.id}-title`} className="help__step-title">
+                <span className="help__step-num">{i + 1}.</span> {s.title}
+              </h3>
+              <StepPictures id={s.id} faction={faction} />
+              <ul className="help__lines">
+                {s.lines.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-            </li>
-            <li>Battle: click an enemy cell to fire. Press 1 or 2 to pick a weapon.</li>
-            <li>Keyboard: Tab to a board, arrow keys to move, Enter or Space to place or fire.</li>
-          </ul>
-        </section>
+              {s.id === 'fire' && (
+                <>
+                  <section className="help__boulders" aria-labelledby="help-boulders-title">
+                    <h4 id="help-boulders-title">Boulders</h4>
+                    <ul>
+                      {HELP_BOULDERS.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </section>
+                  <Legend faction={faction} />
+                </>
+              )}
+              {s.id === 'result' && (
+                <aside className="help-tips" aria-labelledby="help-tips-title">
+                  <h4 id="help-tips-title">Quick tips</h4>
+                  <ul>
+                    {QUICK_TIPS.map((tip) => (
+                      <li key={tip}>{tip}</li>
+                    ))}
+                  </ul>
+                </aside>
+              )}
+            </section>
+          ))}
+        </div>
+        <div className="help__footer">
+          <SoundButton
+            className="btn btn--small"
+            aria-disabled={atStart || undefined}
+            sound={atStart ? null : 'click'}
+            onClick={() => go(step - 1)}
+          >
+            Back
+          </SoundButton>
+          <SoundButton
+            className="btn btn--small btn--primary"
+            aria-disabled={atEnd || undefined}
+            sound={atEnd ? null : 'click'}
+            onClick={() => go(step + 1)}
+          >
+            Next
+          </SoundButton>
+          <SoundButton sound="back" className="btn btn--small help__close" onClick={onClose}>
+            Close
+          </SoundButton>
+        </div>
       </div>
-      <SoundButton sound="back" className="btn" onClick={onClose}>
-        Close
-      </SoundButton>
     </Modal>
   )
 }
