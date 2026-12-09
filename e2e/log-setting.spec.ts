@@ -159,3 +159,18 @@ test('a press outside the in-game settings panel closes it', async ({ page }) =>
   await expect(logSwitch(page)).toHaveCount(0)
   await expect(page.locator(LOG)).toBeVisible()
 })
+
+test('weapon keys typed in the settings panel do not pick a weapon', async ({ page }) => {
+  await page.goto('./')
+  await startBattle(page)
+  const tip = page.getByTestId('weapon-tooltip')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await logSwitch(page).focus()
+  await page.keyboard.press('2')
+  await expect(tip).not.toHaveClass(/weapon__tip--shown/)
+  await expect(logSwitch(page)).toBeFocused()
+  // Outside the panel the same key still asks for the locked special.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('2')
+  await expect(tip).toHaveClass(/weapon__tip--shown/)
+})

@@ -275,7 +275,7 @@ export function GameScreen(props: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target as HTMLElement | null
-      if (el?.closest('input, textarea, select, [role="dialog"]')) return
+      if (el?.closest('input, textarea, select, [role="dialog"], #header-volume')) return
       const k = keys.current
       if (e.key === '1') k.selectWeapon('normal')
       else if (e.key === '2') k.selectWeapon('special')
