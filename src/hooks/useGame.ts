@@ -16,7 +16,7 @@ import {
 } from '../game'
 import type { FactionId } from '../game/faction'
 import type { QueueSound } from '../game/shotQueue'
-import { isInputLocked } from '../game/shotQueue'
+import { isInputLocked, specialReadyForMove } from '../game/shotQueue'
 import { useShotQueue } from './useShotQueue'
 
 /** Short pause after the player's shot animation settles before the AI fires back. */
@@ -59,7 +59,7 @@ export function useGame(
         return false
       }
       setState(res.state)
-      enqueue(res.events)
+      enqueue(res.events, specialReadyForMove(current, res.state, res.events))
       return true
     },
     [enqueue, isBusy, setState],

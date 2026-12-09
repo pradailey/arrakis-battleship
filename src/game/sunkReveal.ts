@@ -27,13 +27,15 @@ export function unplayedEvents(
   const { active } = queue
   const playing =
     active !== null &&
+    active.kind !== 'special-ready' &&
     !(active.kind === 'shot' && active.phase === 'sinking') &&
     !(
       active.kind === 'worm-strike' &&
       (active.phase === 'sinking' || (active.phase === 'submerge' && !active.sinks))
     ) &&
     !(active.kind === 'power' && active.phase === 'sinking')
-  const count = (playing ? 1 : 0) + queue.pending.length
+  const pendingEvents = queue.pending.filter((item) => item.kind !== 'special-ready').length
+  const count = (playing ? 1 : 0) + pendingEvents
   return count === 0 ? [] : events.slice(-count)
 }
 

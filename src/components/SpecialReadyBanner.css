@@ -1,0 +1,104 @@
+/* ---------- Special weapon ready / charges full banner ---------- */
+.special-ready-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0.75rem 0.75rem 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.special-ready-banner {
+  max-width: min(26rem, 100%);
+  padding: 0.55rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  border: 2px solid var(--theme-accent-strong, var(--amber));
+  border-radius: 10px;
+  background: rgb(26 14 6 / 90%);
+  color: #ffd9a6;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 24px rgb(240 160 48 / 45%);
+  pointer-events: none;
+  animation: special-ready-in var(--special-ready-ms, 2000ms) ease-out both;
+}
+
+.special-ready-banner--full {
+  border-color: var(--theme-worm-ring, #ff8a5a);
+  box-shadow: 0 0 24px rgb(255 120 50 / 45%);
+}
+
+.special-ready-banner__title {
+  font-family: var(--carved-font);
+  font-size: clamp(1rem, 3.2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  color: var(--gold, #ffd08a);
+}
+
+.special-ready-banner--full .special-ready-banner__title {
+  color: #ffbe7a;
+}
+
+.special-ready-banner__detail {
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: #fbe9d0;
+}
+
+@keyframes special-ready-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.9);
+  }
+  12%,
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px) scale(1);
+  }
+}
+
+.special-ready-layer--reduced .special-ready-banner {
+  animation-name: special-ready-fade;
+  animation-timing-function: linear;
+}
+
+@keyframes special-ready-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .special-ready-layer .special-ready-banner {
+    animation: special-ready-fade var(--special-ready-ms, 500ms) linear both !important;
+  }
+}
+
+.special-ready-layer__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

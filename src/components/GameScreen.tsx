@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Difficulty } from '../ai'
-import { audio } from '../audio'
 import type { Board, Coord, Orientation, PlacedShip, PowerTarget } from '../game'
 import {
   boulderState,
@@ -41,6 +40,7 @@ import './GameScreen.css'
 import { PowerLayer } from './PowerLayer'
 import { ProjectileLayer } from './Projectile'
 import { SinkFlash } from './SinkFlash'
+import { SpecialReadyBanner } from './SpecialReadyBanner'
 import { SoundButton } from './SoundButton'
 import { MuteButton, VolumeControls } from './VolumeControls'
 import type { WeaponSlot } from './WeaponBar'
@@ -280,7 +280,6 @@ export function GameScreen(props: Props) {
     if (touch) setArmed({ turn, coord })
     else confirmPower(coord)
   }
-  const onCharged = useCallback(() => audio.play('powerUnlocked'), [])
 
   // 1 and 2 pick a weapon, R turns the lasgun, Escape cancels the special.
   const keys = useRef({ selectWeapon, special, power })
@@ -458,7 +457,6 @@ export function GameScreen(props: Props) {
               onRotate={() => setOrientation((o) => (o === 'h' ? 'v' : 'h'))}
               onConfirm={() => armedAt && confirmPower(armedAt)}
               tooltipPing={tipPing}
-              onCharged={onCharged}
             />
           </div>
           <section
@@ -509,6 +507,7 @@ export function GameScreen(props: Props) {
             enemyBoardRef={enemyBoardRef}
             ownBoardRef={ownBoardRef}
           />
+          <SpecialReadyBanner active={queue.active} reducedMotion={reducedMotion} />
           <PowerLayer
             active={queue.active}
             reducedMotion={reducedMotion}
