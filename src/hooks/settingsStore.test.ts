@@ -18,9 +18,36 @@ const memoryStorage = (
 describe('settings', () => {
   it('round-trips through storage', () => {
     const storage = memoryStorage()
-    const settings = { musicVolume: 12, sfxVolume: 0, muted: true, difficulty: 'hard' as const }
+    const settings = {
+      musicVolume: 12,
+      sfxVolume: 0,
+      muted: true,
+      difficulty: 'hard' as const,
+      battleLog: true,
+    }
     saveSettings(storage, settings)
     expect(loadSettings(storage)).toEqual(settings)
+  })
+
+  it('hides the battle log by default', () => {
+    expect(DEFAULT_SETTINGS.battleLog).toBe(false)
+    expect(loadSettings(memoryStorage()).battleLog).toBe(false)
+  })
+
+  it('keeps the battle log choice across reloads', () => {
+    const storage = memoryStorage()
+    saveSettings(storage, { ...DEFAULT_SETTINGS, battleLog: true })
+    expect(JSON.parse(storage.data[SETTINGS_KEY] ?? '{}')).toMatchObject({ battleLog: true })
+    expect(loadSettings(storage).battleLog).toBe(true)
+    saveSettings(storage, { ...loadSettings(storage), battleLog: false })
+    expect(loadSettings(storage).battleLog).toBe(false)
+  })
+
+  it('falls back to a hidden log when older saves lack the setting', () => {
+    const storage = memoryStorage({
+      [SETTINGS_KEY]: JSON.stringify({ musicVolume: 40, sfxVolume: 50, muted: false }),
+    })
+    expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, musicVolume: 40, sfxVolume: 50 })
   })
 
   it('returns defaults when nothing is stored', () => {
@@ -49,9 +76,13 @@ describe('settings', () => {
         sfxVolume: null,
         muted: 'yes',
         difficulty: 'nightmare',
+        battleLog: 'yes',
       }),
     ],
     ['NaN-ish values', JSON.stringify({ musicVolume: 'NaN', sfxVolume: {} })],
+    ['a non-boolean battle log', JSON.stringify({ battleLog: 1 })],
+    ['a string battle log', JSON.stringify({ battleLog: 'true' })],
+    ['a null battle log', JSON.stringify({ battleLog: null })],
   ])('recovers from corrupted storage (%s)', (_, value) => {
     expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: value }))).toEqual(DEFAULT_SETTINGS)
   })
