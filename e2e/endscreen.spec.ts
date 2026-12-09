@@ -157,7 +157,8 @@ test('losing shows the sandworm over shifting sand, and Main menu works from the
 test('the headline never repeats in back-to-back matches, even across a reload', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  // Three whole matches take about 150 s even on an idle machine, so leave room for a busy CI runner.
+  test.setTimeout(300_000)
   await start(page, 23)
   const seen: string[] = []
   for (let match = 0; match < 3; match++) {
