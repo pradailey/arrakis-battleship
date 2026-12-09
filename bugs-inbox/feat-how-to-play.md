@@ -44,3 +44,12 @@
 - Fix: none on this branch. If F21 has not updated them, B1 should update the intro paragraph and `WEAPON_RULES[3]` to the Round 5 rules.
 - Test: none yet; src/components/HowToPlay.test.ts "describes the Round 5 worm and weapon rules" covers the tutorial side only.
 - Severity: minor. Status: open (handoff).
+
+## F22-6 handoff: worm reduced-motion e2e timing budget is flaky under a full parallel run
+
+- Found by: F22, full `npm run e2e` after rebasing onto 29e256a (138 passed, 1 failed).
+- Symptom: e2e/worm.spec.ts "reduced motion: the worm is a short flash and ripple with no worm drawn or shake" failed with 4143 ms against its 4000 ms budget. The same test passed 3 out of 3 times when run alone (`--repeat-each 3`).
+- Root cause (inference): a wall-clock `Date.now()` budget that a loaded machine can exceed while the other e2e workers run. Not caused by F22, which does not touch the worm or the battle screen.
+- Fix: none on this branch (pre-existing flake, out of scope).
+- Test: the flaky test itself; B1 could time the phases from the in-page recorder instead of the wall clock.
+- Severity: minor. Status: open (handoff).
