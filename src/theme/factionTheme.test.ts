@@ -13,9 +13,10 @@ import {
 } from './factionTheme'
 
 const shipsDir = new URL('../assets/ships/', import.meta.url)
+// Healthy hulls only: once a ship sinks its hit markers are removed, so wrecks never sit under one.
 const artColours = (faction: string) =>
   readdirSync(shipsDir)
-    .filter((f) => f.startsWith(`${faction}-`) && f.endsWith('.svg'))
+    .filter((f) => f.startsWith(`${faction}-`) && f.endsWith('.svg') && !f.endsWith('-wreck.svg'))
     .flatMap((f) => [...readFileSync(new URL(f, shipsDir), 'utf8').matchAll(/#[0-9a-f]{3,6}\b/gi)])
     .map((m) => m[0].toLowerCase())
 
