@@ -65,6 +65,7 @@ type DragSession = {
   startY: number
   active: boolean
   origin: Coord | null
+  lastCell: Coord | null
 }
 
 const DRAG_THRESHOLD_PX = 6
@@ -107,6 +108,75 @@ function shipGridArea(ship: PlacedShip): CSSProperties {
     gridColumn: `${ship.origin.c + 1} / span ${colSpan}`,
     gridRow: `${ship.origin.r + 1} / span ${rowSpan}`,
   }
+}
+
+export type PlacementShipLayerProps = {
+  ships: readonly PlacedShip[]
+  selectedId: string | null
+  dragShipId: string | null
+  previewCandidate: PlacedShip | null
+  faction: FactionId
+}
+
+export function PlacementShipLayer({
+  ships,
+  selectedId,
+  dragShipId,
+  previewCandidate,
+  faction,
+}: PlacementShipLayerProps) {
+  const selectedPlacedShip = selectedId ? (ships.find((s) => s.id === selectedId) ?? null) : null
+  return (
+    <div className="placement__ship-layer" aria-hidden="true">
+      {ships.map((ship) => {
+        const isDragging = dragShipId === ship.id
+        const isSelected = selectedId === ship.id
+        return (
+          <div
+            key={ship.id}
+            className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
+            data-ship-id={ship.id}
+            data-orientation={ship.orientation}
+            style={shipGridArea(ship)}
+          >
+            <ShipArt
+              type={shipTypeOf(ship)}
+              length={ship.size}
+              orientation={ship.orientation}
+              state="normal"
+              faction={faction}
+              decorative
+              className="placement__ship-art"
+            />
+          </div>
+        )
+      })}
+      {selectedPlacedShip && !dragShipId && (
+        <div
+          className="placement__selection-outline"
+          data-ship-id={selectedPlacedShip.id}
+          data-orientation={selectedPlacedShip.orientation}
+          style={shipGridArea(selectedPlacedShip)}
+        />
+      )}
+      {previewCandidate && (
+        <div
+          className="placement__ship placement__ship--ghost"
+          style={shipGridArea(previewCandidate)}
+        >
+          <ShipArt
+            type={shipTypeOf(previewCandidate)}
+            length={previewCandidate.size}
+            orientation={previewCandidate.orientation}
+            state="normal"
+            faction={faction}
+            decorative
+            className="placement__ship-art"
+          />
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function PlacementScreen({
@@ -169,6 +239,14 @@ export function PlacementScreen({
     return map
   }, [placement.ships])
 
+  const selectedPlacedShip = useMemo(
+    () =>
+      placement.selectedId
+        ? (placement.ships.find((s) => s.id === placement.selectedId) ?? null)
+        : null,
+    [placement.selectedId, placement.ships],
+  )
+
   const activePreview = useMemo(() => {
     if (dragVisual) {
       if (!dragVisual.origin) return null
@@ -178,8 +256,11 @@ export function PlacementScreen({
       })
     }
     if (!hover || !placement.selectedId) return null
+    if (selectedPlacedShip && occupied.get(key(hover))?.id === selectedPlacedShip.id) {
+      return null
+    }
     return previewPlacement(placement, hover)
-  }, [dragVisual, hover, placement])
+  }, [dragVisual, hover, occupied, placement, selectedPlacedShip])
 
   const previewCells = useMemo(
     () => new Set(activePreview ? activePreview.inBoundsCells.map(key) : []),
@@ -191,7 +272,13 @@ export function PlacementScreen({
     if (drag && drag.active) {
       const nextOrientation: Orientation = drag.orientation === 'h' ? 'v' : 'h'
       drag.orientation = nextOrientation
-      setDragVisual((prev) => (prev ? { ...prev, orientation: nextOrientation } : prev))
+      const nextOrigin = drag.lastCell
+        ? dragOriginFromCell(drag.lastCell, drag.grabOffset, nextOrientation)
+        : drag.origin
+      drag.origin = nextOrigin
+      setDragVisual((prev) =>
+        prev ? { ...prev, orientation: nextOrientation, origin: nextOrigin } : prev,
+      )
       audio.play('tick')
       return
     }
@@ -210,6 +297,7 @@ export function PlacementScreen({
     setPlacement(result.state)
     audio.play('tick')
     if ('ship' in result) {
+      setHover(null)
       setMessage(`${result.ship.name} rotated.`)
     }
   }, [fail])
@@ -255,6 +343,7 @@ export function PlacementScreen({
           setPlacement((prev) => selectShip(prev, active.shipId))
         }
         const cell = coordFromPoint(gridRef.current, e.clientX, e.clientY)
+        active.lastCell = cell
         const origin = cell ? dragOriginFromCell(cell, active.grabOffset, active.orientation) : null
         active.origin = origin
         setDragVisual({
@@ -354,6 +443,7 @@ export function PlacementScreen({
         startY: e.clientY,
         active: false,
         origin: null,
+        lastCell: null,
       })
     },
     [startDrag],
@@ -378,6 +468,7 @@ export function PlacementScreen({
         startY: e.clientY,
         active: false,
         origin: existing.origin,
+        lastCell: coord,
       })
     },
     [occupied, startDrag],
@@ -412,12 +503,15 @@ export function PlacementScreen({
         }
         const rotated = rotatePlacedShip(current, existing.id)
         if (!rotated.ok) {
+          setPlacement(selectShip(current, existing.id))
+          setHover(null)
           if (rotated.error !== 'not-placed') {
             fail(`Can't rotate the ${existing.name}: ${PLACEMENT_ERROR_TEXT[rotated.error]}`)
           }
           return
         }
         setPlacement(rotated.state)
+        setHover(null)
         audio.play('tick')
         setMessage(`${rotated.ship.name} rotated.`)
         return
@@ -466,46 +560,13 @@ export function PlacementScreen({
   }
 
   const shipLayer = (
-    <div className="placement__ship-layer" aria-hidden="true">
-      {placement.ships.map((ship) => {
-        const isDragging = dragVisual?.shipId === ship.id
-        const isSelected = placement.selectedId === ship.id
-        return (
-          <div
-            key={ship.id}
-            className={`placement__ship${isSelected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
-            data-ship-id={ship.id}
-            style={shipGridArea(ship)}
-          >
-            <ShipArt
-              type={shipTypeOf(ship)}
-              length={ship.size}
-              orientation={ship.orientation}
-              state="normal"
-              faction={faction}
-              decorative
-              className="placement__ship-art"
-            />
-          </div>
-        )
-      })}
-      {activePreview && !activePreview.error && (
-        <div
-          className="placement__ship placement__ship--ghost"
-          style={shipGridArea(activePreview.candidate)}
-        >
-          <ShipArt
-            type={shipTypeOf(activePreview.candidate)}
-            length={activePreview.candidate.size}
-            orientation={activePreview.candidate.orientation}
-            state="normal"
-            faction={faction}
-            decorative
-            className="placement__ship-art"
-          />
-        </div>
-      )}
-    </div>
+    <PlacementShipLayer
+      ships={placement.ships}
+      selectedId={placement.selectedId}
+      dragShipId={dragVisual?.shipId ?? null}
+      previewCandidate={activePreview && !activePreview.error ? activePreview.candidate : null}
+      faction={faction}
+    />
   )
 
   const allPlaced = isFleetComplete(placement.ships)
