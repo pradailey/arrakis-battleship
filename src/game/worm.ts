@@ -23,13 +23,34 @@ export const warningDue = (moves: number): boolean => (moves + 1) % WORM_INTERVA
 /** Moves the team still has to make until its strike lands (1 while worm sign is showing). */
 export const movesUntilStrike = (moves: number): number => WORM_INTERVAL - (moves % WORM_INTERVAL)
 
-export function pickWormLine(rng: Rng): Coord[] {
-  const horizontal = rng.next() < 0.5
-  const along = rng.int(BOARD_SIZE - WORM_LENGTH + 1)
-  const across = rng.int(BOARD_SIZE)
-  return Array.from({ length: WORM_LENGTH }, (_, i) =>
-    horizontal ? { r: across, c: along + i } : { r: along + i, c: across },
-  )
+/** Every line the worm can take, in a fixed order: horizontal lines row by row, then vertical. */
+export const WORM_LINES: readonly (readonly Coord[])[] = (['h', 'v'] as const).flatMap((dir) =>
+  Array.from({ length: BOARD_SIZE * (BOARD_SIZE - WORM_LENGTH + 1) }, (_, k) => {
+    const across = Math.floor(k / (BOARD_SIZE - WORM_LENGTH + 1))
+    const along = k % (BOARD_SIZE - WORM_LENGTH + 1)
+    return Array.from({ length: WORM_LENGTH }, (_, i) =>
+      dir === 'h' ? { r: across, c: along + i } : { r: along + i, c: across },
+    )
+  }),
+)
+
+/** True if any cell of `line` belongs to a ship that is already sunk on `board`. */
+export function overlapsWreck(board: Board, line: readonly Coord[]): boolean {
+  return board.ships.some((ship) => isSunk(board, ship) && wormTouches(ship, line))
+}
+
+/** The lines the worm may strike on `board`: every line that does not cross a wreck. */
+export const legalWormLines = (board: Board): (readonly Coord[])[] =>
+  WORM_LINES.filter((line) => !overlapsWreck(board, line))
+
+/**
+ * Picks the worm's line on `board` with the seeded RNG, among the lines that cross no wreck. Rocks
+ * do not count: the worm passes over them. Returns null, without drawing, when no line is legal.
+ */
+export function pickWormLine(rng: Rng, board: Board): Coord[] | null {
+  const legal = legalWormLines(board)
+  if (legal.length === 0) return null
+  return [...legal[rng.int(legal.length)]!]
 }
 
 /** 1-based row the log names for a line: its own row, or the middle row of a vertical line. */

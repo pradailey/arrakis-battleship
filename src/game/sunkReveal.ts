@@ -58,6 +58,7 @@ function damagesShip(event: GameEvent, side: Side, ship: PlacedShip): boolean {
         ? event.friendly.some((hit) => hit.ship.id === ship.id)
         : event.shots.some((shot) => shot.ship?.id === ship.id)
     case 'worm-warning':
+    case 'worm-skip':
     case 'game-over':
       return false
   }

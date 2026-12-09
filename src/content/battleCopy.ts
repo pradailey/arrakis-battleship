@@ -16,3 +16,17 @@ export const WEAPON_RULES = [
 
 /** One-line battle tip for the placement guide. */
 export const BATTLE_TIP = `In battle, the weapon bar under your board holds your normal weapon and your faction's special attack, which unlocks after your ${POWER_UNLOCK_MOVES}th move.`
+
+/** Battle-log lines for a worm strike that cannot cross a wreck. */
+export const WORM_NOTHING_TO_TAKE = 'The worm finds nothing to take'
+
+/** No line on the board is clear of wrecks, so the strike is skipped. */
+export const wormSkipLine = (dunes: string): string => `${WORM_NOTHING_TO_TAKE} on ${dunes}.`
+
+/** A ship sank on the warned line before the strike and no other line is clear. */
+export const wormCancelLine = (dunes: string, row: number): string =>
+  `A wreck now lies under the worm sign near row ${row} on ${dunes}. ${WORM_NOTHING_TO_TAKE}, and it sinks back into the sand.`
+
+/** A ship sank on the warned line before the strike, so the worm turns to a clear line. */
+export const wormTurnLine = (warnedRow: number, row: number): string =>
+  `A wreck now lies under the worm sign near row ${warnedRow}, so the worm turns away and rises near row ${row}.`

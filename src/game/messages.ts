@@ -1,3 +1,4 @@
+import { wormCancelLine, wormSkipLine, wormTurnLine } from '../content/battleCopy'
 import type { GameEvent } from './game'
 import { NORMAL_WEAPONS } from './powers'
 import type { Coord } from './types'
@@ -34,7 +35,14 @@ export function describeEvent(event: GameEvent): string {
       )
       const hits = event.hits.length
       const tally = hits === 0 ? 'no cells hit' : `${hits} cell${hits === 1 ? '' : 's'} hit`
-      return [`The worm strikes ${fleet}: ${tally}.`, ...sunk].join(' ')
+      const turned = event.warned ? [wormTurnLine(wormRow(event.warned), wormRow(event.line))] : []
+      return [...turned, `The worm strikes ${fleet}: ${tally}.`, ...sunk].join(' ')
+    }
+    case 'worm-skip': {
+      const dunes = event.target === 'player' ? 'your dunes' : 'the enemy dunes'
+      return event.warned
+        ? wormCancelLine(dunes, wormRow(event.warned))
+        : wormSkipLine(dunes)
     }
     case 'power':
       return describePower(event)

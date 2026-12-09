@@ -97,6 +97,15 @@ export type ShotQueueItem =
       /** True if the strike sinks a ship: the sinking sound plays as the worm submerges. */
       readonly sinks: boolean
       readonly phase: WormAnimPhase
+      /** The sign the worm turned away from because a ship sank on it. */
+      readonly warned?: readonly Coord[]
+    }
+  | {
+      /** A strike with no line clear of wrecks: the sign (if any) fades and nothing is hit. */
+      readonly kind: 'worm-skip'
+      readonly id: number
+      readonly target: Side
+      readonly warned: readonly Coord[] | null
     }
   | {
       readonly kind: 'game-over'
@@ -223,6 +232,7 @@ export function durationForItem(item: ShotQueueItem, reducedMotion: boolean): nu
       if (item.result === 'sunk') return SINK_DELAY_MS
       return reducedMotion ? REDUCED_IMPACT_MS : IMPACT_MS
     case 'worm-warning':
+    case 'worm-skip':
       return reducedMotion ? REDUCED_WORM_MS : WORM_WARNING_MS
     case 'worm-strike':
       if (item.phase === 'submerge' && item.sinks) {
@@ -273,7 +283,7 @@ function nextPowerPhase(item: Extract<ShotQueueItem, { kind: 'power' }>): LaterP
   return next === 'sinking' && !item.sinks ? null : next
 }
 
-function startSoundFor(item: ShotQueueItem): QueueSound {
+function startSoundFor(item: ShotQueueItem): QueueSound | null {
   switch (item.kind) {
     case 'shot':
       return item.weapon ? LAUNCH_SOUND[item.weapon] : 'launch'
@@ -283,6 +293,8 @@ function startSoundFor(item: ShotQueueItem): QueueSound {
       return 'wormWarning'
     case 'worm-strike':
       return 'wormApproach'
+    case 'worm-skip':
+      return null
     case 'game-over':
       return item.winner === 'player' ? 'win' : 'lose'
   }
@@ -328,7 +340,10 @@ function toQueueItem(event: GameEvent, id: number): ShotQueueItem {
         hits: event.hits.map((h) => h.coord),
         sinks: event.sunk.length > 0,
         phase: 'approach',
+        ...(event.warned ? { warned: event.warned } : {}),
       }
+    case 'worm-skip':
+      return { kind: 'worm-skip', id, target: event.target, warned: event.warned }
     case 'game-over':
       return { kind: 'game-over', id, winner: event.winner }
   }
@@ -464,8 +479,14 @@ export function shownWormSign(
   target: Side,
 ): readonly Coord[] | null {
   const items = queuedItems(queue)
-  const strike = items.find((item) => isStrikeUnswept(item, target))
-  if (strike?.kind === 'worm-strike') return strike.line
+  const strike = items.find(
+    (item) => isStrikeUnswept(item, target) || (item.kind === 'worm-skip' && item.target === target),
+  )
+  // A sign the worm turns away from, or that fades, stays up until that item plays.
+  if (strike?.kind === 'worm-skip') return strike === queue.active ? null : strike.warned
+  if (strike?.kind === 'worm-strike') {
+    return strike !== queue.active && strike.warned ? strike.warned : strike.line
+  }
   const warningQueued = queue.pending.some(
     (item) => item.kind === 'worm-warning' && item.target === target,
   )
@@ -487,6 +508,7 @@ export function turnLabel(
     return `${active.by === 'player' ? '' : 'Enemy '}${POWERS[active.power].name}!`
   if (active?.kind === 'worm-warning') return 'Worm sign!'
   if (active?.kind === 'worm-strike') return 'The worm rises…'
+  if (active?.kind === 'worm-skip') return 'The worm finds nothing…'
   if (active?.kind === 'shot' && active.phase === 'flight') {
     return active.by === 'player' ? 'Shot in flight…' : 'Incoming fire…'
   }
