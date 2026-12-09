@@ -26,7 +26,7 @@ The in-game **How to Play** button walks through these eight steps, with picture
 ## Placing your fleet
 
 - Select a ship, then drag it onto the grid or click a cell to place it.
-- Click a placed ship, or press `R`, to rotate it.
+- Click a placed ship, or press `R`, to rotate it. The selection box is outline-only and follows the ship's rotated footprint so it never covers the ship art.
 - On a touch screen: Tap to select, drag to move, and tap again to rotate.
 - Short on time? Press **Shuffle** to scatter the whole fleet clear of the boulders.
 - Press **Start Battle** when all ships are placed.
@@ -52,7 +52,7 @@ The in-game **How to Play** button walks through these eight steps, with picture
 - Every shot flies as a projectile from your board to the target, then lands with its own effect and sound: a burst for a hit, a sand puff for a miss, and a stone crack for a wasted boulder shot. The AI's shots fly back the same way.
 - Hits show as a bold red X on a dark scorch, the same on both factions, so they stand out on ship art and sand. A hit plays a heavy explosion; a hit that sinks a ship plays the explosion first, then a sinking rumble as the wreck appears. The log and status line announce each shot only once its animation lands.
 - When a ship sinks, on either board, its hit markers give way to a top-down wreck: a cracked, half-buried hull drawn from above, ringed by a dashed outline with a broken-hull marker in its middle. Every sinking (by a shot, the worm or a special) plays a bigger sink explosion, then the sand swallowing sound, and flashes "<SHIP> LOST TO THE DESERT" over that board. Two ships sunk in one turn flash one after the other. Your own ships afloat show their art on your board too.
-- The sandworm never strikes a wreck: its line of three cells is drawn only among lines that cross no sunken ship. If a ship sinks under worm sign before the strike, the worm turns to a clear line (or, with none left, the strike is skipped) and the log says so.
+- The sandworm never strikes a boulder or a wreck: its line of three cells is drawn only among lines clear of both, hitting any ship segment and marking empty sand as a miss (without changing your shot accuracy). If a ship sinks under worm sign before the strike, the worm turns to a clear line (or, with none left, the strike is skipped) and the log says so.
 - The battle log is off by default. Turn it on or off with the **Battle log** switch in Settings, on the start screen or mid-match; the choice is saved. With the log on, desktop shows three columns (log, your board, enemy board); with it off, two.
 - Reduced motion (from your system setting) swaps the flights for short flashes.
 

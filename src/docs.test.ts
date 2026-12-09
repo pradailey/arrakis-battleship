@@ -48,7 +48,16 @@ describe('README.md', () => {
     ['Lasgun Strike', /Lasgun Strike/],
     ['special charges', /one charge every 7 moves, up to 2 stored/],
     ['sunk presentation', /top-down wreck[\s\S]*dashed outline[\s\S]*LOST TO THE DESERT/],
-    ['worm avoids wrecks', /sandworm never strikes a wreck/],
+    ['worm avoids wrecks', /sandworm never strikes a boulder or a wreck/],
+    [
+      'worm marks and rock blocking',
+      /marking empty sand as a miss[\s\S]*clear of boulders and wrecks|clear of boulders and wrecks[\s\S]*marking.*empty sand as a miss/,
+    ],
+    ['rotation box', /selection box is outline-only[\s\S]*never covers the ship art/],
+    [
+      '8-step How to Play',
+      /## How to Play[\s\S]*eight steps[\s\S]*8\. \*\*Winning and losing\.\*\*/,
+    ],
     [
       'battle log setting',
       /battle log is off by default[\s\S]*\*\*Battle log\*\* switch in Settings/,
