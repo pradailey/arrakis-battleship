@@ -31,13 +31,13 @@ export const NORMAL_WEAPONS: Readonly<Record<NormalWeaponId, WeaponInfo>> = {
     name: 'Maula Pistol',
     shot: 'Maula dart',
     verb: 'strikes',
-    summary: 'A spring-fired dart at one cell of the enemy dunes.',
+    summary: 'Regular shot: fires a spring-loaded dart at one square on the enemy board.',
   },
   artillery: {
     name: 'Harkonnen Artillery',
     shot: 'Artillery shell',
     verb: 'lands on',
-    summary: 'A heavy shell lobbed at one cell of the enemy dunes.',
+    summary: 'Regular shot: fires a heavy shell at one square on the enemy board.',
   },
 }
 
@@ -49,26 +49,33 @@ export type PowerInfo = {
   readonly name: string
   /** Banner text for the cinematic beat. */
   readonly banner: string
+  /** Plain-English subtitle under the banner for players new to Dune. */
+  readonly bannerNote: string
   /** One-line rules summary for the weapon tooltip. */
   readonly summary: string
   /** The area it strikes, in the tooltip's words. */
   readonly area: string
 }
 
+const THUMPER_SIDE = 2 * THUMPER_RADIUS + 1
+
 export const POWERS: Readonly<Record<PowerId, PowerInfo>> = {
   thumper: {
     id: 'thumper',
     name: 'Thumper Strike',
     banner: 'THUMPER STRIKE',
-    summary: 'A worm erupts under the enemy dunes and hits every enemy ship in the area.',
-    area: '3x3, clipped at the board edge',
+    bannerNote: 'Giant sandworm attack',
+    summary: `Special attack: plants a ground-pounding stake to call a giant sandworm that hits every enemy ship in a ${THUMPER_SIDE}x${THUMPER_SIDE} square.`,
+    area: `${THUMPER_SIDE}x${THUMPER_SIDE}, clipped at the board edge`,
   },
   lasgun: {
     id: 'lasgun',
     name: 'Lasgun Strike',
     banner: 'LASGUN STRIKE',
-    summary: 'A beam sweeps one row or column and hits every enemy ship it crosses.',
-    area: '9x1 row or column, kept on the board',
+    bannerNote: 'Laser beam sweep',
+    summary:
+      'Special attack: fires a laser beam across one row or column, hitting every enemy ship in its path.',
+    area: `${LASGUN_LENGTH}x1 row or column, kept on the board`,
   },
 }
 

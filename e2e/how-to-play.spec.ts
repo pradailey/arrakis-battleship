@@ -70,7 +70,7 @@ test('keyboard only: focus stays in the modal, Enter activates, Esc closes and r
   page,
 }) => {
   const { modal, opener } = await openHelp(page)
-  await expect(modal.getByRole('button', { name: 'Step 1: Choose your faction' })).toBeFocused()
+  await expect(modal.getByRole('tab', { name: 'Step-by-step' })).toBeFocused()
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab')
     expect(await modal.evaluate((m) => m.contains(document.activeElement))).toBe(true)

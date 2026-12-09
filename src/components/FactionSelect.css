@@ -126,6 +126,10 @@
   color: #ffd0c4;
 }
 
+.faction-select__help {
+  margin-left: auto;
+}
+
 @media (max-width: 420px) {
   .faction-weapon {
     grid-template-columns: auto minmax(0, 1fr);

@@ -41,6 +41,13 @@
   letter-spacing: 0.08em;
 }
 
+.worm-sign__note {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--ink, #f4e6cf);
+}
+
 @keyframes worm-sign-in {
   0% {
     opacity: 0;

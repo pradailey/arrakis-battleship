@@ -1,0 +1,228 @@
+/* ---------- New to Dune? Quick Guide tab ---------- */
+.newcomer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding-bottom: 0.4rem;
+}
+
+.newcomer-facts {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--amber);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 5%);
+}
+
+.newcomer-facts__title {
+  margin: 0 0 0.5rem;
+  color: var(--gold);
+  font-size: 1rem;
+}
+
+.newcomer-facts__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.45rem 0.75rem;
+  margin: 0;
+}
+
+.newcomer-facts__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.newcomer-facts__item dt {
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.newcomer-facts__item dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.newcomer-facts__note {
+  margin: 0.65rem 0 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--panel-border);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.newcomer-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.newcomer-section {
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--panel-border);
+  min-width: 0;
+}
+
+.newcomer-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.newcomer-section__title {
+  margin: 0 0 0.35rem;
+  color: var(--gold);
+  font-size: 1.05rem;
+}
+
+.newcomer-section__summary {
+  margin: 0 0 0.45rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.newcomer-section__lines {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.newcomer-section__lines li + li {
+  margin-top: 0.2rem;
+}
+
+/* Static room-code diagram for Playing a friend */
+.newcomer-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 4%);
+  max-width: 100%;
+}
+
+.newcomer-room__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 26%);
+  text-align: center;
+}
+
+.newcomer-room__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.newcomer-room__detail {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.newcomer-room__code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px dashed var(--amber);
+  border-radius: 8px;
+  background: rgb(255 180 70 / 10%);
+}
+
+.newcomer-room__code-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.newcomer-room__code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--gold);
+}
+
+/* Glossary */
+.newcomer-glossary {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.newcomer-glossary__title {
+  margin: 0 0 0.55rem;
+  color: var(--gold);
+  font-size: 1.05rem;
+}
+
+.newcomer-glossary__list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.newcomer-glossary__item {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
+  gap: 0.25rem 0.65rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 4%);
+  line-height: 1.45;
+  font-size: 0.88rem;
+}
+
+.newcomer-glossary__item dt {
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.newcomer-glossary__item dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+@media (max-width: 480px) {
+  .newcomer-facts {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .newcomer-facts__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .newcomer-glossary__item {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newcomer,
+  .newcomer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

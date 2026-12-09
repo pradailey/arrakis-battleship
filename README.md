@@ -23,6 +23,10 @@ The in-game **How to Play** button walks through these eight steps, with picture
 7. **Your special weapon.** You earn a charge every 7 moves. You can store up to 2. Thumper Strike (Fremen) hits a 3x3 area. You cannot aim it where that area covers a boulder or a wreck. Lasgun Strike (Harkonnen) hits a 9x1 line in a row or column. The Lasgun passes over boulders.
 8. **Winning and losing.** You win when every enemy ship is sunk and lose when all of yours are. If a worm takes the last ship of both fleets at once, it is a draw.
 
+### New to Dune? Quick Guide
+
+Never read or watched Dune? Open **How to Play** (from the start screen, the faction select screen, or the in-game `?` button) and switch to the **New to Dune? Quick Guide** tab. It explains the whole game in plain English in about a minute, with static board pictures, a Quick Facts box, and a one-line glossary of every Dune term used in the game.
+
 ## Placing your fleet
 
 - Select a ship, then drag it onto the grid or click a cell to place it.

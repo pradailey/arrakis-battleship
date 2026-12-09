@@ -197,6 +197,7 @@ export function WormLayer({
         <div key={`sign-${item.id}`} className="worm-sign" data-testid="worm-sign">
           <strong>Worm sign</strong>
           <span>near {wormLineName(item.line)}</span>
+          <small className="worm-sign__note">Sandworm strikes next move</small>
         </div>
       )}
       {phase === 'approach' &&

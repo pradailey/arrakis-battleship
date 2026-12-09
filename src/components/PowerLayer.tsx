@@ -150,7 +150,8 @@ export function PowerLayer({
         <>
           <div key={`vignette-${item.id}`} className="power-vignette" />
           <div key={`banner-${item.id}`} className="power-banner" data-testid="power-banner">
-            {POWERS[item.power].banner}
+            <span className="power-banner__title">{POWERS[item.power].banner}</span>
+            <span className="power-banner__note">{POWERS[item.power].bannerNote}</span>
           </div>
         </>
       )}
