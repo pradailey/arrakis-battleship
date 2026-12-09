@@ -223,8 +223,9 @@ test.describe('desktop', () => {
     await expect(special(page)).toHaveAttribute('data-charges', '1')
 
     await page.keyboard.press('2')
-    // H3's 3x3 (G2-I4) touches the wreck at G2: shown as invalid, with the message.
-    const blocked = enemyCell(page, 2, 7)
+    // F3's 3x3 (E2-G4) touches the wreck at G2 and no boulder: shown as invalid, with the message.
+    // (H3's area would also hold the I3 boulder, which F21 reports first.)
+    const blocked = enemyCell(page, 2, 5)
     await blocked.hover()
     await expect(page.locator(`${ENEMY} .cell--aim-blocked`)).toHaveCount(9)
     await expect(page.getByTestId('aim-hint')).toHaveText(WRECK_TEXT)
