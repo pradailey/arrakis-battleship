@@ -33,6 +33,7 @@ import type { MatchWinner } from '../hooks/statsStore'
 import { useGame } from '../hooks/useGame'
 import { factionCssVars } from '../theme'
 import { BattleLog, BattleLogAnnouncer } from './BattleLog'
+import { HowToPlay } from './HowToPlay'
 import { EndScreen } from './EndScreen'
 import type { CellInfo } from './Grid'
 import { Grid, HitMarker, MissMarker, RockMarker, SunkShipLayer } from './Grid'
@@ -136,6 +137,7 @@ export function GameScreen(props: Props) {
     props.faction,
   )
   const [showVolume, setShowVolume] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
   const settingsRef = useRef<HTMLDivElement | null>(null)
   const [endReady, setEndReady] = useState(false)
   const recordedRef = useRef(false)
@@ -338,6 +340,26 @@ export function GameScreen(props: Props) {
             </span>
           </div>
           <div className="header-audio" ref={settingsRef}>
+            <SoundButton
+              className="icon-btn"
+              aria-label="How to Play"
+              onClick={() => {
+                setShowVolume(false)
+                setShowHelp(true)
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path
+                  d="M9.5 9.5a2.5 2.5 0 0 1 4.6 1.3c0 1.4-2.1 1.8-2.1 3.2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <circle cx="12" cy="17.2" r="1.1" fill="currentColor" />
+              </svg>
+            </SoundButton>
             <MuteButton settings={props.settings} onChange={props.onSettings} />
             <SoundButton
               className="icon-btn"
@@ -504,6 +526,8 @@ export function GameScreen(props: Props) {
           />
         </div>
       </div>
+
+      {showHelp && <HowToPlay onClose={() => setShowHelp(false)} faction={factions.player} />}
 
       {settled && endReady && state.winner && (
         <EndScreen
