@@ -12,7 +12,7 @@ export type FactionStats = Readonly<Record<FactionId, FactionRecord>>
 
 export type MatchWinner = 'player' | 'ai' | 'draw'
 
-export const STATS_KEY = 'arrakis-battleship:stats'
+export const STATS_KEY = 'dune-battleship:stats'
 
 const EMPTY_RECORD: FactionRecord = { wins: 0, losses: 0, draws: 0 }
 

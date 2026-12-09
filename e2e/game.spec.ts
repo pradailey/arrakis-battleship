@@ -9,7 +9,7 @@ import {
   startBattle,
 } from './helpers.ts'
 
-const KEY = 'arrakis-battleship:settings'
+const KEY = 'dune-battleship:settings'
 
 test.beforeEach(async ({ page }) => {
   await instrumentAudio(page)

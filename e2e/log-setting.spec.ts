@@ -5,7 +5,7 @@ import { MY_SHOT, startBattle } from './helpers.ts'
 // Mid-match tests play several rounds, which CI runs far slower than a laptop.
 test.describe.configure({ timeout: 90_000 })
 
-const KEY = 'arrakis-battleship:settings'
+const KEY = 'dune-battleship:settings'
 const ENEMY = 'section[aria-label="Enemy dunes"]'
 const LOG = 'section[aria-label="Battle log"]'
 

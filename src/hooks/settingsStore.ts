@@ -9,7 +9,7 @@ export type Settings = {
   battleLog: boolean
 }
 
-export const SETTINGS_KEY = 'arrakis-battleship:settings'
+export const SETTINGS_KEY = 'dune-battleship:settings'
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   musicVolume: 60,

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { startBattle } from './helpers.ts'
 
-const FACTION_KEY = 'arrakis-battleship:faction'
+const FACTION_KEY = 'dune-battleship:faction'
 
 test('faction select supports keyboard, Back navigation, persistence, and corruption fallback', async ({
   page,

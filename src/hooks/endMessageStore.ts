@@ -1,6 +1,6 @@
 import type { StorageLike } from './settingsStore'
 
-export const LAST_END_MESSAGE_KEY = 'arrakis-battleship:last-end-message'
+export const LAST_END_MESSAGE_KEY = 'dune-battleship:last-end-message'
 
 /** Headline shown at the end of the last match, so the next one can avoid it. */
 export function loadLastEndHeadline(storage: StorageLike | undefined): string | null {

@@ -55,7 +55,7 @@ export async function showBattleLog(page: Page) {
     }
     const base = typeof saved === 'object' && saved !== null && !Array.isArray(saved) ? saved : {}
     localStorage.setItem(key, JSON.stringify({ ...base, battleLog: true }))
-  }, 'arrakis-battleship:settings')
+  }, 'dune-battleship:settings')
 }
 
 export async function startBattle(page: Page, faction?: 'Fremen' | 'House Harkonnen') {

@@ -2,7 +2,7 @@ import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, isFactionId, sanitizeFaction } from '../game/faction'
 import type { StorageLike } from './settingsStore'
 
-export const FACTION_KEY = 'arrakis-battleship:faction'
+export const FACTION_KEY = 'dune-battleship:faction'
 
 export function loadFaction(storage: StorageLike | undefined): FactionId {
   try {
