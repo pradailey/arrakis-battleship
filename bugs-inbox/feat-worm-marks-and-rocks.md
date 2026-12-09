@@ -18,11 +18,20 @@
 - Test: none.
 - Severity: minor. Status: open.
 
-## F21-3 Handoff: on a phone the sticky weapon bar covers the top rows of your fleet while the enemy worm sweeps there
+## F21-3 Phone screenshot seemed to show the weapon bar covering the worm on your fleet (not a bug)
 
-- Found by: F21, browser run at 390x844 during the enemy's worm strike.
-- Symptom: the sticky weapon bar sits over rows 1-3 of "Your fleet", so a worm sweeping those rows (and its new miss markers) is hidden until you scroll.
-- Root cause: the weapon bar (F12/F11 layout) is sticky to the viewport bottom on phones and the player board scrolls under it; the worm layer has no scroll-into-view.
-- Fix: none (layout is outside F21's files).
+- Found by: F21, full-page screenshot at 390x844 after the enemy's worm strike.
+- Symptom: in the full-page capture the sticky weapon bar sat over rows 1-3 of "Your fleet", where the worm had swept.
+- Root cause: a full-page screenshot artefact. In the live viewport the worm on your dunes is scrolled into view and the page scrolls back afterwards.
+- Fix: none needed.
+- Test: e2e/worm.spec.ts "on a 390px phone the worm on your dunes is scrolled into view, then the page scrolls back".
+- Severity: minor. Status: wontfix (not a bug).
+
+## F21-4 Handoff: projectile debris test flakes when the random layout puts a boulder on A1
+
+- Found by: F21, `npm run e2e` (one run of 131).
+- Symptom: e2e/projectiles.spec.ts "the last-shot outline waits for the impact, the banner tracks the flight, and debris is light" timed out clicking the first boulder.
+- Root cause: the test loads `./` with no `?seed=`, fires at the first enemy cell (A1), then clicks the first boulder for the debris check. When the random rocks include A1, that boulder was already shot (`aria-disabled`), so the click never lands. Pre-existing, not caused by F21.
+- Fix: none (outside F21's files). Suggested: pin a `?seed=` or click the first boulder that is not `cell--wasted`.
 - Test: none.
 - Severity: minor. Status: open, handoff.
