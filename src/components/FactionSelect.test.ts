@@ -99,9 +99,19 @@ describe('FactionSelect weapon panels', () => {
     const html = card(render(), faction)
     const info = FACTION_INFO[faction]
     expect(text(html)).toContain(info.name)
-    expect(html).toMatch(new RegExp(`aria-label="${info.name.replace(/\s/g, '\\s')}\\.`))
+    expect(text(html)).toContain(info.description)
+    expect(html).toContain('class="faction-card__crest"')
+    expect(html).toContain(`aria-label="${info.name}. ${info.description}"`)
     expect(html).toContain(`aria-describedby="faction-weapons-${faction}"`)
     expect(html).toContain(`<ul class="faction-weapons" id="faction-weapons-${faction}"`)
+  })
+
+  it.each(FACTIONS)('%s card omits ship appearance descriptions', (faction) => {
+    const html = card(render(), faction)
+    const body = text(html)
+    expect(html).not.toContain('faction-card__ships')
+    expect(body).not.toMatch(/\bShips:/i)
+    expect(html).not.toMatch(/sun-worn|camouflaged|spiked gunmetal|dark steel/i)
   })
 
   it('draws a single cell, a 3x3 square and a 9x1 line', () => {

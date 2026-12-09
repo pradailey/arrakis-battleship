@@ -7,7 +7,6 @@ export type FactionInfo = {
   readonly id: FactionId
   readonly name: string
   readonly description: string
-  readonly shipNote: string
 }
 
 export const FACTION_INFO: Readonly<Record<FactionId, FactionInfo>> = {
@@ -15,13 +14,11 @@ export const FACTION_INFO: Readonly<Record<FactionId, FactionInfo>> = {
     id: 'fremen',
     name: 'Fremen',
     description: 'Desert nomads who move unseen across the open dunes.',
-    shipNote: 'Rounded, sun-worn craft built light and camouflaged for deep sand.',
   },
   harkonnen: {
     id: 'harkonnen',
     name: 'House Harkonnen',
     description: 'An iron-fisted industrial house seizing the spice fields by force.',
-    shipNote: 'Angular, spiked gunmetal hulls plated in dark steel and dull red.',
   },
 }
 

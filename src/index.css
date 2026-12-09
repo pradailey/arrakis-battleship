@@ -790,17 +790,6 @@ input[type='range'] {
   color: var(--ink);
 }
 
-.faction-card__ships {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.faction-card__ships strong {
-  color: var(--theme-accent, var(--gold));
-}
-
 .faction-card__record {
   margin: auto 0 0;
   padding-top: 0.4rem;

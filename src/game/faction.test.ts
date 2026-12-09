@@ -48,11 +48,11 @@ describe('faction logic', () => {
     })
   })
 
-  it('provides original metadata for every faction', () => {
+  it('provides original metadata for every faction without ship appearance notes', () => {
     for (const id of FACTIONS) {
       expect(FACTION_INFO[id].name.length).toBeGreaterThan(0)
       expect(FACTION_INFO[id].description.length).toBeGreaterThan(0)
-      expect(FACTION_INFO[id].shipNote.length).toBeGreaterThan(0)
+      expect('shipNote' in FACTION_INFO[id]).toBe(false)
     }
   })
 
