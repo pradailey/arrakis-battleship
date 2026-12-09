@@ -77,3 +77,33 @@ test('themes and labels apply to the right boards for both factions', async ({ p
   await expect(page.locator('.board--own h3')).toContainText('Your fleet: House Harkonnen')
   await expect(page.locator('.board--enemy h3')).toContainText('Enemy fleet: Fremen')
 })
+
+test('an unselected faction card has the same dim border for both factions (BUG-F17-3)', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start Match' }).click()
+  const card = (name: RegExp) => page.getByRole('radio', { name })
+  const border = (name: RegExp) => card(name).evaluate((el) => getComputedStyle(el).borderTopColor)
+  const fremen = /^Fremen\./
+  const harkonnen = /^House Harkonnen\./
+  // Read the settled colours, not a frame of the 0.15 s border transition.
+  await page.addStyleTag({ content: '.faction-card { transition: none !important; }' })
+  await page.mouse.move(0, 0)
+
+  await card(harkonnen).click()
+  await page.mouse.move(0, 0)
+  await expect(card(harkonnen)).toBeChecked()
+  const fremenIdle = await border(fremen)
+  const harkonnenPicked = await border(harkonnen)
+
+  await card(fremen).click()
+  await page.mouse.move(0, 0)
+  await expect(card(fremen)).toBeChecked()
+  const harkonnenIdle = await border(harkonnen)
+  const fremenPicked = await border(fremen)
+
+  expect(fremenIdle).toBe(harkonnenIdle)
+  expect(fremenIdle).not.toBe(fremenPicked)
+  expect(harkonnenIdle).not.toBe(harkonnenPicked)
+})
