@@ -240,12 +240,16 @@ test('each sinking flashes its ship name over the hit board once, with the explo
     .locator('section[aria-label="Your dunes"] .sunk-ship[data-ship-id]')
     .count()
   expect(ownFlashes).toHaveLength(ownWrecks)
-  // A shot's flash starts with its sink explosion, before the wreck appears.
+  // A shot's flash starts with its sink explosion, before the wreck appears. The explosion is
+  // timed when the sound starts; the flash and the wreck are only seen once React commits, which
+  // the fake clock does not wait for, so the flash is held to the explosion with lag, never a lead.
   const shot = shotWreck(log)
   if (shot) {
+    const explosion = log.starts.filter((s) => s.file && s.t <= shot.t).at(-1)!
     const flash = log.flashes.filter((f) => f.t <= shot.t).at(-1)!
-    expect(shot.t - flash.t).toBeGreaterThanOrEqual(SINK_DELAY_MS - 20)
-    expect(shot.t - flash.t).toBeLessThanOrEqual(SINK_DELAY_MS + 150)
+    expect(flash.t).toBeGreaterThanOrEqual(explosion.t)
+    expect(flash.t - explosion.t).toBeLessThanOrEqual(150)
+    expect(shot.t - explosion.t).toBeGreaterThanOrEqual(SINK_DELAY_MS - 20)
   }
   await expect(page.locator('.sink-flash__text')).toHaveCount(0)
 })
