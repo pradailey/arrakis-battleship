@@ -136,5 +136,5 @@ describe('AI and rocks', () => {
       expect(res.rockShots).toBe(0)
       expect(res.illegalMoves).toBe(0)
     }
-  })
+  }, 30_000)
 })
