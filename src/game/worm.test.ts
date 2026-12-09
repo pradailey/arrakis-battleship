@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, emptyBoard, fire, isStruck, isSunk, randomFleet, strike } from './board'
+import { cellsOf, emptyBoard, fire, isStruck, isSunk, randomFleet, strike, viewOf } from './board'
 import { FLEET } from './fleet'
 import type { GameEvent, GameState } from './game'
 import { aiFire, newGame, playerFire } from './game'
@@ -9,6 +9,7 @@ import { createRng } from './rng'
 import { rocksForSeed } from './rocks'
 import type { Board, Coord, PlacedShip, Side } from './types'
 import {
+  applyWorm,
   legalWormLines,
   movesUntilStrike,
   overlapsWreck,
@@ -85,6 +86,18 @@ function quietRounds(state: GameState, rounds: number): GameState {
   return s
 }
 
+const onRock = (rocks: readonly Coord[], line: readonly Coord[]) =>
+  line.some((p) => rocks.some((k) => key(k) === key(p)))
+
+/** Rocks on rows 3, 6, 9 and columns C, F, I: every 3-cell line on the board touches one. */
+const blockingRocks = (): Coord[] => {
+  const rocks: Coord[] = []
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 10; c++) if (r % 3 === 2 || c % 3 === 2) rocks.push({ r, c })
+  }
+  return rocks
+}
+
 const fleetFor = (seed: number, fleetSeed = 1) =>
   randomFleet(createRng(fleetSeed), FLEET, rocksForSeed(seed))
 
@@ -104,7 +117,7 @@ describe('worm line choice', () => {
     }
   })
 
-  it('never picks a line that crosses a wreck, across 1,000 seeds with random wrecks', () => {
+  it('never picks a line over a rock or a wreck, across 1,000 seeds with random wrecks', () => {
     for (let seed = 0; seed < 1000; seed++) {
       const rng = createRng(seed)
       const ships = randomFleet(rng, FLEET, rocksForSeed(seed))
@@ -117,6 +130,7 @@ describe('worm line choice', () => {
       const line = pickWormLine(createRng(seed), board)
       expect(line).not.toBeNull()
       expect(crossesWreck(board, line!)).toBe(false)
+      expect(onRock(board.rocks, line!)).toBe(false)
       expect(pickWormLine(createRng(seed), board)).toEqual(line)
     }
   })
@@ -142,7 +156,7 @@ describe('worm line choice', () => {
     expect(rng.state).toBe(before)
   })
 
-  it('in 1,000 seeded matches no worm sign or strike line ever crosses a wreck', () => {
+  it('in 1,000 seeded matches no worm sign or strike line ever crosses a rock or a wreck', () => {
     let turned = 0
     let strikes = 0
     for (let seed = 0; seed < 1000; seed++) {
@@ -163,6 +177,7 @@ describe('worm line choice', () => {
             strikes++
             // A shot lands before the strike it earns, so the worm meets the board after the shot.
             expect(crossesWreck(outcome.board, e.line)).toBe(false)
+            expect(onRock(s.match.rocks, e.line)).toBe(false)
             if (e.warned) {
               turned++
               expect(crossesWreck(outcome.board, e.warned)).toBe(true)
@@ -171,6 +186,7 @@ describe('worm line choice', () => {
           if (e.type === 'worm-warning') {
             const after = e.target === 'ai' ? res.state.ai : res.state.player
             expect(crossesWreck(after, e.line)).toBe(false)
+            expect(onRock(s.match.rocks, e.line)).toBe(false)
           }
         }
         s = res.state
@@ -180,6 +196,116 @@ describe('worm line choice', () => {
     expect(strikes).toBeGreaterThan(10_000)
     expect(turned).toBeGreaterThan(0)
   }, 60_000)
+})
+
+describe('the worm marks empty sand', () => {
+  const line = [
+    { r: 3, c: 2 },
+    { r: 3, c: 3 },
+    { r: 3, c: 4 },
+    { r: 3, c: 5 },
+  ]
+
+  it('marks every unfired empty cell as a miss and damages every unfired ship cell', () => {
+    const board = { ...emptyBoard(), ships: [ship('a', 2, 3, 4)] }
+    const res = applyWorm(board, line.slice(1))
+    expect(res.marks).toEqual([{ r: 3, c: 3 }])
+    expect(res.hits.map((h) => h.coord)).toEqual([
+      { r: 3, c: 4 },
+      { r: 3, c: 5 },
+    ])
+    expect(res.sunk.map((s) => s.id)).toEqual(['a'])
+    expect(viewOf(res.board)[3]?.slice(3, 6)).toEqual(['miss', 'sunk', 'sunk'])
+    // Nothing off the line changes.
+    expect(res.board.struck.flat().filter(Boolean)).toHaveLength(3)
+  })
+
+  it('works the same on either board: the human player’s dunes or the bot’s', () => {
+    for (const target of ['player', 'ai'] as const) {
+      let s = newGame([ship('p1', 2, 9, 0)], 5, { rocks: [] })
+      const empty = { ...emptyBoard(), ships: [ship('x', 2, 9, 8)] }
+      s = target === 'ai' ? { ...s, ai: empty } : { ...s, player: empty }
+      s = quietRounds(s, WORM_INTERVAL)
+      const struck = ofType(s.match.events as unknown as GameEvent[], 'worm-strike')
+      expect(struck.length).toBeGreaterThan(0)
+      const board = target === 'ai' ? s.ai : s.player
+      for (const e of s.match.events) {
+        if (e.type !== 'worm-strike' || e.target !== target) continue
+        for (const m of e.marks) expect(viewOf(board)[m.r]?.[m.c]).toBe('miss')
+      }
+    }
+  })
+
+  it('leaves cells fired at before exactly as they were: no double marks, no double damage', () => {
+    const board = strike({ ...emptyBoard(), ships: [ship('a', 3, 3, 3)] }, [
+      { r: 3, c: 2 },
+      { r: 3, c: 3 },
+    ])
+    const res = applyWorm(board, line.slice(0, 3))
+    expect(res.marks).toEqual([])
+    expect(res.hits.map((h) => h.coord)).toEqual([{ r: 3, c: 4 }])
+    expect(res.board.struck.flat().filter(Boolean)).toHaveLength(3)
+    // A second worm over the same line changes nothing at all.
+    const again = applyWorm(res.board, line.slice(0, 3))
+    expect(again).toEqual({ board: res.board, hits: [], marks: [], sunk: [] })
+  })
+
+  it('never marks a rock, even if handed a line over one', () => {
+    const res = applyWorm(emptyBoard([{ r: 3, c: 3 }]), line.slice(0, 3))
+    expect(res.marks).toEqual([
+      { r: 3, c: 2 },
+      { r: 3, c: 4 },
+    ])
+    expect(isStruck(res.board, { r: 3, c: 3 })).toBe(false)
+  })
+
+  it('a marked cell counts as fired: it cannot be fired at again', () => {
+    const res = applyWorm(emptyBoard(), line.slice(0, 3))
+    for (const m of res.marks) expect(fire(res.board, m)).toEqual({ ok: false, reason: 'repeat' })
+    let s = newGame([ship('p1', 2, 9, 0)], 5, { rocks: [] })
+    s = { ...s, ai: { ...res.board, ships: [ship('x', 2, 9, 8)] } }
+    expect(playerFire(s, { r: 3, c: 2 })).toEqual({ ok: false, reason: 'repeat' })
+  })
+
+  it('the record checker rejects a strike whose marks or hits were tampered with', () => {
+    let s = newGame(fleetFor(3, 4), 3)
+    s = quietRounds(s, WORM_INTERVAL)
+    expect(wormRecordErrors(s.match)).toEqual([])
+    const tampered = {
+      ...s.match,
+      events: s.match.events.map((e) => (e.type === 'worm-strike' ? { ...e, marks: [] } : e)),
+    }
+    const marked = s.match.events.some((e) => e.type === 'worm-strike' && e.marks.length > 0)
+    expect(marked).toBe(true)
+    expect(wormRecordErrors(tampered).length).toBeGreaterThan(0)
+  })
+})
+
+describe('rocks block the worm: no legal line', () => {
+  it('every line touching a rock leaves no legal line, so pickWormLine draws nothing', () => {
+    const board = emptyBoard(blockingRocks())
+    expect(legalWormLines(board)).toEqual([])
+    const rng = createRng(4)
+    const before = rng.state
+    expect(pickWormLine(rng, board)).toBeNull()
+    expect(rng.state).toBe(before)
+  })
+
+  it('with rocks over every line, the strike is skipped, logged, and the count still resets', () => {
+    const rocks = blockingRocks()
+    let s = newGame([ship('p1', 2, 0, 0)], 2, { rocks: [] })
+    s = { ...s, ai: { ...emptyBoard(rocks), ships: [ship('a', 2, 0, 0)] } }
+    s = quietRounds(s, WORM_INTERVAL - 1)
+    expect(s.wormSign.ai).toBeNull()
+    const res = playerFire(s, emptyCell(s, 'ai', 40))
+    if (!res.ok) throw new Error(res.reason)
+    const skips = ofType(res.events, 'worm-skip')
+    expect(skips).toHaveLength(1)
+    expect(skips[0]).toMatchObject({ by: 'player', target: 'ai' })
+    expect(ofType(res.events, 'worm-strike')).toHaveLength(0)
+    expect(describeEvent(skips[0]!)).toBe('The worm finds nothing to take on the enemy dunes.')
+    expect(movesUntilStrike(res.state.moves.player)).toBe(WORM_INTERVAL)
+  })
 })
 
 describe('no clear line: the strike is skipped', () => {
@@ -392,7 +518,8 @@ describe('a ship sinks between the worm sign and the strike', () => {
 })
 
 describe('replay determinism', () => {
-  it('replays reproduce every worm sign, turned strike and skip across many seeded matches', () => {
+  it('replays reproduce every worm sign, turned strike, skip and mark across many seeded matches', () => {
+    let marks = 0
     for (let seed = 0; seed < 60; seed++) {
       let s = newGame(fleetFor(seed, seed + 3), seed)
       const aim = createRng(seed + 11)
@@ -407,6 +534,14 @@ describe('replay determinism', () => {
       expect(replayed?.player).toEqual(s.player)
       expect(replayed?.ai).toEqual(s.ai)
       expect(wormRecordErrors(s.match)).toEqual([])
+      // Worm-marked sand is in the record and shows as a miss on the replayed board.
+      for (const e of s.match.events) {
+        if (e.type !== 'worm-strike') continue
+        marks += e.marks.length
+        const board = e.target === 'ai' ? replayed!.ai : replayed!.player
+        for (const m of e.marks) expect(viewOf(board)[m.r]?.[m.c]).toBe('miss')
+      }
     }
+    expect(marks).toBeGreaterThan(0)
   })
 })

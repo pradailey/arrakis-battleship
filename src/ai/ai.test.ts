@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, BoardView, CellView } from '../game'
-import { createRng, emptyBoard, fire, FLEET, randomFleet, viewOf } from '../game'
+import {
+  aiFire,
+  applyWorm,
+  createRng,
+  emptyBoard,
+  fire,
+  FLEET,
+  newGame,
+  playerFire,
+  randomFleet,
+  rocksForSeed,
+  viewOf,
+} from '../game'
 import { chooseShot, targetCandidates } from './ai'
+import { shipHeatmap } from './powers'
 import { simulateGame } from './simulate'
 
 const blankView = (): CellView[][] =>
@@ -62,6 +75,59 @@ describe('AI move legality', () => {
       ]),
     )
     expect(options).toHaveLength(2)
+  })
+})
+
+describe('AI and worm-marked sand', () => {
+  const sweep = [
+    { r: 4, c: 3 },
+    { r: 4, c: 4 },
+    { r: 4, c: 5 },
+  ]
+
+  it('treats worm marks as known-empty: never shot, never hunted, no heat', () => {
+    const ship = { id: 's', name: 's', size: 3, origin: { r: 3, c: 4 }, orientation: 'v' as const }
+    const worm = applyWorm({ ...emptyBoard(), ships: [ship] }, sweep)
+    expect(worm.marks).toEqual([sweep[0], sweep[2]])
+    const view = viewOf(worm.board)
+    for (const m of worm.marks) expect(view[m.r]?.[m.c]).toBe('miss')
+    const marked = new Set(worm.marks.map(({ r, c }) => `${r},${c}`))
+    // The hard AI hunts round the worm's hit but skips the marked cells beside it.
+    const hunt = targetCandidates(view).map(({ r, c }) => `${r},${c}`)
+    expect(hunt.length).toBeGreaterThan(0)
+    for (const k of hunt) expect(marked.has(k)).toBe(false)
+    const heat = shipHeatmap(view, [3])
+    for (const m of worm.marks) expect(heat[m.r]?.[m.c]).toBe(0)
+    for (const difficulty of ['easy', 'hard'] as const) {
+      for (let seed = 0; seed < 200; seed++) {
+        const shot = chooseShot(view, difficulty, createRng(seed))
+        expect(marked.has(`${shot.r},${shot.c}`)).toBe(false)
+      }
+    }
+  })
+
+  it('never fires at a worm-marked cell in 100 seeded matches', () => {
+    let marks = 0
+    for (let seed = 0; seed < 100; seed++) {
+      let s = newGame(randomFleet(createRng(seed + 1), FLEET, rocksForSeed(seed)), seed)
+      const rngs = { player: createRng(seed * 3), ai: createRng(seed * 5) }
+      const marked = { player: new Set<string>(), ai: new Set<string>() }
+      while (s.phase !== 'over') {
+        const by = s.phase === 'player-turn' ? 'player' : 'ai'
+        const target = by === 'player' ? 'ai' : 'player'
+        const coord = chooseShot(viewOf(s[target]), 'hard', rngs[by])
+        expect(marked[target].has(`${coord.r},${coord.c}`)).toBe(false)
+        const res = by === 'player' ? playerFire(s, coord) : aiFire(s, coord)
+        if (!res.ok) throw new Error(res.reason)
+        for (const e of res.events) {
+          if (e.type !== 'worm-strike') continue
+          for (const m of e.marks) marked[e.target].add(`${m.r},${m.c}`)
+          marks += e.marks.length
+        }
+        s = res.state
+      }
+    }
+    expect(marks).toBeGreaterThan(100)
   })
 })
 
