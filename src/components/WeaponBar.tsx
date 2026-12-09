@@ -179,6 +179,10 @@ export function WeaponBar(props: Props) {
     onPointerEnter: (e: { pointerType: string }) => {
       if (e.pointerType !== 'touch') setHovered(slot)
     },
+    // Touch has no hover: a tap shows the tooltip for a moment.
+    onPointerDown: (e: { pointerType: string }) => {
+      if (e.pointerType === 'touch') showTip(slot)
+    },
     onPointerLeave: () => setHovered((h) => (h === slot ? null : h)),
     onFocus: (e: { currentTarget: HTMLElement }) => {
       if (e.currentTarget.matches(':focus-visible')) setFocused(slot)
@@ -257,9 +261,6 @@ export function WeaponBar(props: Props) {
           data-state={unavailable ? 'locked' : 'ready'}
           data-charges={charges}
           onClick={() => choose('special')}
-          onPointerDown={(e) => {
-            if (e.pointerType === 'touch' && unavailable) showTip('special')
-          }}
           onKeyDown={(e) => onKeyDown(e, 1)}
           {...tipEvents('special')}
         >
