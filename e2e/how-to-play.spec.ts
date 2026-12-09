@@ -168,6 +168,19 @@ test('320px: the step buttons stay on one row', async ({ page }) => {
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(tops).toHaveLength(TITLES.length)
   expect(new Set(tops).size).toBe(1)
+
+  await modal.getByRole('button', { name: 'Step 9: Playing a friend' }).click()
+  const copyTops = await modal
+    .locator('.help-lobby .lobby__copy-row .btn')
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+  expect(copyTops).toHaveLength(2)
+  expect(new Set(copyTops).size).toBe(1)
+  const headerAlign = await modal.locator('.help-lobby .screen__header').evaluate((h) => {
+    const btn = h.querySelector('.btn')!.getBoundingClientRect()
+    const title = h.querySelector('h2')!.getBoundingClientRect()
+    return Math.abs(btn.top + btn.height / 2 - (title.top + title.height / 2))
+  })
+  expect(headerAlign).toBeLessThanOrEqual(2)
 })
 
 test('How to Play can be opened in-game from the battle header (BUG-B1-12)', async ({ page }) => {

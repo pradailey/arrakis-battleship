@@ -306,12 +306,17 @@
   gap: 0.4rem;
 }
 
+.help-lobby .lobby__copy-row .btn {
+  flex: 1 1 0;
+}
+
 .help-lobby .lobby__status {
   margin-top: 0;
   font-size: 0.85rem;
 }
 
 .help-lobby .btn {
+  margin-top: 0;
   padding: 0.35rem 0.65rem;
   font-size: 0.78rem;
   min-height: 0;
