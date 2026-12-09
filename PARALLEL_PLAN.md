@@ -171,3 +171,48 @@ This is the spec's relative order. All four run at once because they own separat
 - There is still no Medium AI. F21's known-empty rule applies to Easy and Hard.
 - "The Thumper's worm" is the Thumper Strike's 3×3 area, so its empty cells already show misses; F21 adds the rock block.
 - If the new worm rules push either faction past about 55%, F21 reports the numbers and does not change any constant.
+
+---
+
+# Round 6 (F20 amendment, F25–F29)
+
+Round 6 rules win where they conflict with earlier rounds, including "no backend": multiplayer adds a Cloudflare Worker game server. Single-player must keep working with no server. Every earlier feature is on `main`.
+
+| Agent                    | Branch                      | Owns (files it may change)                                                                                                        |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| F20a ornithopter         | `feat/background-scene-v2`  | The background ornithopter in `DesertArt.tsx` / `DesertScene.css` and its e2e screenshots                                         |
+| F25 special-ready notice | `feat/special-ready-notice` | A new banner component, the banner item in `shotQueue.ts`, its mount in `GameScreen.tsx`, the copy, tests                         |
+| F26 server and protocol  | `feat/mp-server`            | `src/shared/` (protocol, match session interface), `server/` (Worker, Durable Object, wrangler config, tests), the server CI step |
+| F27 client               | `feat/mp-client`            | Lobby screens, the local and networked match sessions, `GameScreen.tsx` session wiring, `StartScreen.tsx`, multiplayer stats      |
+| F28 reliability          | `feat/mp-reliability`       | Reconnect and edge cases in the client session and server, two-browser e2e against `wrangler dev`                                 |
+| F22 How to Play update   | `feat/how-to-play-v2`       | The "Playing a friend" step in `HowToPlay.tsx` and help assets                                                                    |
+| F29 newcomer guide       | `feat/newcomer-guide`       | The "New to Dune?" tab, glossary, quick facts, plain-English UI copy review                                                       |
+| F8 end screens           | `feat/endscreen-v2`         | "Opponent forfeited" and "Opponent left" end-screen variants and copy                                                             |
+| B1 triage                | `fix/triage-5`              | `BUGS.md`, regression tests, handoff fixes                                                                                        |
+
+## Waves
+
+1. **Wave J** (parallel, from current main): F20a, F25, and F26's protocol step. F26 writes `src/shared/protocol.ts` and the match session interface first and pushes them.
+2. **Wave J, second half** (parallel): F26 builds the server on its protocol; F27 builds the client against the same protocol.
+3. **Wave K** (parallel, after F26 and F27 merge): F28, F22, F8. F29 starts after F22 merges, because both edit the How to Play modal.
+4. **B1:** triage, handoff fixes, Round 6 smoke test, final BUGS.md. Then the Lead deploys the Worker and the site and runs the two-browser live smoke test.
+
+## Merge order and why
+
+F20a → F25 → F26 → F27 → F28 → F22 → F29 → F8 → B1.
+
+This is the spec's relative order. F20a and F25 touch separate files from the server, so they run at once. F27 starts from F26's protocol commit instead of waiting for the whole server.
+
+## Known conflicts
+
+- `GameScreen.tsx`: F25 mounts the banner; F27 moves the game flow behind the match session. F27 rebases after F25.
+- `shotQueue.ts`: F25 adds the banner item; F27 drives the queue from session events but does not change its items.
+- `HowToPlay.tsx`: F22 then F29, one after the other.
+- `EndScreen.tsx`: F8 only; F27 passes the ending reason.
+
+## Assumptions
+
+- There is still no Medium AI.
+- The Worker uses SQLite-backed Durable Objects, which the Workers Free plan supports.
+- The Lead deploys the Worker with a Cloudflare API token from the owner; the site's build reads the server URL from `VITE_MP_URL`.
+- If the special-ready banner or multiplayer changes single-player balance, the Lead reports the numbers and changes nothing.
