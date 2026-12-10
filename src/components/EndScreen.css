@@ -283,7 +283,7 @@
   position: absolute;
   left: 1%;
   bottom: 12%;
-  width: clamp(240px, 36vw, 470px);
+  width: clamp(280px, 44vw, 600px);
   height: auto;
   transform-origin: 70% 100%;
   animation:
@@ -305,17 +305,62 @@
 
 .endscene__worm-ring {
   fill: none;
-  stroke: rgb(30 14 8 / 55%);
-  stroke-width: 4;
+  stroke: rgb(14 8 5 / 75%);
   stroke-linecap: round;
 }
 
-.endscene__spray {
+.endscene__worm-ring-lit {
   fill: none;
-  stroke: rgb(230 160 100 / 50%);
-  stroke-width: 5;
+  stroke: rgb(236 182 120 / 45%);
+  stroke-width: 1.6;
   stroke-linecap: round;
-  stroke-dasharray: 2 10;
+}
+
+.endscene__worm-plate {
+  fill: none;
+  stroke: rgb(18 10 6 / 45%);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.endscene__worm-lip {
+  fill: #4b3a2c;
+  stroke: rgb(220 172 118 / 60%);
+  stroke-width: 2;
+}
+
+.endscene__worm-tooth {
+  stroke: #e9dcc0;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* Sand pouring off the rearing worm: a soft sheet with grains falling through it. */
+.endscene__cascade-sheet {
+  fill: none;
+  stroke: url(#worm-fall);
+  opacity: 0.35;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.endscene__cascade-grain {
+  fill: none;
+  stroke: url(#worm-fall);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 2 7;
+  animation: sand-fall 1.2s linear infinite;
+}
+
+@keyframes sand-fall {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.endscene__spray {
+  fill: rgb(190 128 80 / 70%);
 }
 
 /* Drifting sand on both scenes: two speckle layers blown left to right. */
