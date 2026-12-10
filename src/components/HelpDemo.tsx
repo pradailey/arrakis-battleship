@@ -186,6 +186,8 @@ const DEMO_LOBBY_ROOM: RoomState = {
   rocks: [],
   ready: { host: false, guest: false },
   fleetAccepted: false,
+  submittingFleet: false,
+  ownShips: [],
   firstTurn: null,
   connection: 'connected',
   opponentConnected: false,
@@ -193,6 +195,8 @@ const DEMO_LOBBY_ROOM: RoomState = {
   errorMessage: null,
   announcement: null,
   session: null,
+  graceEndsAt: null,
+  clockOffsetMs: 0,
 }
 
 const DEMO_MP_STATS: MultiplayerStats = {
