@@ -228,4 +228,46 @@ test.describe('Two-browser multiplayer e2e', () => {
       await host.context.close()
     }
   })
+
+  test('390px mobile viewport has no horizontal overflow across lobby, placement, battle, disconnect banner, and reload reconnect', async ({
+    browser,
+  }) => {
+    const host = await createPlayer(browser, { viewport: { width: 1280, height: 800 } })
+    const guest = await createPlayer(browser, { viewport: { width: 390, height: 844 } })
+    const assertNoOverflow = async (page: typeof guest.page, stage: string) => {
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow, `390px horizontal overflow at ${stage}`).toBeLessThanOrEqual(0)
+    }
+
+    try {
+      const code = await createRoom(host.page)
+      await joinByLink(guest.page, code)
+      await assertNoOverflow(guest.page, 'faction-select')
+      await completeFactionSelect(host.page, guest.page, 'Fremen')
+      await expect(guest.page.getByRole('button', { name: 'Shuffle' })).toBeVisible({
+        timeout: 15_000,
+      })
+      await assertNoOverflow(guest.page, 'placement')
+      await completePlacement(host.page, guest.page)
+      await assertNoOverflow(guest.page, 'battle')
+
+      // Reload guest on 390px mobile and verify reconnect + no overflow.
+      await guest.page.reload()
+      await expect(guest.page.locator('.game__status')).toBeVisible({ timeout: 15_000 })
+      await assertNoOverflow(guest.page, 'battle-after-reload')
+
+      // Host disconnects so guest sees the opponent-disconnect banner at 390px.
+      await host.context.close()
+      await expect(guest.page.getByTestId('opponent-disconnect-banner')).toContainText(
+        'Opponent disconnected, waiting up to 60 seconds.',
+        { timeout: 10_000 },
+      )
+      await assertNoOverflow(guest.page, 'disconnect-banner')
+    } finally {
+      await guest.context.close()
+      await host.context.close().catch(() => {})
+    }
+  })
 })
