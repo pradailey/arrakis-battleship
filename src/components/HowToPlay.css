@@ -258,6 +258,70 @@
   width: min(15rem, 70vw);
 }
 
+/* Static preview of the real LobbyScreen component. */
+.help-figure--friends .help-figure__art {
+  width: min(100%, 340px);
+}
+
+.help-lobby {
+  width: 100%;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgb(20 10 14 / 72%);
+  padding: 0.65rem 0.75rem 0.75rem;
+}
+
+.help-lobby .screen.lobby {
+  padding: 0;
+  gap: 0.55rem;
+}
+
+.help-lobby .screen__header {
+  margin-bottom: 0;
+  gap: 0.5rem;
+}
+
+.help-lobby .screen__header h2 {
+  font-size: 0.95rem;
+}
+
+.help-lobby .lobby__card {
+  width: 100%;
+  padding: 0.75rem;
+  gap: 0.55rem;
+}
+
+.help-lobby .lobby__label {
+  font-size: 0.75rem;
+}
+
+.help-lobby .lobby__code {
+  padding: 0.4rem 0.65rem;
+  font-size: 1.35rem;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+
+.help-lobby .lobby__copy-row {
+  gap: 0.4rem;
+}
+
+.help-lobby .lobby__copy-row .btn {
+  flex: 1 1 0;
+}
+
+.help-lobby .lobby__status {
+  margin-top: 0;
+  font-size: 0.85rem;
+}
+
+.help-lobby .btn {
+  margin-top: 0;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  min-height: 0;
+}
+
 /* Legend: one real cell per marker. */
 .help .help-legend ul {
   list-style: none;
@@ -355,11 +419,11 @@
 
 @media (max-width: 360px) {
   .help .help__nav {
-    gap: 0.25rem;
+    gap: 0.2rem;
   }
   .help__dot {
-    width: 1.75rem;
-    height: 1.75rem;
-    font-size: 0.8rem;
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.78rem;
   }
 }
