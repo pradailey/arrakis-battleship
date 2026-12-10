@@ -179,6 +179,51 @@ describe('NetworkMatchSession', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'leave' })
     session.dispose()
   })
+
+  it('handles room-closed after game-over by recording opponent-left and disconnecting (BUG-F8-3)', () => {
+    const sent: ClientMessage[] = []
+    let seq = 0
+    const session = new NetworkMatchSession({
+      roomCode: 'K7M9PQ',
+      seat: 'host',
+      sessionToken: 'tok_0123456789abcdef0123456789abcdef',
+      seed: SEED,
+      rocks: ROCKS,
+      factions: { host: 'fremen', guest: 'harkonnen' },
+      firstTurn: 'host',
+      turnDeadline: null,
+      ownShips: HOST_FLEET,
+      send: (m) => {
+        sent.push(m)
+        return true
+      },
+      nextSeq: () => ++seq,
+    })
+
+    const received: MatchSessionEvent[] = []
+    session.subscribe((ev) => received.push(ev))
+
+    session.handleServerMessage({
+      type: 'game-over',
+      winner: 'host',
+      reason: 'forfeit-inactivity',
+      seed: SEED,
+      rocks: ROCKS,
+      factions: { host: 'fremen', guest: 'harkonnen' },
+      firstTurn: 'host',
+      fleets: { host: HOST_FLEET, guest: GUEST_FLEET },
+      events: [],
+    })
+    expect(session.getState().phase).toBe('over')
+    expect(session.getState().opponentConnected).toBe(true)
+
+    session.handleServerMessage({ type: 'room-closed', reason: 'opponent-left' })
+    expect(session.getState().opponentConnected).toBe(false)
+    expect(session.getState().connection).toBe('disconnected')
+    expect(session.getState().roomClosedReason).toBe('opponent-left')
+    expect(received.some((e) => e.type === 'opponent-presence' && !e.connected)).toBe(true)
+    session.dispose()
+  })
 })
 
 describe('MpRoomClient', () => {

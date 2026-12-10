@@ -18,18 +18,20 @@ const cellAt = (page: Page, r: number, c: number) =>
 const startButton = (page: Page) => page.getByRole('button', { name: 'Start Battle' })
 const hint = (page: Page) => page.locator('.dock__start-hint')
 
-/** Places the next selected ship in the first row with `size` clear cells from column 0. */
+/** Places the next selected ship in the first horizontal span with `size` clear cells. */
 async function placeNextShip(page: Page, size: number) {
   const labels = await grid(page)
     .locator('button.cell')
     .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
   for (let r = 0; r < 10; r++) {
-    if (labels.slice(r * 10, r * 10 + size).every((l) => l.includes('empty sand'))) {
-      await cellAt(page, r, 0).click()
-      return
+    for (let c = 0; c <= 10 - size; c++) {
+      if (labels.slice(r * 10 + c, r * 10 + c + size).every((l) => l.includes('empty sand'))) {
+        await cellAt(page, r, c).click()
+        return
+      }
     }
   }
-  throw new Error(`no clear row for a ship of ${size}`)
+  throw new Error(`no clear span for a ship of ${size}`)
 }
 
 /** Coordinates and ship names of every ship cell on a board, e.g. "B3 Carryall". */

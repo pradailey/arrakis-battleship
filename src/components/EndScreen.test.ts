@@ -171,6 +171,20 @@ describe('EndScreen multiplayer endings', () => {
     expect(offline).toContain('The connection to the room dropped.')
   })
 
+  it('tells the winner the opponent left when room-closed arrives after game over (BUG-F8-3)', () => {
+    const html = renderMp('player', {
+      reason: 'forfeit-inactivity',
+      opponentConnected: false,
+      connection: 'disconnected',
+      roomClosedReason: 'opponent-left',
+    })
+    expect(headlineOf(html)).toBe('OPPONENT FORFEITED')
+    expect(button(html, 'Rematch')).toContain('aria-disabled="true"')
+    expect(button(html, 'Leave')).toContain('btn btn--primary')
+    expect(html).toContain('Your opponent has left the room, so a rematch is not possible.')
+    expect(html).not.toContain('The connection to the room dropped.')
+  })
+
   it('links the rematch note to the button and shows a requested rematch', () => {
     const html = renderMp('player', { reason: 'fleet-sunk', rematchStatus: 'requested-by-me' })
     const noteId = /<p id="([^"]+)" class="endscreen__rematch-note"/.exec(html)?.[1]

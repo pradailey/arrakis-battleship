@@ -119,12 +119,10 @@ test('ship tray shows faction ShipArt, selection state, drag to place, and movin
   await expect(gridOrni).toHaveAttribute('data-ship', 'ornithopter')
   await expect(gridOrni).toHaveAttribute('data-faction', 'harkonnen')
 
-  // Drag the placed ship to another clear row to move it
-  const row2 =
-    (await findClearRow(page, 2, 5)) === row1
-      ? await findClearRow(page, 2, 6)
-      : await findClearRow(page, 2, 5)
-  const targetCol = row2 === row1 ? 6 : 5
+  // Drag the placed ship to another clear spot to move it
+  const col5Row = await findClearRow(page, 2, 5)
+  const targetCol = col5Row === row1 ? 6 : 5
+  const row2 = targetCol === 6 ? await findClearRow(page, 2, 6) : col5Row
   await dragBetween(page, cellAt(page, row1, 0), cellAt(page, row2, targetCol))
 
   await expect(cellAt(page, row1, 0)).toHaveAttribute('aria-label', /empty sand/)

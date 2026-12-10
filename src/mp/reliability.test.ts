@@ -394,6 +394,72 @@ describe('MpRoomClient reliability', () => {
     }
   })
 
+  it('keeps the finished battle session open and forwards room-closed after game over (BUG-F8-3)', () => {
+    vi.useFakeTimers()
+    try {
+      const storage = new MemoryStorage()
+      const sockets: FakeSocket[] = []
+      const client = new MpRoomClient({
+        socketFactory: (url) => {
+          const ws = new FakeSocket(url)
+          sockets.push(ws)
+          return ws
+        },
+        storage,
+        backoffBaseMs: 100,
+        pingIntervalMs: 0,
+      })
+
+      client.createRoom('https://mp.example.com')
+      sockets[0]!.open()
+      sockets[0]!.receive({
+        type: 'room-created',
+        protocolVersion: PROTOCOL_VERSION,
+        roomCode: 'ABCD23',
+        seat: 'host',
+        sessionToken: 'host-token-123456',
+        expiresAt: Date.now() + 600_000,
+      })
+      sockets[0]!.receive({
+        type: 'match-start',
+        seed: SEED,
+        rocks: ROCKS,
+        factions: { host: 'fremen', guest: 'harkonnen' },
+        firstTurn: 'host',
+        turnDeadline: Date.now() + 120_000,
+      })
+      sockets[0]!.receive({
+        type: 'game-over',
+        winner: 'host',
+        reason: 'forfeit-inactivity',
+        seed: SEED,
+        rocks: ROCKS,
+        factions: { host: 'fremen', guest: 'harkonnen' },
+        firstTurn: 'host',
+        fleets: { host: HOST_SHIPS, guest: HOST_SHIPS },
+        events: [],
+      })
+
+      expect(client.getState().stage).toBe('battle')
+      expect(client.getState().session?.getState().phase).toBe('over')
+
+      // Loser clicks Leave on EndScreen -> server sends room-closed + close 4011.
+      sockets[0]!.receive({ type: 'room-closed', reason: 'opponent-left' })
+      sockets[0]!.drop(4011, 'room closed')
+
+      vi.advanceTimersByTime(5000)
+      expect(sockets).toHaveLength(1)
+      expect(client.getState().stage).toBe('battle')
+      expect(client.getState().session).not.toBeNull()
+      expect(client.getState().session?.getState().opponentConnected).toBe(false)
+      expect(client.getState().session?.getState().roomClosedReason).toBe('opponent-left')
+      expect(loadRoomSession(storage, 'ABCD23')).toBeNull()
+      client.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('tracks server clock offset from ping/pong and opponent disconnect grace window', () => {
     vi.useFakeTimers()
     try {

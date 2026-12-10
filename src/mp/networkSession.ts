@@ -94,6 +94,7 @@ export class NetworkMatchSession implements MatchSession {
       matchRecord: null,
       connection: 'connected',
       opponentConnected: true,
+      roomClosedReason: null,
       graceEndsAt: null,
       turnDeadline: init.turnDeadline,
     }
@@ -331,6 +332,24 @@ export class NetworkMatchSession implements MatchSession {
           type: 'rematch-started',
           phase: msg.phase,
         })
+        return
+      }
+      case 'room-closed': {
+        this.pendingActionSeq = null
+        this.state = {
+          ...this.state,
+          connection: 'disconnected',
+          opponentConnected: false,
+          roomClosedReason: msg.reason,
+          graceEndsAt: null,
+        }
+        this.emit({
+          type: 'opponent-presence',
+          connected: false,
+          graceEndsAt: null,
+        })
+        this.emit({ type: 'connection-change', status: 'disconnected' })
+        this.emit({ type: 'state-change', state: this.state })
         return
       }
       case 'state-sync': {
