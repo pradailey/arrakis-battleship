@@ -4,7 +4,7 @@ import type { MatchRecord } from '../game/match'
 import type { NormalWeaponId, PowerCharges, PowerId, PowerTarget } from '../game/powers'
 import type { Board, BoardView, Coord, PlacedShip, ShotResult, Side } from '../game/types'
 import type { MoveCounts } from '../game/worm'
-import type { ErrorCode, GameOverReason } from './protocol'
+import type { ErrorCode, GameOverReason, RoomClosedReason } from './protocol'
 
 /** Whether a match is played locally against the AI or over a WebSocket against a human. */
 export type SessionMode = 'local' | 'network'
@@ -124,6 +124,8 @@ export type MatchSessionState = {
   readonly matchRecord: MatchRecord | null
   readonly connection: ConnectionStatus
   readonly opponentConnected: boolean
+  /** Reason the room closed (e.g. opponent left after game over), or null. */
+  readonly roomClosedReason?: RoomClosedReason | null
   /** Epoch ms when the disconnected opponent's grace period expires, or null. */
   readonly graceEndsAt: number | null
   /** Epoch ms when the active turn times out (network mode), or null. */

@@ -723,6 +723,7 @@ export function GameScreen(props: Props) {
           rematchStatus={rematchStatus}
           opponentConnected={state.opponentConnected}
           connection={state.connection}
+          roomClosedReason={state.roomClosedReason}
           onRematch={requestRematch}
           onLeave={handleLeave}
           onPlayAgain={props.onPlayAgain}

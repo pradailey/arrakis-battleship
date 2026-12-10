@@ -8,7 +8,7 @@ import { fleetLabels } from '../game/faction'
 import { loadLastEndHeadline, saveLastEndHeadline } from '../hooks/endMessageStore'
 import { browserStorage } from '../hooks/settingsStore'
 import type { RematchStatus } from '../hooks/useMatchSession'
-import type { GameOverReason } from '../shared/protocol'
+import type { GameOverReason, RoomClosedReason } from '../shared/protocol'
 import type { ConnectionStatus } from '../shared/session'
 import { CarvedLine, CarvedText } from './CarvedText'
 import './EndScreen.css'
@@ -27,6 +27,7 @@ type Props = {
   /** Multiplayer only: a rematch needs the opponent still in the room and our own link up. */
   opponentConnected?: boolean
   connection?: ConnectionStatus
+  roomClosedReason?: RoomClosedReason | null
   onRematch?: () => void
   onLeave?: () => void
   onPlayAgain: () => void
@@ -51,6 +52,7 @@ export function EndScreen({
   rematchStatus = 'idle',
   opponentConnected = true,
   connection = 'connected',
+  roomClosedReason = null,
   onRematch,
   onLeave,
   onPlayAgain,
@@ -76,13 +78,17 @@ export function EndScreen({
   const word = RESULT_WORD[result]
 
   const rematchBlocked =
-    reason === 'opponent-left'
+    reason === 'opponent-left' || roomClosedReason === 'opponent-left'
       ? 'Your opponent has left the room, so a rematch is not possible.'
-      : connection !== 'connected'
-        ? 'The connection to the room dropped. Rematch opens if it comes back.'
-        : !opponentConnected
-          ? 'Your opponent is offline. Rematch opens if they reconnect.'
-          : null
+      : roomClosedReason === 'expired'
+        ? 'This room has expired, so a rematch is not possible.'
+        : roomClosedReason === 'opponent-disconnected'
+          ? 'Your opponent disconnected, so a rematch is not possible.'
+          : connection !== 'connected'
+            ? 'The connection to the room dropped. Rematch opens if it comes back.'
+            : !opponentConnected
+              ? 'Your opponent is offline. Rematch opens if they reconnect.'
+              : null
   const rematchNote =
     rematchBlocked ??
     (rematchStatus === 'requested-by-me'

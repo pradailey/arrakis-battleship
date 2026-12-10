@@ -484,13 +484,24 @@ export class MpRoomClient {
       clearRoomSession(this.storage, code)
       this.intentionalClose = true
       this.clearTimers()
-      this.state.session?.dispose()
       this.transport.close()
       this.pendingReadyAfterFleet = false
       this.isAutoReconnecting = false
       const message = messageForRoomClosed(msg.reason)
-      const errorCode = msg.reason === 'expired' ? 'ROOM_EXPIRED' : 'ROOM_CLOSED'
       this.intentionalClose = false
+      if (this.state.stage === 'battle' && this.state.session?.getState().phase === 'over') {
+        this.state.session.handleServerMessage(msg)
+        this.setState({
+          connection: 'disconnected',
+          opponentConnected: false,
+          graceEndsAt: null,
+          submittingFleet: false,
+          announcement: message,
+        })
+        return
+      }
+      this.state.session?.dispose()
+      const errorCode = msg.reason === 'expired' ? 'ROOM_EXPIRED' : 'ROOM_CLOSED'
       this.setState({
         stage: 'error',
         connection: 'disconnected',
