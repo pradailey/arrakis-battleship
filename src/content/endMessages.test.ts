@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FactionId } from '../game/faction'
 import { DEFAULT_FACTION, FACTIONS } from '../game/faction'
+import { MAX_CONSECUTIVE_SKIPS } from '../shared/protocol'
 import type { EndResult, MatchOutcome } from './endMessages'
 import {
   DEFAULT_END_MESSAGES,
@@ -8,6 +9,7 @@ import {
   DRAW_END_MESSAGES,
   END_MESSAGES,
   getEndMessagePool,
+  mpEndMessage,
   pickEndMessage,
 } from './endMessages'
 
@@ -127,5 +129,44 @@ describe('pickEndMessage without repeats and with fallbacks', () => {
     for (const faction of FACTIONS) {
       expect(DRAW_END_MESSAGES).toContain(pickEndMessage(faction, 'draw', () => 0.6))
     }
+  })
+})
+
+describe('mpEndMessage', () => {
+  it('names an opponent forfeit for both forfeit reasons when the local player wins', () => {
+    for (const reason of ['forfeit-inactivity', 'forfeit-disconnect'] as const) {
+      const msg = mpEndMessage(reason, 'win')
+      expect(msg?.ending).toBe('opponent-forfeited')
+      expect(msg?.headline).toBe('OPPONENT FORFEITED')
+    }
+    expect(mpEndMessage('forfeit-inactivity', 'win')?.subline).not.toBe(
+      mpEndMessage('forfeit-disconnect', 'win')?.subline,
+    )
+  })
+
+  it('names the opponent leaving when the local player wins by opponent-left', () => {
+    const msg = mpEndMessage('opponent-left', 'win')
+    expect(msg?.ending).toBe('opponent-left')
+    expect(msg?.headline).toBe('OPPONENT LEFT')
+  })
+
+  it('tells the local player they forfeited when they lose by forfeit', () => {
+    for (const reason of ['forfeit-inactivity', 'forfeit-disconnect'] as const) {
+      expect(mpEndMessage(reason, 'lose')?.ending).toBe('you-forfeited')
+    }
+  })
+
+  it('keeps the faction pools for sunk fleets, draws, single-player and impossible pairs', () => {
+    expect(mpEndMessage('fleet-sunk', 'win')).toBeNull()
+    expect(mpEndMessage('fleet-sunk', 'lose')).toBeNull()
+    expect(mpEndMessage(null, 'win')).toBeNull()
+    expect(mpEndMessage(undefined, 'lose')).toBeNull()
+    expect(mpEndMessage('forfeit-disconnect', 'draw')).toBeNull()
+    expect(mpEndMessage('opponent-left', 'lose')).toBeNull()
+  })
+
+  it('matches the server skip limit in the inactivity copy', () => {
+    expect(MAX_CONSECUTIVE_SKIPS).toBe(3)
+    expect(mpEndMessage('forfeit-inactivity', 'win')?.subline).toContain('three turns')
   })
 })

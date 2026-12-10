@@ -1,5 +1,6 @@
 import type { FactionId } from '../game/faction'
 import { sanitizeFaction } from '../game/faction'
+import type { GameOverReason } from '../shared/protocol'
 
 export type MatchOutcome = 'win' | 'lose'
 
@@ -219,4 +220,58 @@ export function pickEndMessage(
   const safe = Number.isFinite(raw) ? Math.min(0.999999, Math.max(0, raw)) : 0
   const index = Math.floor(safe * choices.length)
   return choices[index] ?? choices[0] ?? DRAW_END_MESSAGE
+}
+
+/** Multiplayer endings that did not come from sinking a fleet, named from the local player's side. */
+export type MpEnding = 'opponent-forfeited' | 'opponent-left' | 'you-forfeited'
+
+export type MpEndMessage = EndMessage & Readonly<{ ending: MpEnding }>
+
+const MP_END_MESSAGES: Readonly<
+  Record<Exclude<GameOverReason, 'fleet-sunk'>, Partial<Record<MatchOutcome, MpEndMessage>>>
+> = {
+  'forfeit-inactivity': {
+    win: {
+      ending: 'opponent-forfeited',
+      headline: 'OPPONENT FORFEITED',
+      subline: 'Your opponent let three turns in a row run out, so the battle is yours.',
+    },
+    lose: {
+      ending: 'you-forfeited',
+      headline: 'YOU FORFEITED',
+      subline: 'Your turn clock ran out three times in a row, so the battle goes to your opponent.',
+    },
+  },
+  'forfeit-disconnect': {
+    win: {
+      ending: 'opponent-forfeited',
+      headline: 'OPPONENT FORFEITED',
+      subline:
+        'Your opponent lost their connection and did not return in time, so the battle is yours.',
+    },
+    lose: {
+      ending: 'you-forfeited',
+      headline: 'YOU FORFEITED',
+      subline: 'You were disconnected for too long, so the battle goes to your opponent.',
+    },
+  },
+  'opponent-left': {
+    win: {
+      ending: 'opponent-left',
+      headline: 'OPPONENT LEFT',
+      subline: 'Your opponent walked away from the battle, so the victory is yours.',
+    },
+  },
+}
+
+/**
+ * The fixed message for a multiplayer match that ended by forfeit or by the opponent leaving, or
+ * null when the regular faction win/lose/draw pools apply (fleet sunk, single-player, draws).
+ */
+export function mpEndMessage(
+  reason: GameOverReason | null | undefined,
+  outcome: EndResult,
+): MpEndMessage | null {
+  if (!reason || reason === 'fleet-sunk' || outcome === 'draw') return null
+  return MP_END_MESSAGES[reason][outcome] ?? null
 }

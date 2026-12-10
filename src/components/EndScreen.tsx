@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { EndResult } from '../content/endMessages'
-import { pickEndMessage } from '../content/endMessages'
+import type { EndMessage, EndResult, MpEndMessage } from '../content/endMessages'
+import { mpEndMessage, pickEndMessage } from '../content/endMessages'
 import type { MatchRecord, Winner } from '../game'
 import { cellsOf, coordLabel, matchStats } from '../game'
 import { fleetLabels } from '../game/faction'
@@ -9,6 +9,7 @@ import { loadLastEndHeadline, saveLastEndHeadline } from '../hooks/endMessageSto
 import { browserStorage } from '../hooks/settingsStore'
 import type { RematchStatus } from '../hooks/useMatchSession'
 import type { GameOverReason } from '../shared/protocol'
+import type { ConnectionStatus } from '../shared/session'
 import { CarvedLine, CarvedText } from './CarvedText'
 import './EndScreen.css'
 import { EndScene } from './EndScene'
@@ -19,10 +20,13 @@ type Props = {
   record: MatchRecord
   /** The last battle-log line, shown under the headline. */
   finalLine?: string
-  /** Ending reason for multiplayer variants (F8 handles forfeit/left copy). */
+  /** Why a multiplayer match ended; forfeits and an opponent leaving get their own copy. */
   reason?: GameOverReason | null
   isMultiplayer?: boolean
   rematchStatus?: RematchStatus
+  /** Multiplayer only: a rematch needs the opponent still in the room and our own link up. */
+  opponentConnected?: boolean
+  connection?: ConnectionStatus
   onRematch?: () => void
   onLeave?: () => void
   onPlayAgain: () => void
@@ -45,30 +49,55 @@ export function EndScreen({
   reason,
   isMultiplayer = false,
   rematchStatus = 'idle',
+  opponentConnected = true,
+  connection = 'connected',
   onRematch,
   onLeave,
   onPlayAgain,
   onMenu,
 }: Props) {
   const result = resultOf(winner)
-  const [message] = useState(() =>
-    pickEndMessage(record.factions.player, result, Math.random, {
-      previous: loadLastEndHeadline(browserStorage()) ?? lastHeadlineThisVisit,
-    }),
+  const [message] = useState<EndMessage | MpEndMessage>(
+    () =>
+      (isMultiplayer ? mpEndMessage(reason, result) : null) ??
+      pickEndMessage(record.factions.player, result, Math.random, {
+        previous: loadLastEndHeadline(browserStorage()) ?? lastHeadlineThisVisit,
+      }),
   )
+  const ending = 'ending' in message ? message.ending : undefined
   const [announcement, setAnnouncement] = useState('')
   const headlineRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const headlineId = useId()
   const sublineId = useId()
+  const rematchNoteId = useId()
   const stats = matchStats(record)
   const labels = fleetLabels(record.factions.player)
   const word = RESULT_WORD[result]
 
+  const rematchBlocked =
+    reason === 'opponent-left'
+      ? 'Your opponent has left the room, so a rematch is not possible.'
+      : connection !== 'connected'
+        ? 'The connection to the room dropped. Rematch opens if it comes back.'
+        : !opponentConnected
+          ? 'Your opponent is offline. Rematch opens if they reconnect.'
+          : null
+  const rematchNote =
+    rematchBlocked ??
+    (rematchStatus === 'requested-by-me'
+      ? 'Rematch requested. It starts when your opponent accepts.'
+      : rematchStatus === 'requested-by-opponent'
+        ? 'Your opponent wants a rematch.'
+        : null)
+  const rematchInactive = rematchBlocked !== null || rematchStatus === 'requested-by-me'
+
   useEffect(() => {
+    // Fixed multiplayer headlines are not in the faction pools, so they do not count as a repeat.
+    if (ending) return
     lastHeadlineThisVisit = message.headline
     saveLastEndHeadline(browserStorage(), message.headline)
-  }, [message.headline])
+  }, [ending, message.headline])
 
   useEffect(() => {
     headlineRef.current?.focus({ preventScroll: true })
@@ -101,6 +130,7 @@ export function EndScreen({
       className={`endscreen endscreen--${result}`}
       data-result={result}
       data-reason={reason ?? undefined}
+      data-ending={ending}
       role="dialog"
       aria-modal="true"
       aria-labelledby={headlineId}
@@ -125,7 +155,8 @@ export function EndScreen({
         <p id={sublineId} className="endscreen__subline">
           {message.subline}
         </p>
-        {finalLine && <p className="endscreen__final">{finalLine}</p>}
+        {/* The last log line reports the game-over event, which contradicts a forfeit ending. */}
+        {finalLine && !ending && <p className="endscreen__final">{finalLine}</p>}
         <dl className="endscreen__stats" aria-label="Match stats">
           <div className="endscreen__stat">
             <dt>Shots</dt>
@@ -156,19 +187,26 @@ export function EndScreen({
             <>
               <SoundButton
                 sound="confirm"
-                className="btn btn--primary"
-                aria-disabled={rematchStatus === 'requested-by-me' || undefined}
+                className={rematchBlocked ? 'btn' : 'btn btn--primary'}
+                aria-disabled={rematchInactive || undefined}
+                aria-describedby={rematchNote ? rematchNoteId : undefined}
                 onClick={() => {
-                  if (rematchStatus !== 'requested-by-me') onRematch?.()
+                  if (!rematchInactive) onRematch?.()
                 }}
               >
-                {rematchStatus === 'requested-by-me'
-                  ? 'Waiting for opponent…'
-                  : rematchStatus === 'requested-by-opponent'
-                    ? 'Accept Rematch'
-                    : 'Rematch'}
+                {rematchBlocked
+                  ? 'Rematch'
+                  : rematchStatus === 'requested-by-me'
+                    ? 'Waiting for opponent…'
+                    : rematchStatus === 'requested-by-opponent'
+                      ? 'Accept Rematch'
+                      : 'Rematch'}
               </SoundButton>
-              <SoundButton sound="back" className="btn" onClick={onLeave ?? onMenu}>
+              <SoundButton
+                sound="back"
+                className={rematchBlocked ? 'btn btn--primary' : 'btn'}
+                onClick={onLeave ?? onMenu}
+              >
                 Leave
               </SoundButton>
             </>
@@ -183,6 +221,11 @@ export function EndScreen({
             </>
           )}
         </div>
+        {isMultiplayer && rematchNote && (
+          <p id={rematchNoteId} className="endscreen__rematch-note">
+            {rematchNote}
+          </p>
+        )}
         <details className="endscreen__reveal">
           <summary>Enemy fleet positions</summary>
           <ul>
