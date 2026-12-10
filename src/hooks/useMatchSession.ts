@@ -28,18 +28,26 @@ export function useMatchSession(session: MatchSession) {
   const [rematchStatus, setRematchStatus] = useState<RematchStatus>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('')
+  const [resyncEpoch, setResyncEpoch] = useState(0)
   const stateRef = useRef(state)
-  const { queue, busy, reducedMotion, enqueue, isBusy } = useShotQueue(playQueueSound)
+  const { queue, busy, reducedMotion, enqueue, isBusy, reset } = useShotQueue(playQueueSound)
 
   useEffect(() => {
     stateRef.current = session.getState()
 
     const unsub = session.subscribe((event) => {
       switch (event.type) {
-        case 'state-change':
+        case 'state-change': {
+          const prevConn = stateRef.current.connection
           stateRef.current = event.state
           setState(event.state)
+          // Clear any stuck in-flight animations when recovering via state-sync after a drop.
+          if (prevConn !== 'connected' && event.state.connection === 'connected') {
+            reset()
+            setResyncEpoch((n) => n + 1)
+          }
           break
+        }
         case 'battle-events': {
           const notice = specialReadyForSession(stateRef.current, event.state, event.events)
           stateRef.current = event.state
@@ -58,7 +66,11 @@ export function useMatchSession(session: MatchSession) {
           setActionError(event.message)
           break
         case 'opponent-presence':
-          setLiveAnnouncement(event.connected ? 'Opponent reconnected' : 'Opponent disconnected')
+          setLiveAnnouncement(
+            event.connected
+              ? 'Opponent reconnected'
+              : 'Opponent disconnected, waiting up to 60 seconds.',
+          )
           break
         case 'rematch-requested':
           setRematchStatus((prev) =>
@@ -77,8 +89,12 @@ export function useMatchSession(session: MatchSession) {
           break
         case 'connection-change':
           if (event.status === 'disconnected') {
+            reset()
+            setResyncEpoch((n) => n + 1)
             setLiveAnnouncement('Connection lost')
           } else if (event.status === 'reconnecting') {
+            reset()
+            setResyncEpoch((n) => n + 1)
             setLiveAnnouncement('Reconnecting to server')
           }
           break
@@ -88,7 +104,7 @@ export function useMatchSession(session: MatchSession) {
     return () => {
       unsub()
     }
-  }, [session, enqueue])
+  }, [session, enqueue, reset])
 
   // For LocalMatchSession, schedule the AI's reply once the player's shot animation finishes.
   useEffect(() => {
@@ -106,7 +122,9 @@ export function useMatchSession(session: MatchSession) {
   const fire = useCallback(
     (coord: Coord): boolean => {
       const current = stateRef.current
-      if (current.phase !== 'player-turn' || isBusy()) return false
+      if (current.phase !== 'player-turn' || current.connection !== 'connected' || isBusy()) {
+        return false
+      }
       session.fire(coord)
       return true
     },
@@ -116,7 +134,9 @@ export function useMatchSession(session: MatchSession) {
   const firePower = useCallback(
     (target: PowerTarget): boolean => {
       const current = stateRef.current
-      if (current.phase !== 'player-turn' || isBusy()) return false
+      if (current.phase !== 'player-turn' || current.connection !== 'connected' || isBusy()) {
+        return false
+      }
       session.firePower(target)
       return true
     },
@@ -141,9 +161,10 @@ export function useMatchSession(session: MatchSession) {
     rematchStatus,
     actionError,
     liveAnnouncement,
+    resyncEpoch,
     queue,
     busy,
-    inputLocked: isSessionInputLocked(queue, state.phase),
+    inputLocked: isSessionInputLocked(queue, state.phase, state.connection),
     reducedMotion,
   }
 }

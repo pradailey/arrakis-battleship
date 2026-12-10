@@ -30,6 +30,8 @@ import {
   seatToSide,
 } from './protocolMapper'
 
+type StateSyncMessage = Extract<ServerMessage, { type: 'state-sync' }>
+
 export type NetworkMatchInit = {
   readonly roomCode: RoomCode
   readonly seat: Seat
@@ -97,6 +99,42 @@ export class NetworkMatchSession implements MatchSession {
     }
   }
 
+  /**
+   * Reconstructs a `NetworkMatchSession` directly from a server `state-sync` message
+   * (used when restoring a battle or finished match after a page reload).
+   */
+  static fromStateSync(
+    sync: StateSyncMessage,
+    opts: {
+      readonly sessionToken: SessionToken
+      readonly send: (msg: ClientMessage) => boolean
+      readonly nextSeq: () => number
+      readonly onDispose?: () => void
+    },
+  ): NetworkMatchSession | null {
+    if (!sync.factions.host || !sync.factions.guest || sync.seed === null || !sync.ownBoard) {
+      return null
+    }
+    const firstTurn: Seat = sync.firstTurn ?? sync.battle?.turn ?? 'host'
+    const session = new NetworkMatchSession({
+      roomCode: sync.roomCode,
+      seat: sync.seat,
+      sessionToken: opts.sessionToken,
+      seed: sync.seed,
+      rocks: sync.rocks,
+      factions: { host: sync.factions.host, guest: sync.factions.guest },
+      firstTurn,
+      turnDeadline: sync.battle?.turnDeadline ?? null,
+      ownShips: sync.ownBoard.ships,
+      fleetSize: sync.opponentBoard?.fleetSize ?? sync.ownBoard.ships.length,
+      send: opts.send,
+      nextSeq: opts.nextSeq,
+      onDispose: opts.onDispose,
+    })
+    session.handleServerMessage(sync)
+    return session
+  }
+
   getState(): MatchSessionState {
     return this.state
   }
@@ -114,6 +152,14 @@ export class NetworkMatchSession implements MatchSession {
 
   fire(coord: Coord): void {
     if (this.disposed) return
+    if (this.state.connection !== 'connected') {
+      this.emit({
+        type: 'action-rejected',
+        code: 'INTERNAL_ERROR',
+        message: 'Reconnecting to the multiplayer server.',
+      })
+      return
+    }
     if (this.state.phase !== 'player-turn') {
       this.emit({
         type: 'action-rejected',
@@ -138,6 +184,14 @@ export class NetworkMatchSession implements MatchSession {
 
   firePower(target: PowerTarget): void {
     if (this.disposed) return
+    if (this.state.connection !== 'connected') {
+      this.emit({
+        type: 'action-rejected',
+        code: 'INTERNAL_ERROR',
+        message: 'Reconnecting to the multiplayer server.',
+      })
+      return
+    }
     if (this.state.phase !== 'player-turn') {
       this.emit({
         type: 'action-rejected',

@@ -67,7 +67,8 @@ export function buildShareLink(origin: string, pathname: string, code: string): 
   return url.toString()
 }
 
-export type LobbyErrorKind = ErrorCode | 'CONNECTION_FAILED' | 'ROOM_EXPIRED' | 'SERVER_UNAVAILABLE'
+export type LobbyErrorKind =
+  ErrorCode | 'CONNECTION_FAILED' | 'ROOM_EXPIRED' | 'ROOM_CLOSED' | 'SERVER_UNAVAILABLE'
 
 /** Maps protocol and transport error codes to clear player-facing messages. */
 export function errorMessageForCode(code: LobbyErrorKind, fallback?: string): string {
@@ -76,6 +77,8 @@ export function errorMessageForCode(code: LobbyErrorKind, fallback?: string): st
       return 'Room not found. Check the code or ask your friend for a new one.'
     case 'ROOM_EXPIRED':
       return 'This room has expired. Ask your friend to create a new match.'
+    case 'ROOM_CLOSED':
+      return fallback && fallback.trim().length > 0 ? fallback : 'This room was closed.'
     case 'ROOM_FULL':
       return 'This room is full. Only two players can join a match.'
     case 'CONNECTION_FAILED':

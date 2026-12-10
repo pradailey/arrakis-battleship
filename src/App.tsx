@@ -22,6 +22,7 @@ import type { RoomState } from './mp/roomClient'
 import { MpRoomClient } from './mp/roomClient'
 import { roomCodeFromQuery } from './mp/roomCode'
 import { checkServerHealth, getMpServerUrl } from './mp/serverConfig'
+import { loadActiveRoomSession, loadRoomSession } from './mp/sessionStore'
 
 type Screen =
   | { name: 'menu' }
@@ -32,13 +33,25 @@ type Screen =
 
 export default function App() {
   const mpUrl = getMpServerUrl()
-  const initialRoomCode = roomCodeFromQuery(window.location.search)
+  const [initialBoot] = useState(() => {
+    const queryCode = roomCodeFromQuery(window.location.search)
+    const storage = browserStorage()
+    const resume = mpUrl
+      ? queryCode
+        ? loadRoomSession(storage, queryCode)
+        : loadActiveRoomSession(storage)
+      : null
+    return { queryCode, resume }
+  })
   const [settings, updateSettings] = useSettings()
-  const [screen, setScreen] = useState<Screen>(() =>
-    initialRoomCode && mpUrl
-      ? { name: 'mp', lobbyMode: 'join', initialCode: initialRoomCode }
-      : { name: 'menu' },
-  )
+  const [screen, setScreen] = useState<Screen>(() => {
+    if (initialBoot.resume && mpUrl) {
+      return { name: 'mp', lobbyMode: 'join', initialCode: initialBoot.resume.roomCode }
+    }
+    return initialBoot.queryCode && mpUrl
+      ? { name: 'mp', lobbyMode: 'join', initialCode: initialBoot.queryCode }
+      : { name: 'menu' }
+  })
   const [lastFleet, setLastFleet] = useState<PlacedShip[]>([])
   const [faction, setFactionState] = useState<FactionId>(() => loadFaction(browserStorage()))
   const [stats, setStats] = useState(() => loadFactionStats(browserStorage()))
@@ -50,16 +63,19 @@ export default function App() {
   const [fixedSeed, setFixedSeed] = useState(() => seedFromQuery(window.location.search))
   useAudioUnlock()
 
-  const [roomClient] = useState(() => new MpRoomClient())
+  const [roomClient] = useState(() => new MpRoomClient({ storage: browserStorage() }))
   const [roomState, setRoomState] = useState<RoomState>(() => roomClient.getState())
 
   useEffect(() => {
     const unsub = roomClient.subscribe(setRoomState)
+    if (initialBoot.resume && mpUrl) {
+      roomClient.reconnectRoom(mpUrl, initialBoot.resume.roomCode, initialBoot.resume.sessionToken)
+    }
     return () => {
       unsub()
       roomClient.dispose()
     }
-  }, [roomClient])
+  }, [roomClient, initialBoot.resume, mpUrl])
 
   useEffect(() => {
     if (!mpUrl) return
@@ -162,6 +178,7 @@ export default function App() {
           <GameScreen
             key={`${roomState.roomCode ?? 'mp'}-${roomState.seed ?? 0}`}
             session={roomState.session}
+            serverTimeOffsetMs={roomState.clockOffsetMs}
             settings={settings}
             onSettings={updateSettings}
             onGameOver={handleMpGameOver}
@@ -170,11 +187,14 @@ export default function App() {
           />
         ) : roomState.stage === 'placement' && roomState.seed !== null ? (
           <PlacementScreen
-            key={`mp-${roomState.seed}`}
+            key={`mp-${roomState.seed}-${roomState.ownShips.length}`}
             rocks={roomState.rocks}
             faction={myMpFaction}
+            initialShips={roomState.ownShips}
             waitingForOpponent={myReady}
+            submitting={roomState.submittingFleet}
             opponentReady={oppReady}
+            connectionStatus={roomState.connection}
             backLabel="Leave"
             mpError={roomState.errorMessage}
             onBack={leaveMultiplayer}

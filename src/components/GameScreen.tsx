@@ -29,6 +29,7 @@ import { endHoldMs } from '../game/sunkReveal'
 import type { Settings } from '../hooks/settingsStore'
 import type { MatchWinner } from '../hooks/statsStore'
 import { useMatchSession } from '../hooks/useMatchSession'
+import { remainingServerSeconds } from '../mp/clockSync'
 import { LocalMatchSession } from '../mp/localSession'
 import {
   describeSessionEvent,
@@ -75,6 +76,7 @@ type LocalProps = CommonProps & {
 
 type SessionProps = CommonProps & {
   session: MatchSession
+  serverTimeOffsetMs?: number
   ships?: undefined
   seed?: undefined
   faction?: undefined
@@ -224,11 +226,30 @@ export function GameScreen(props: Props) {
     leave,
     rematchStatus,
     liveAnnouncement,
+    resyncEpoch,
     queue,
     busy,
     inputLocked,
     reducedMotion,
   } = useMatchSession(session)
+
+  const serverTimeOffsetMs = props.session ? (props.serverTimeOffsetMs ?? 0) : 0
+  const [clockNow, setClockNow] = useState(() => Date.now())
+  const showGraceCountdown =
+    state.mode === 'network' &&
+    !state.opponentConnected &&
+    state.graceEndsAt !== null &&
+    state.phase !== 'over'
+
+  useEffect(() => {
+    if (!showGraceCountdown) return
+    const id = setInterval(() => setClockNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [showGraceCountdown])
+
+  const graceSeconds = showGraceCountdown
+    ? remainingServerSeconds(state.graceEndsAt, serverTimeOffsetMs, clockNow)
+    : null
 
   const [showVolume, setShowVolume] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
@@ -328,10 +349,13 @@ export function GameScreen(props: Props) {
   const canFire = !inputLocked
   const logOn = props.settings.battleLog
 
-  // Weapon choice and aim belong to one turn: a new turn (any new event) starts on the normal weapon.
-  const turn = state.events.length
-  const [choice, setChoice] = useState<{ turn: number; slot: WeaponSlot }>({ turn, slot: 'normal' })
-  const [armed, setArmed] = useState<{ turn: number; coord: Coord } | null>(null)
+  // Weapon choice and aim belong to one turn and connection epoch: a new turn or disconnect cancels targeting cleanly.
+  const turnKey = `${state.events.length}:${resyncEpoch}`
+  const [choice, setChoice] = useState<{ key: string; slot: WeaponSlot }>({
+    key: turnKey,
+    slot: 'normal',
+  })
+  const [armed, setArmed] = useState<{ key: string; coord: Coord } | null>(null)
   const [hover, setHover] = useState<Coord | null>(null)
   const [orientation, setOrientation] = useState<Orientation>('h')
   const [tipPing, setTipPing] = useState(0)
@@ -340,8 +364,8 @@ export function GameScreen(props: Props) {
   const powerName = POWERS[power].name
   const movesLeft = movesUntilCharge(state.moves.player)
   const charges = state.charges.player
-  const special = canFire && choice.turn === turn && choice.slot === 'special'
-  const armedAt = special && armed?.turn === turn ? armed.coord : null
+  const special = canFire && choice.key === turnKey && choice.slot === 'special'
+  const armedAt = special && armed?.key === turnKey ? armed.coord : null
   const aimAt = special ? (armedAt ?? hover) : null
   const targetAt = (coord: Coord): PowerTarget =>
     power === 'lasgun' ? { coord, orientation } : { coord }
@@ -365,7 +389,7 @@ export function GameScreen(props: Props) {
       setTipPing((n) => n + 1)
       return
     }
-    setChoice({ turn, slot })
+    setChoice({ key: turnKey, slot })
     setArmed(null)
   }
   const confirmPower = (coord: Coord) => {
@@ -379,7 +403,7 @@ export function GameScreen(props: Props) {
       return
     }
     // Touch aims first and fires from Confirm; a mouse click or Enter fires at once.
-    if (touch) setArmed({ turn, coord })
+    if (touch) setArmed({ key: turnKey, coord })
     else confirmPower(coord)
   }
 
@@ -532,6 +556,27 @@ export function GameScreen(props: Props) {
           </strong>{' '}
           {latest}
         </p>
+        {isMultiplayer && state.connection !== 'connected' && state.phase !== 'over' && (
+          <p
+            className="mp-banner mp-banner--self"
+            role="status"
+            data-testid="self-disconnect-banner"
+          >
+            {state.connection === 'reconnecting'
+              ? 'Connection lost. Reconnecting…'
+              : 'Disconnected from server.'}
+          </p>
+        )}
+        {isMultiplayer && !state.opponentConnected && state.phase !== 'over' && (
+          <p
+            className="mp-banner mp-banner--opponent"
+            role="status"
+            data-testid="opponent-disconnect-banner"
+          >
+            Opponent disconnected, waiting up to 60 seconds.
+            {graceSeconds !== null ? ` (${graceSeconds}s remaining)` : ''}
+          </p>
+        )}
         {isMultiplayer && (
           <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {liveAnnouncement}

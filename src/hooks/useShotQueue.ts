@@ -61,6 +61,12 @@ export function useShotQueue(onSound: (sound: QueueSound) => void) {
 
   const isBusy = useCallback(() => isQueueBusy(queueRef.current), [])
 
+  const reset = useCallback(() => {
+    const empty = createShotQueue()
+    queueRef.current = empty
+    setQueue(empty)
+  }, [])
+
   const active = queue.active
   const activeKey = queueStepKey(active)
 
@@ -85,5 +91,6 @@ export function useShotQueue(onSound: (sound: QueueSound) => void) {
     reducedMotion,
     enqueue,
     isBusy,
+    reset,
   }
 }
