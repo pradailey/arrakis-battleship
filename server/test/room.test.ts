@@ -513,3 +513,77 @@ describe('connection limits', () => {
     expect(t.send(c, { type: 'ping', ts: 7 })).toEqual([{ type: 'pong', ts: 7, serverTime: T0 }])
   })
 })
+
+describe('reliability edge cases (F28)', () => {
+  it('handles two guests racing to join the same room: first wins, second gets ROOM_FULL', () => {
+    const t = new Table()
+    const host = t.connect('create')
+    t.send(host, create)
+    const g1 = t.connect('join')
+    const g2 = t.connect('join')
+    t.send(g1, join(t.code))
+    t.send(g2, join(t.code))
+    expect(t.last(g1, 'room-joined')).toBeDefined()
+    expect(t.errors(g2)).toEqual(['ROOM_FULL'])
+    expect(t.closes.get(g2)).toBe(CLOSE.full)
+    expect(t.engine.phase).toBe('faction')
+  })
+
+  it('rejects a guest joining after the host leaves before anyone joins', () => {
+    const t = new Table()
+    const host = t.connect('create')
+    t.send(host, create)
+    t.send(host, { type: 'leave', seq: 1 })
+    expect(t.destroyed).toBe(true)
+
+    const lateGuest = t.connect('join')
+    t.send(lateGuest, join(t.code))
+    expect(t.errors(lateGuest)).toEqual(['ROOM_NOT_FOUND'])
+    expect(t.closes.get(lateGuest)).toBe(CLOSE.notFound)
+  })
+
+  it('closes the room when a player leaves during placement', () => {
+    const t = new Table()
+    const host = t.connect('create')
+    const guest = t.connect('join')
+    t.send(host, create)
+    t.send(guest, join(t.code))
+    t.send(host, { type: 'select-faction', seq: 1, faction: 'fremen' })
+    t.send(guest, { type: 'select-faction', seq: 1, faction: 'harkonnen' })
+    expect(t.engine.phase).toBe('placement')
+
+    t.send(host, { type: 'leave', seq: 2 })
+    expect(t.last(guest, 'room-closed')).toEqual({ type: 'room-closed', reason: 'opponent-left' })
+    expect(t.destroyed).toBe(true)
+  })
+
+  it('rejects joining a code after the match has finished and closed', () => {
+    const t = new Table()
+    const { host, guest } = startMatch(t)
+    t.send(guest, { type: 'leave', seq: 4 })
+    t.drop(host)
+    expect(t.destroyed).toBe(true)
+
+    const newcomer = t.connect('join')
+    t.send(newcomer, join(t.code))
+    expect(t.errors(newcomer)).toEqual(['ROOM_NOT_FOUND'])
+    expect(t.closes.get(newcomer)).toBe(CLOSE.notFound)
+  })
+
+  it('treats duplicate ready messages as idempotent without error', () => {
+    const t = new Table()
+    const host = t.connect('create')
+    const guest = t.connect('join')
+    t.send(host, create)
+    t.send(guest, join(t.code))
+    t.send(host, { type: 'select-faction', seq: 1, faction: 'fremen' })
+    t.send(guest, { type: 'select-faction', seq: 1, faction: 'harkonnen' })
+    const start = t.last(host, 'placement-start')!
+    const hostFleet = fleetFor(createRng(1), start.rocks)
+    t.send(host, { type: 'place-fleet', seq: 2, ships: hostFleet })
+    t.send(host, { type: 'ready', seq: 3, ready: true })
+    t.send(host, { type: 'ready', seq: 4, ready: true })
+    expect(t.errors(host)).toEqual([])
+    expect(t.messages(host).filter((m) => m.type === 'player-ready')).toHaveLength(1)
+  })
+})

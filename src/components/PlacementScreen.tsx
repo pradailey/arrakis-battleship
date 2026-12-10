@@ -51,8 +51,12 @@ type Props = {
   initialShips?: readonly PlacedShip[]
   /** Multiplayer: true after local player submits fleet and waits for opponent. */
   waitingForOpponent?: boolean
+  /** Multiplayer: true while a place-ships request is in flight. */
+  submitting?: boolean
   /** Multiplayer: true when opponent has already locked in their fleet. */
   opponentReady?: boolean
+  /** Multiplayer: current connection status. */
+  connectionStatus?: 'connected' | 'reconnecting' | 'disconnected'
   backLabel?: string
   mpError?: string | null
   onBack: () => void
@@ -189,7 +193,9 @@ export function PlacementScreen({
   faction = DEFAULT_FACTION,
   initialShips = [],
   waitingForOpponent = false,
+  submitting = false,
   opponentReady = false,
+  connectionStatus = 'connected',
   backLabel = 'Back',
   mpError = null,
   onBack,
@@ -580,16 +586,21 @@ export function PlacementScreen({
 
   const allPlaced = isFleetComplete(placement.ships)
   const remaining = shipsRemaining(placement.ships)
-  const effectiveStarting = starting && !mpError
+  const disconnected = connectionStatus !== 'connected'
+  const effectiveStarting = (starting && !mpError && !disconnected) || submitting
   const locked = effectiveStarting || waitingForOpponent
 
   useEffect(() => {
-    if (!mpError) return
+    if (!mpError && !disconnected) return
     startedRef.current = false
-  }, [mpError])
+    if (startTimerRef.current !== null) {
+      window.clearTimeout(startTimerRef.current)
+      startTimerRef.current = null
+    }
+  }, [mpError, disconnected])
 
   const handleStartBattle = () => {
-    if (waitingForOpponent) return
+    if (waitingForOpponent || submitting || disconnected) return
     const ships = placementRef.current.ships
     if (!canStartBattle(ships, startedRef.current)) {
       if (startedRef.current) return
@@ -714,25 +725,31 @@ export function PlacementScreen({
           </div>
 
           <p className="dock__message" role="status" aria-live="polite">
-            {mpError ?? message}
+            {disconnected ? 'Connection lost. Reconnecting…' : (mpError ?? message)}
           </p>
 
           <div className="dock__start">
             <SoundButton
               sound={null}
               className="btn btn--primary"
-              aria-disabled={!allPlaced || locked}
+              aria-disabled={!allPlaced || locked || disconnected}
               aria-describedby={startHintId}
               onClick={handleStartBattle}
             >
-              {waitingForOpponent ? 'Waiting for opponent…' : 'Start Battle'}
+              {waitingForOpponent
+                ? 'Waiting for opponent…'
+                : submitting
+                  ? 'Locking fleet…'
+                  : 'Start Battle'}
             </SoundButton>
             <p id={startHintId} className="dock__start-hint" data-remaining={remaining}>
-              {waitingForOpponent
-                ? 'Fleet locked. Waiting for opponent…'
-                : opponentReady && allPlaced
-                  ? 'Opponent is ready. Press Start Battle.'
-                  : startBattleHint(remaining, starting)}
+              {disconnected
+                ? 'Reconnecting to server…'
+                : waitingForOpponent
+                  ? 'Fleet locked. Waiting for opponent…'
+                  : opponentReady && allPlaced
+                    ? 'Opponent is ready. Press Start Battle.'
+                    : startBattleHint(remaining, effectiveStarting)}
             </p>
           </div>
         </aside>

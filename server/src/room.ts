@@ -234,7 +234,10 @@ export class RoomEngine {
   /** One raw WebSocket message from `conn`. */
   receive(conn: Conn, raw: string | ArrayBuffer, now: number): Effect[] {
     this.out = []
-    if (this.s.closed) return this.flush()
+    if (this.s.closed) {
+      this.reject(conn.id, 'ROOM_NOT_FOUND', 'That room has closed', CLOSE.notFound)
+      return this.flush()
+    }
     if (!this.allow(conn.id, now)) return this.flush()
     if (typeof raw !== 'string') {
       this.error(conn.id, 'INVALID_MESSAGE', 'Messages must be JSON text')

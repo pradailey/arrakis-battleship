@@ -13,6 +13,7 @@ import { chargeEarned, FACTION_POWER, POWER_MAX_CHARGES } from '../game/powers'
 import type { ShotQueueState, SpecialReadyNotice } from '../game/shotQueue'
 import { isQueueBusy, turnLabel } from '../game/shotQueue'
 import type {
+  ConnectionStatus,
   OpponentBoardView,
   MatchSessionState,
   SessionBattleEvent,
@@ -111,9 +112,13 @@ export function describeSessionEvent(ev: SessionBattleEvent): string {
   return queueable ? describeEvent(queueable) : ''
 }
 
-/** True when player input must be locked (not player's turn or animation queue busy). */
-export function isSessionInputLocked(queue: ShotQueueState, phase: SessionPhase): boolean {
-  return phase !== 'player-turn' || isQueueBusy(queue)
+/** True when player input must be locked (not player's turn, disconnected/reconnecting, or queue busy). */
+export function isSessionInputLocked(
+  queue: ShotQueueState,
+  phase: SessionPhase,
+  connection: ConnectionStatus = 'connected',
+): boolean {
+  return phase !== 'player-turn' || connection !== 'connected' || isQueueBusy(queue)
 }
 
 /**

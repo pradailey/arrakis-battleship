@@ -57,3 +57,25 @@ jobs:
         with:
           name: playwright-traces
           path: test-results
+
+  e2e-mp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:mp
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-mp-traces
+          path: test-results

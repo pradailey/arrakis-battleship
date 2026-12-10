@@ -640,6 +640,24 @@
   font-weight: 700;
 }
 
+.mp-banner {
+  margin: 0.35rem 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid rgb(245 186 92 / 55%);
+  background: rgb(42 26 12 / 86%);
+  color: #ffe3b0;
+}
+
+.mp-banner--self {
+  border-color: rgb(225 95 85 / 65%);
+  background: rgb(52 18 16 / 88%);
+  color: #ffd0ca;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .weapon--fresh {
     animation: none;

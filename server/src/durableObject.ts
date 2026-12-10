@@ -108,6 +108,9 @@ export class GameRoom extends DurableObject<Env> {
       }
       await this.ctx.storage.deleteAlarm()
       await this.ctx.storage.deleteAll()
+      // Reset the in-memory engine so subsequent joins get ROOM_NOT_FOUND and the code can be
+      // reused immediately if this Durable Object stays warm before eviction.
+      this.engine = new RoomEngine(configFromEnv(this.env), null)
       return
     }
     await this.persist()
